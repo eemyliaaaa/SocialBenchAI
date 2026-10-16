@@ -1,0 +1,1054 @@
+import os
+import re
+import sqlite3
+import secrets
+import hashlib
+import joblib
+
+from datetime import datetime, timedelta, timezone
+from functools import wraps
+from pathlib import Path
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    session,
+    flash,
+    g,
+    abort,
+)
+from werkzeug.security import (
+    generate_password_hash,
+    check_password_hash,
+)
+
+
+# ==========================================
+# 1. APPLICATION CONFIGURATION
+# ==========================================
+
+BASE_DIR = Path(__file__).resolve().parent
+DATABASE = BASE_DIR / "socialbench.db"
+
+app = Flask(__name__)
+
+app.config["SECRET_KEY"] = os.environ.get(
+    "SECRET_KEY",
+    "dev-only-change-this-before-deployment",
+)
+
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = (
+    os.environ.get("COOKIE_SECURE", "false").lower() == "true"
+)
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+
+
+# ==========================================
+# 2. DATABASE CONNECTION
+# ==========================================
+
+def get_db():
+    """Open one SQLite connection per application request."""
+
+    if "db" not in g:
+        g.db = sqlite3.connect(DATABASE)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys = ON")
+
+    return g.db
+
+
+@app.teardown_appcontext
+def close_db(error=None):
+    """Close the database connection after each request."""
+
+    db = g.pop("db", None)
+
+    if db is not None:
+        db.close()
+
+
+def init_db():
+    """Create the database tables if they do not exist."""
+
+    db = get_db()
+
+    db.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            password_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS password_resets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at TEXT NOT NULL,
+            used INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY (user_id)
+                REFERENCES users(id)
+                ON DELETE CASCADE
+        );
+        
+        CREATE TABLE IF NOT EXISTS social_media_data (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            platform TEXT NOT NULL,
+            competitor_name TEXT NOT NULL,
+            comment_text TEXT,
+            likes INTEGER NOT NULL DEFAULT 0,
+            shares INTEGER NOT NULL DEFAULT 0,
+            views INTEGER NOT NULL DEFAULT 0,
+            collected_at TEXT NOT NULL,
+            FOREIGN KEY (user_id)
+                REFERENCES users(id)
+                ON DELETE CASCADE
+        );
+
+        CREATE TABLE IF NOT EXISTS sentiment_analysis (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            social_media_data_id INTEGER NOT NULL UNIQUE,
+            sentiment TEXT NOT NULL
+                CHECK (sentiment IN ('positive', 'negative', 'neutral')),
+            FOREIGN KEY (social_media_data_id)
+                REFERENCES social_media_data(id)
+                ON DELETE CASCADE
+        );
+
+
+        """
+    )
+
+    db.commit()
+
+
+# ==========================================
+# 3. HELPER FUNCTIONS
+# ==========================================
+
+def hash_reset_token(token):
+    """Hash a password-reset token before storing it."""
+
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def valid_email(email):
+    """Perform basic email format validation."""
+
+    return bool(
+        re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email)
+    )
+
+
+def login_required(view):
+    """Protect routes that require authentication."""
+
+    @wraps(view)
+    def wrapped_view(*args, **kwargs):
+        if "user_id" not in session:
+            flash("Please sign in to continue.", "info")
+            return redirect(url_for("login"))
+
+        return view(*args, **kwargs)
+
+    return wrapped_view
+
+
+def render_login(status=200):
+    """Render the login page while preserving the selected form."""
+
+    return render_template(
+        "login.html",
+        mode=request.args.get("mode", "signin"),
+    ), status
+
+
+# ==========================================
+# 4. HOME PAGE
+# ==========================================
+
+@app.route("/")
+def home():
+    if session.get("user_id"):
+        return redirect(url_for("dashboard"))
+
+    return redirect(url_for("login"))
+
+
+# ==========================================
+# 5. SIGN IN
+# ==========================================
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("user_id"):
+        return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+        remember = request.form.get("remember") == "on"
+
+        if not email or not password:
+            flash("Please enter your email and password.", "error")
+            return render_login(400)
+
+        db = get_db()
+
+        user = db.execute(
+            """
+            SELECT id, name, email, password_hash
+            FROM users
+            WHERE email = ?
+            """,
+            (email,),
+        ).fetchone()
+
+        if (
+            user is None
+            or not check_password_hash(
+                user["password_hash"], password
+            )
+        ):
+            flash("Incorrect email or password.", "error")
+            return render_login(401)
+
+        # Start a new authenticated session.
+        session.clear()
+        session["user_id"] = user["id"]
+        session["user_name"] = user["name"]
+        session["user_email"] = user["email"]
+        session.permanent = remember
+
+        flash("Welcome back!", "success")
+
+        return redirect(url_for("dashboard"))
+
+    return render_login()
+
+
+# ==========================================
+# 6. SIGN UP / REGISTRATION
+# ==========================================
+
+@app.route("/register", methods=["POST"])
+def register():
+    name = request.form.get("name", "").strip()
+    email = request.form.get("email", "").strip().lower()
+    password = request.form.get("password", "")
+    terms_accepted = request.form.get("terms") == "on"
+
+    if len(name) < 2 or len(name) > 100:
+        flash(
+            "Enter a name between 2 and 100 characters.",
+            "error",
+        )
+        return redirect(url_for("login", mode="signup"))
+
+    if not valid_email(email):
+        flash("Please enter a valid email address.", "error")
+        return redirect(url_for("login", mode="signup"))
+
+    if len(password) < 8:
+        flash(
+            "Your password must contain at least 8 characters.",
+            "error",
+        )
+        return redirect(url_for("login", mode="signup"))
+
+    if not terms_accepted:
+        flash(
+            "Please accept the Terms and Conditions.",
+            "error",
+        )
+        return redirect(url_for("login", mode="signup"))
+
+    db = get_db()
+
+    try:
+        cursor = db.execute(
+            """
+            INSERT INTO users (
+                name,
+                email,
+                password_hash,
+                created_at
+            )
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                name,
+                email,
+                generate_password_hash(password),
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+
+        db.commit()
+
+    except sqlite3.IntegrityError:
+        flash(
+            "An account with this email already exists.",
+            "error",
+        )
+        return redirect(url_for("login", mode="signup"))
+
+    # Sign in the user after successful registration.
+    session.clear()
+    session["user_id"] = cursor.lastrowid
+    session["user_name"] = name
+    session["user_email"] = email
+    session.permanent = False
+
+    flash("Your account has been created successfully.", "success")
+
+    return redirect(url_for("dashboard"))
+
+
+
+# ==========================================
+# 7. DASHBOARD PAGES
+# ==========================================
+
+@app.route("/dashboard")
+@login_required
+def dashboard():
+    db = get_db()
+    user_id = session["user_id"]
+
+    totals = db.execute(
+        """
+        SELECT
+            COUNT(*) AS total_comments,
+            COALESCE(SUM(likes), 0) AS total_likes,
+            COALESCE(SUM(shares), 0) AS total_shares,
+            COALESCE(SUM(views), 0) AS total_views
+        FROM social_media_data
+        WHERE user_id = ?
+        """,
+        (user_id,),
+    ).fetchone()
+
+    sentiment_rows = db.execute(
+        """
+        SELECT
+            sa.sentiment,
+            COUNT(*) AS total
+        FROM social_media_data AS sm
+        JOIN sentiment_analysis AS sa
+            ON sa.social_media_data_id = sm.id
+        WHERE sm.user_id = ?
+        GROUP BY sa.sentiment
+        """,
+        (user_id,),
+    ).fetchall()
+
+    sentiment_counts = {
+        "positive": 0,
+        "negative": 0,
+        "neutral": 0,
+    }
+
+    for row in sentiment_rows:
+        sentiment_counts[row["sentiment"]] = row["total"]
+
+    analysed_total = sum(sentiment_counts.values())
+
+    sentiment_percentages = {
+        sentiment: round(count / analysed_total * 100, 1)
+        if analysed_total else 0
+        for sentiment, count in sentiment_counts.items()
+    }
+
+    platform_rows = db.execute(
+        """
+        SELECT platform, COUNT(*) AS total
+        FROM social_media_data
+        WHERE user_id = ?
+        GROUP BY platform
+        """,
+        (user_id,),
+    ).fetchall()
+
+    platform_counts = {
+        row["platform"]: row["total"]
+        for row in platform_rows
+    }
+
+    
+    # Get real sentiment trends grouped by collection date.
+    trend_rows = db.execute(
+        """
+        SELECT
+            DATE(sm.collected_at) AS trend_date,
+            LOWER(sa.sentiment) AS sentiment,
+            COUNT(*) AS total
+        FROM social_media_data AS sm
+        JOIN sentiment_analysis AS sa
+            ON sa.social_media_data_id = sm.id
+        WHERE sm.user_id = ?
+        GROUP BY DATE(sm.collected_at), LOWER(sa.sentiment)
+        ORDER BY trend_date
+        """,
+        (user_id,),
+    ).fetchall()
+
+    trend_data = {}
+
+    for row in trend_rows:
+        date = row["trend_date"]
+
+        if not date:
+            continue
+
+        if date not in trend_data:
+            trend_data[date] = {
+                "positive": 0,
+                "neutral": 0,
+                "negative": 0,
+            }
+
+        sentiment = row["sentiment"]
+
+        if sentiment in trend_data[date]:
+            trend_data[date][sentiment] = row["total"]
+
+    trend_labels = list(trend_data.keys())
+    trend_positive = [
+        trend_data[date]["positive"] for date in trend_labels
+    ]
+    trend_neutral = [
+        trend_data[date]["neutral"] for date in trend_labels
+    ]
+    trend_negative = [
+        trend_data[date]["negative"] for date in trend_labels
+    ]
+    
+
+    return render_template(
+        "dashboard.html",
+        active_page="dashboard",
+        page_title="Dashboard",
+        total_comments=totals["total_comments"],
+        total_likes=totals["total_likes"],
+        total_shares=totals["total_shares"],
+        total_views=totals["total_views"],
+        sentiment_counts=sentiment_counts,
+        sentiment_percentages=sentiment_percentages,
+        platform_counts=platform_counts,
+        trend_labels=trend_labels,
+        trend_positive=trend_positive,
+        trend_neutral=trend_neutral,
+        trend_negative=trend_negative,
+    )
+
+
+@app.route("/data-collection", methods=["GET", "POST"])
+@login_required
+def data_collection():
+    db = get_db()
+
+    if request.method == "POST":
+        platform = request.form.get("platform", "").strip().lower()
+        competitor_name = request.form.get(
+            "competitor_name", ""
+        ).strip()
+        comment_text = request.form.get("comment_text", "").strip()
+
+        allowed_platforms = {"instagram", "tiktok", "facebook"}
+
+        if platform not in allowed_platforms:
+            flash("Please select a valid social media platform.", "error")
+            return redirect(url_for("data_collection"))
+
+        if not competitor_name or len(competitor_name) > 150:
+            flash("Enter a valid competitor name.", "error")
+            return redirect(url_for("data_collection"))
+
+        if not comment_text or len(comment_text) > 5000:
+            flash("Enter a comment of up to 5000 characters.", "error")
+            return redirect(url_for("data_collection"))
+
+        try:
+            likes = int(request.form.get("likes", "0"))
+            shares = int(request.form.get("shares", "0"))
+            views = int(request.form.get("views", "0"))
+
+            if min(likes, shares, views) < 0:
+                raise ValueError
+
+        except (ValueError, TypeError):
+            flash("Engagement metrics must be non-negative whole numbers.", "error")
+            return redirect(url_for("data_collection"))
+
+        db.execute(
+            """
+            INSERT INTO social_media_data (
+                user_id,
+                platform,
+                competitor_name,
+                comment_text,
+                likes,
+                shares,
+                views,
+                collected_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                session["user_id"],
+                platform,
+                competitor_name,
+                comment_text,
+                likes,
+                shares,
+                views,
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+
+        db.commit()
+
+        flash("Comment saved successfully!", "success")
+        return redirect(url_for("data_collection"))
+
+    comments = db.execute(
+        """
+        SELECT
+            id,
+            platform,
+            competitor_name,
+            comment_text,
+            likes,
+            shares,
+            views,
+            collected_at
+        FROM social_media_data
+        WHERE user_id = ?
+        ORDER BY id DESC
+        """,
+        (session["user_id"],),
+    ).fetchall()
+
+    summary = db.execute(
+        """
+        SELECT
+            COUNT(*) AS total_comments,
+            COUNT(DISTINCT platform) AS platforms_covered,
+            COUNT(DISTINCT LOWER(TRIM(competitor_name)))
+                AS competitors_tracked,
+            SUM(
+                CASE
+                    WHEN sa.social_media_data_id IS NULL THEN 1
+                    ELSE 0
+                END
+            ) AS pending_analysis
+        FROM social_media_data AS sm
+        LEFT JOIN sentiment_analysis AS sa
+            ON sa.social_media_data_id = sm.id
+        WHERE sm.user_id = ?
+        """,
+        (session["user_id"],),
+    ).fetchone()
+
+    return render_template(
+        "dashboard.html",
+        active_page="collection",
+        page_title="Data Collection",
+        comments=comments,
+        summary=summary,
+        summary_total=summary["total_comments"],
+        summary_platforms=summary["platforms_covered"],
+        summary_competitors=summary["competitors_tracked"],
+        summary_pending=summary["pending_analysis"] or 0,
+    )
+
+
+# ==========================================
+# EDIT A SAVED SOCIAL MEDIA COMMENT
+# ==========================================
+
+@app.route("/data-collection/<int:comment_id>/edit", methods=["POST"])
+@login_required
+def edit_collected_comment(comment_id):
+    db = get_db()
+
+    # Only allow editing a record owned by the logged-in user.
+    comment = db.execute(
+        """
+        SELECT id
+        FROM social_media_data
+        WHERE id = ? AND user_id = ?
+        """,
+        (comment_id, session["user_id"]),
+    ).fetchone()
+
+    if comment is None:
+        flash("Comment not found or access denied.", "error")
+        return redirect(url_for("data_collection"))
+
+    platform = request.form.get("platform", "").strip().lower()
+    competitor_name = request.form.get("competitor_name", "").strip()
+    comment_text = request.form.get("comment_text", "").strip()
+
+    allowed_platforms = {"instagram", "tiktok", "facebook"}
+
+    if platform not in allowed_platforms:
+        flash("Please select a valid social media platform.", "error")
+        return redirect(url_for("data_collection"))
+
+    if not competitor_name or len(competitor_name) > 150:
+        flash("Enter a valid competitor name.", "error")
+        return redirect(url_for("data_collection"))
+
+    if not comment_text or len(comment_text) > 5000:
+        flash("Enter a comment of up to 5000 characters.", "error")
+        return redirect(url_for("data_collection"))
+
+    try:
+        likes = int(request.form.get("likes", "0"))
+        shares = int(request.form.get("shares", "0"))
+        views = int(request.form.get("views", "0"))
+
+        if min(likes, shares, views) < 0:
+            raise ValueError
+
+    except (ValueError, TypeError):
+        flash("Engagement metrics must be non-negative whole numbers.", "error")
+        return redirect(url_for("data_collection"))
+
+    db.execute(
+        """
+        UPDATE social_media_data
+        SET platform = ?,
+            competitor_name = ?,
+            comment_text = ?,
+            likes = ?,
+            shares = ?,
+            views = ?
+        WHERE id = ? AND user_id = ?
+        """,
+        (
+            platform,
+            competitor_name,
+            comment_text,
+            likes,
+            shares,
+            views,
+            comment_id,
+            session["user_id"],
+        ),
+    )
+
+    db.commit()
+    flash("Comment updated successfully.", "success")
+    return redirect(url_for("data_collection"))
+
+
+# ==========================================
+# DELETE A SAVED SOCIAL MEDIA COMMENT
+# ==========================================
+
+@app.route("/data-collection/<int:comment_id>/delete", methods=["POST"])
+@login_required
+def delete_collected_comment(comment_id):
+    db = get_db()
+
+    cursor = db.execute(
+        """
+        DELETE FROM social_media_data
+        WHERE id = ? AND user_id = ?
+        """,
+        (comment_id, session["user_id"]),
+    )
+
+    db.commit()
+
+    if cursor.rowcount:
+        flash("Comment deleted successfully.", "success")
+    else:
+        flash("Comment not found or access denied.", "error")
+
+    return redirect(url_for("data_collection"))
+
+
+
+@app.route("/sentiment-analysis")
+@login_required
+def sentiment_analysis():
+    db = get_db()
+    user_id = session["user_id"]
+
+    rows = db.execute(
+        """
+        SELECT
+            sm.id,
+            sm.platform,
+            sm.competitor_name,
+            sm.comment_text,
+            sm.likes,
+            sm.shares,
+            sm.views,
+            sm.collected_at,
+            sa.sentiment
+        FROM social_media_data AS sm
+        LEFT JOIN sentiment_analysis AS sa
+            ON sa.social_media_data_id = sm.id
+        WHERE sm.user_id = ?
+        ORDER BY sm.id DESC
+        """,
+        (user_id,),
+    ).fetchall()
+
+    sentiment_counts = {
+        "positive": 0,
+        "negative": 0,
+        "neutral": 0,
+    }
+
+    for row in rows:
+        sentiment = row["sentiment"]
+        if sentiment in sentiment_counts:
+            sentiment_counts[sentiment] += 1
+
+    total = len(rows)
+    analyzed = sum(sentiment_counts.values())
+    unanalyzed = total - analyzed
+
+    sentiment_percentages = {
+        label: round(count / analyzed * 100, 1)
+        if analyzed else 0
+        for label, count in sentiment_counts.items()
+    }
+
+    return render_template(
+        "dashboard.html",
+        active_page="sentiment",
+        page_title="Sentiment Analysis",
+        rows=rows,
+        total=total,
+        analyzed=analyzed,
+        unanalyzed=unanalyzed,
+        positive=sentiment_counts["positive"],
+        negative=sentiment_counts["negative"],
+        neutral=sentiment_counts["neutral"],
+        sentiment_counts=sentiment_counts,
+        sentiment_percentages=sentiment_percentages,
+    )
+
+
+@app.route("/sentiment-analysis/analyze", methods=["POST"])
+@login_required
+def analyze_sentiment():
+    db = get_db()
+    user_id = session["user_id"]
+
+    model_path = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "sentiment_model.joblib",
+    )
+
+    if not os.path.exists(model_path):
+        flash(
+            "Sentiment model not found. Please train the model first.",
+            "error",
+        )
+        return redirect(url_for("sentiment_analysis"))
+
+    try:
+        model = joblib.load(model_path)
+
+        rows = db.execute(
+            """
+            SELECT sm.id, sm.comment_text
+            FROM social_media_data AS sm
+            LEFT JOIN sentiment_analysis AS sa
+                ON sa.social_media_data_id = sm.id
+            WHERE sm.user_id = ?
+              AND sa.id IS NULL
+              AND sm.comment_text IS NOT NULL
+              AND TRIM(sm.comment_text) != ''
+            ORDER BY sm.id
+            """,
+            (user_id,),
+        ).fetchall()
+
+        if not rows:
+            flash(
+                "No unanalyzed comments found. "
+                "Collect or save new comments first.",
+                "info",
+            )
+            return redirect(url_for("sentiment_analysis"))
+
+        comment_texts = [row["comment_text"] for row in rows]
+        predictions = model.predict(comment_texts)
+
+        for row, prediction in zip(rows, predictions):
+            sentiment = str(prediction).strip().lower()
+
+            if sentiment not in ("positive", "negative", "neutral"):
+                continue
+
+            db.execute(
+                """
+                INSERT INTO sentiment_analysis
+                    (social_media_data_id, sentiment)
+                VALUES (?, ?)
+                ON CONFLICT(social_media_data_id)
+                DO UPDATE SET sentiment = excluded.sentiment
+                """,
+                (row["id"], sentiment),
+            )
+
+        db.commit()
+
+        flash(
+            f"Sentiment analysis completed for {len(rows)} comments.",
+            "success",
+        )
+
+    except Exception as error:
+        db.rollback()
+        app.logger.exception("Sentiment analysis failed")
+        flash(
+            "Sentiment analysis failed. Check the terminal for details.",
+            "error",
+        )
+
+    return redirect(url_for("sentiment_analysis"))
+
+
+@app.route("/competitor-benchmarking")
+@login_required
+def competitor_benchmarking():
+    return render_template(
+        "dashboard.html",
+        active_page="competitors",
+        page_title="Competitor Benchmarking"
+    )
+
+
+@app.route("/reports")
+@login_required
+def reports():
+    return render_template(
+        "dashboard.html",
+        active_page="reports",
+        page_title="Reports"
+    )
+
+
+@app.route("/settings")
+@login_required
+def settings():
+    return render_template(
+        "dashboard.html",
+        active_page="settings",
+        page_title="Settings"
+    )
+
+
+@app.route("/profile")
+@login_required
+def profile():
+    return render_template(
+        "dashboard.html",
+        active_page="profile",
+        page_title="My Profile"
+    )
+
+# ==========================================
+# 8. LOGOUT
+# ==========================================
+
+@app.route("/logout", methods=["POST"])
+@login_required
+def logout():
+    session.clear()
+
+    flash("You have been signed out.", "success")
+
+    return redirect(url_for("login"))
+
+
+# ==========================================
+# 9. FORGOT PASSWORD
+# ==========================================
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        db = get_db()
+
+        # Do not reveal whether an email is registered.
+        flash(
+            "If an account exists for that email, "
+            "recovery instructions can be issued.",
+            "info",
+        )
+
+        user = db.execute(
+            "SELECT id FROM users WHERE email = ?",
+            (email,),
+        ).fetchone()
+
+        if user:
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = hash_reset_token(raw_token)
+
+            expires_at = (
+                datetime.now(timezone.utc)
+                + timedelta(minutes=30)
+            ).isoformat()
+
+            # Invalidate previous unused reset links for this user.
+            db.execute(
+                """
+                UPDATE password_resets
+                SET used = 1
+                WHERE user_id = ? AND used = 0
+                """,
+                (user["id"],),
+            )
+
+            db.execute(
+                """
+                INSERT INTO password_resets (
+                    user_id,
+                    token_hash,
+                    expires_at
+                )
+                VALUES (?, ?, ?)
+                """,
+                (
+                    user["id"],
+                    token_hash,
+                    expires_at,
+                ),
+            )
+
+            db.commit()
+
+            # Local development only.
+            # A real email service is needed for production.
+            if app.debug:
+                recovery_url = url_for(
+                    "reset_password",
+                    token=raw_token,
+                    _external=True,
+                )
+
+                flash(
+                    "Development recovery link: " + recovery_url,
+                    "dev-reset",
+                )
+
+        return redirect(url_for("forgot_password"))
+
+    return render_template("forgot_password.html")
+
+
+# ==========================================
+# 10. RESET PASSWORD
+# ==========================================
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    db = get_db()
+
+    token_hash = hash_reset_token(token)
+    now = datetime.now(timezone.utc)
+
+    reset = db.execute(
+        """
+        SELECT id, user_id, expires_at
+        FROM password_resets
+        WHERE token_hash = ? AND used = 0
+        """,
+        (token_hash,),
+    ).fetchone()
+
+    if reset is None:
+        abort(
+            400,
+            description="This password reset link is invalid or expired.",
+        )
+
+    expires_at = datetime.fromisoformat(reset["expires_at"])
+
+    if expires_at <= now:
+        abort(
+            400,
+            description="This password reset link is invalid or expired.",
+        )
+
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirm_password = request.form.get(
+            "confirm_password", ""
+        )
+
+        if len(password) < 8:
+            flash(
+                "Your password must contain at least 8 characters.",
+                "error",
+            )
+
+        elif password != confirm_password:
+            flash("The passwords do not match.", "error")
+
+        else:
+            db.execute(
+                """
+                UPDATE users
+                SET password_hash = ?
+                WHERE id = ?
+                """,
+                (
+                    generate_password_hash(password),
+                    reset["user_id"],
+                ),
+            )
+
+            # Each reset link can only be used once.
+            db.execute(
+                """
+                UPDATE password_resets
+                SET used = 1
+                WHERE id = ?
+                """,
+                (reset["id"],),
+            )
+
+            db.commit()
+
+            flash(
+                "Password updated successfully. Please sign in.",
+                "success",
+            )
+
+            return redirect(url_for("login"))
+
+    return render_template("reset_password.html")
+
+
+# ==========================================
+# 11. RUN APPLICATION
+# ==========================================
+
+if __name__ == "__main__":
+    with app.app_context():
+        init_db()
+
+    app.run(debug=True)

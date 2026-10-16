@@ -1,0 +1,2221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>SocialBench AI | {{ page_title|default("Dashboard") }}</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body class="dashboard-body">
+<div class="dashboard-shell">
+
+    <!-- TOP NAVIGATION -->
+    <header class="dashboard-sidebar" id="dashboardSidebar">
+
+        <a href="{{ url_for('dashboard') }}" class="dashboard-brand">
+            <span class="dashboard-brand-icon">
+                <i class="fa-solid fa-chart-simple"></i>
+            </span>
+            <span>
+                <strong>SocialBench <em>AI</em></strong>
+                <small>Cross-Platform Competitor Benchmarking</small>
+            </span>
+        </a>
+
+        <!-- NAVIGATION -->
+        <nav class="sidebar-nav" aria-label="Main navigation">
+            <a href="{{ url_for('dashboard') }}"
+               class="nav-item {% if active_page == 'dashboard' %}active{% endif %}">
+                <i class="fa-solid fa-house"></i>
+                <span>Dashboard</span>
+            </a>
+
+            <a href="{{ url_for('data_collection') }}"
+               class="nav-item {% if active_page == 'collection' %}active{% endif %}">
+                <i class="fa-solid fa-cloud-arrow-down"></i>
+                <span>Data Collection</span>
+            </a>
+
+            <a href="{{ url_for('sentiment_analysis') }}"
+               class="nav-item {% if active_page == 'sentiment' %}active{% endif %}">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Sentiment Analysis</span>
+            </a>
+
+            <a href="{{ url_for('competitor_benchmarking') }}"
+               class="nav-item {% if active_page == 'competitors' %}active{% endif %}">
+                <i class="fa-solid fa-chart-column"></i>
+                <span>Competitor</span>
+            </a>
+
+            <a href="{{ url_for('reports') }}"
+               class="nav-item {% if active_page == 'reports' %}active{% endif %}">
+                <i class="fa-regular fa-file-lines"></i>
+                <span>Reports</span>
+            </a>
+        </nav>
+
+        <!-- SEARCH -->
+        <div class="top-search">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input
+                id="dashboardSearch"
+                type="search"
+                placeholder="Search data, platform, or keyword..."
+                aria-label="Search dashboard">
+            <span class="search-shortcut">/</span>
+        </div>
+
+        <!-- TOP BAR ACTIONS -->
+        <div class="top-actions">
+
+            <!-- NOTIFICATIONS -->
+            <div class="top-action-wrap">
+                <button type="button"
+                        class="top-icon-btn"
+                        id="notificationBtn"
+                        aria-label="Notifications"
+                        aria-expanded="false"
+                        aria-controls="notificationMenu">
+                    <i class="fa-regular fa-bell"></i>
+                    <span class="notification-dot"></span>
+                </button>
+
+                <div class="top-dropdown notification-dropdown"
+                     id="notificationMenu" hidden>
+
+                    <div class="dropdown-heading">
+                        <strong>Notifications</strong>
+                        <span class="notification-count">2 reminders</span>
+                    </div>
+
+                    <div class="notification-item">
+                        <span class="notification-symbol olive-symbol">
+                            <i class="fa-solid fa-chart-line"></i>
+                        </span>
+                        <div>
+                            <strong>Dashboard overview</strong>
+                            <p>Review your sentiment metrics.</p>
+                        </div>
+                    </div>
+
+                    <div class="notification-item">
+                        <span class="notification-symbol amber-symbol">
+                            <i class="fa-solid fa-database"></i>
+                        </span>
+                        <div>
+                            <strong>Data connection</strong>
+                            <p>Check your social platform connections.</p>
+                        </div>
+                    </div>
+
+                    <p class="notification-note">
+                        These are sample reminders, not live platform alerts.
+                    </p>
+                </div>
+            </div>
+
+            <!-- SETTINGS -->
+            <a href="{{ url_for('settings') }}"
+               class="top-icon-btn"
+               aria-label="Settings"
+               title="Settings">
+                <i class="fa-solid fa-gear"></i>
+            </a>
+
+            <!-- PROFILE MENU -->
+            <div class="top-action-wrap">
+                <button type="button"
+                        class="top-profile-btn"
+                        id="profileMenuBtn"
+                        aria-expanded="false"
+                        aria-controls="profileMenu">
+
+                    <span class="top-avatar">
+                        {{ session.get('user_name', 'U')[0]|upper }}
+                    </span>
+
+                    <span class="top-profile-text">
+                        <strong>{{ session.get('user_name', 'User') }}</strong>
+                        <small>Account</small>
+                    </span>
+
+                    <i class="fa-solid fa-chevron-down"></i>
+                </button>
+
+                <div class="top-dropdown profile-dropdown"
+                     id="profileMenu" hidden>
+
+                    <div class="profile-dropdown-header">
+                        <strong>{{ session.get('user_name', 'User') }}</strong>
+                        <small>{{ session.get('user_email', '') }}</small>
+                    </div>
+
+                    <a href="{{ url_for('profile') }}">
+                        <i class="fa-regular fa-user"></i>
+                        My Profile
+                    </a>
+
+                    <form action="{{ url_for('logout') }}" method="post">
+                        <button type="submit">
+                            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                            Sign Out
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="dashboard-main">
+
+        <!-- ================= DASHBOARD OVERVIEW ================= -->
+        {% if active_page == "dashboard" %}
+        <section class="dashboard-section" id="overview">
+
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">SOCIALBENCH AI / OVERVIEW</p>
+                    <h1>
+                        Welcome back, {{ session.get('user_name', 'User') }}!
+                        <span aria-hidden="true">👋</span>
+                    </h1>
+                    <p class="section-description">
+                        Here's an overview of your social media performance.
+                    </p>
+                </div>
+
+                <!-- Custom SocialBench AI date range picker -->
+                <div class="date-control-wrap custom-date-wrap" id="customDateWrap">
+
+                    <input type="date" id="dateFrom" class="date-value-hidden"
+                        value="2026-04-01" aria-hidden="true" tabindex="-1">
+
+                    <input type="date" id="dateTo" class="date-value-hidden"
+                        value="2026-04-30" aria-hidden="true" tabindex="-1">
+
+                    <button type="button" id="applyDateRange"
+                            class="legacy-date-apply" hidden>Apply</button>
+
+                    <button type="button" class="custom-date-trigger"
+                            id="customDateTrigger"
+                            aria-expanded="false"
+                            aria-controls="customDatePopup">
+                        <span class="custom-date-icon">
+                            <i class="fa-regular fa-calendar-days"></i>
+                        </span>
+
+                        <span class="custom-date-summary">
+                            <span class="custom-date-caption">REPORTING PERIOD</span>
+                            <strong id="dateRangeSummary">01 Apr – 30 Apr 2026</strong>
+                        </span>
+
+                        <span class="custom-date-chevron">
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </span>
+                    </button>
+
+                    <div class="custom-date-popup" id="customDatePopup" hidden>
+                        <div class="custom-date-heading">
+                            <div>
+                                <span class="custom-date-eyebrow">SOCIALBENCH AI</span>
+                                <h3 id="calendarMonthTitle">April 2026</h3>
+                                <p>Select a reporting period</p>
+                            </div>
+
+                            <div class="custom-month-navigation">
+                                <button type="button" id="calendarPrevMonth"
+                                        aria-label="Previous month">
+                                    <i class="fa-solid fa-chevron-left"></i>
+                                </button>
+                                <button type="button" id="calendarNextMonth"
+                                        aria-label="Next month">
+                                    <i class="fa-solid fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="custom-date-presets">
+                            <button type="button" data-preset="7">Last 7 days</button>
+                            <button type="button" data-preset="30">Last 30 days</button>
+                            <button type="button" data-preset="month">This month</button>
+                        </div>
+
+                        <div class="custom-calendar-weekdays">
+                            <span>Sun</span>
+                            <span>Mon</span>
+                            <span>Tue</span>
+                            <span>Wed</span>
+                            <span>Thu</span>
+                            <span>Fri</span>
+                            <span>Sat</span>
+                        </div>
+
+                        <div class="custom-calendar-days" id="calendarDays"></div>
+
+                        <div class="custom-date-footer">
+                            <span id="calendarSelectionLabel">Select start and end dates</span>
+                            <div class="custom-date-buttons">
+                                <button type="button" id="calendarCancel"
+                                        class="custom-date-cancel">Cancel</button>
+                                <button type="button" id="calendarApply"
+                                        class="custom-date-apply">
+                                    Apply range <i class="fa-solid fa-arrow-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- KPI CARDS -->
+            <div class="kpi-grid">
+
+                <article class="kpi-card">
+                    <div class="kpi-top">
+                        <span class="kpi-icon wine-icon">
+                            <i class="fa-regular fa-comments"></i>
+                        </span>
+                        <span class="kpi-tag">ALL PLATFORMS</span>
+                    </div>
+                    <p class="kpi-label">Total Comments</p>
+                    <div class="kpi-value">{{ "{:,}".format(total_comments) }}</div>
+                    <div class="kpi-bottom">
+                        <span class="trend positive">
+                            <i class="fa-solid fa-arrow-trend-up"></i>
+                            12.5%
+                        </span>
+                        <span>vs last period</span>
+                    </div>
+                </article>
+
+                <article class="kpi-card">
+                    <div class="kpi-top">
+                        <span class="kpi-icon olive-icon">
+                            <i class="fa-regular fa-face-smile"></i>
+                        </span>
+                        <span class="kpi-tag">POSITIVE</span>
+                    </div>
+                    <p class="kpi-label">Positive Sentiment</p>
+                    <div class="kpi-value">{{ sentiment_percentages.positive }}%</div>
+                    <div class="kpi-bottom">
+                        <span class="trend positive">
+                            <i class="fa-solid fa-arrow-trend-up"></i>
+                            8.1%
+                        </span>
+                        <span>vs last period</span>
+                    </div>
+                </article>
+
+                <article class="kpi-card">
+                    <div class="kpi-top">
+                        <span class="kpi-icon red-icon">
+                            <i class="fa-regular fa-face-frown"></i>
+                        </span>
+                        <span class="kpi-tag">NEGATIVE</span>
+                    </div>
+                    <p class="kpi-label">Negative Sentiment</p>
+                    <div class="kpi-value">{{ sentiment_percentages.negative }}%</div>
+                    <div class="kpi-bottom">
+                        <span class="trend negative">
+                            <i class="fa-solid fa-arrow-trend-down"></i>
+                            3.2%
+                        </span>
+                        <span>vs last period</span>
+                    </div>
+                </article>
+
+                <article class="kpi-card">
+                    <div class="kpi-top">
+                        <span class="kpi-icon amber-icon">
+                            <i class="fa-regular fa-face-meh"></i>
+                        </span>
+                        <span class="kpi-tag">NEUTRAL</span>
+                    </div>
+                    <p class="kpi-label">Neutral Sentiment</p>
+                    <div class="kpi-value">{{ sentiment_percentages.neutral }}%</div>
+                    <div class="kpi-bottom">
+                        <span class="trend positive">
+                            <i class="fa-solid fa-arrow-trend-up"></i>
+                            1.4%
+                        </span>
+                        <span>vs last period</span>
+                    </div>
+                </article>
+            </div>
+
+            <!-- ANALYTICS PANELS -->
+            <div class="overview-grid">
+
+                <!-- SENTIMENT DISTRIBUTION -->
+                <article class="panel chart-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Sentiment Distribution</h2>
+                            <p>Customer feedback breakdown</p>
+                        </div>
+
+                        <select id="sentimentPlatformFilter"
+                                aria-label="Filter sentiment platform">
+                            <option value="all">All Platforms</option>
+                            <option value="instagram">Instagram</option>
+                            <option value="tiktok">TikTok</option>
+                            <option value="facebook">Facebook</option>
+                        </select>
+                    </div>
+
+                    <div class="donut-wrap">
+                        <div class="donut-chart-container">
+                            <canvas id="sentimentChart"
+                                data-total-comments="{{ total_comments }}"
+                                data-positive="{{ sentiment_percentages.positive }}"
+                                data-negative="{{ sentiment_percentages.negative }}"
+                                data-neutral="{{ sentiment_percentages.neutral }}"></canvas>
+                            <div class="donut-center">
+                                <strong id="donutTotal">{{ "{:,}".format(total_comments) }}</strong>
+                                <span>Total Comments</span>
+                            </div>
+                        </div>
+
+                        <div class="chart-legend">
+                            <div>
+                                <span class="legend-dot dot-positive"></span>
+                                <span>Positive</span>
+                                <strong id="positiveLegend">{{ "%.1f"|format(sentiment_percentages.positive) }}%</strong>
+                            </div>
+                            <div>
+                                <span class="legend-dot dot-negative"></span>
+                                <span>Negative</span>
+                                <strong id="negativeLegend">{{ "%.1f"|format(sentiment_percentages.negative) }}%</strong>
+                            </div>
+                            <div>
+                                <span class="legend-dot dot-neutral"></span>
+                                <span>Neutral</span>
+                                <strong id="neutralLegend">{{ "%.1f"|format(sentiment_percentages.neutral) }}%</strong>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- SENTIMENT TREND -->
+                <article class="panel trend-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Sentiment Trend</h2>
+                            <p>Changes in customer feedback</p>
+                        </div>
+
+                        <select id="trendPlatformFilter"
+                                aria-label="Filter trend platform">
+                            <option value="all">All Platforms</option>
+                            <option value="instagram">Instagram</option>
+                            <option value="tiktok">TikTok</option>
+                            <option value="facebook">Facebook</option>
+                        </select>
+                    </div>
+
+                    <div class="line-chart-container" id="trendChartContainer">
+                        <canvas id="trendChart"
+                            data-labels='{{ trend_labels | tojson }}'
+                            data-positive='{{ trend_positive | tojson }}'
+                            data-negative='{{ trend_negative | tojson }}'
+                            data-neutral='{{ trend_neutral | tojson }}'></canvas>
+                        <div id="trendEmptyState" class="trend-empty-state" hidden>
+                            <i class="fa-solid fa-chart-line"></i>
+                            <strong>Not enough data to show a trend yet</strong>
+                            <p>Collect comments across multiple dates to see sentiment trends.</p>
+                        </div>
+                    </div>
+                </article>
+                
+                <!-- PLATFORM OVERVIEW -->
+                <article class="panel platform-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Platform Overview</h2>
+                            <p>Comments by platform</p>
+                        </div>
+                    </div>
+
+                    {% for platform, count in platform_counts.items() %}
+                    <div class="platform-row">
+                        <span class="platform-logo {{ platform|lower }}">
+                            {% if platform|lower == "instagram" %}
+                                <i class="fa-brands fa-instagram"></i>
+                            {% elif platform|lower == "tiktok" %}
+                                <i class="fa-brands fa-tiktok"></i>
+                            {% elif platform|lower == "facebook" %}
+                                <i class="fa-brands fa-facebook-f"></i>
+                            {% else %}
+                                <i class="fa-solid fa-globe"></i>
+                            {% endif %}
+                        </span>
+
+                        <div class="platform-info">
+                            <strong>{{ platform|title }}</strong>
+                            <small>{{ count }} comments</small>
+                        </div>
+
+                        <span class="platform-percent">
+                            {{ ((count / total_comments) * 100)|round(1) if total_comments else 0 }}%
+                        </span>
+                    </div>
+                    {% else %}
+                    <div class="platform-note">
+                        <i class="fa-solid fa-circle-info"></i>
+                        No social media comments have been collected yet.
+                    </div>
+                    {% endfor %}
+                </article>
+
+            </div>
+        </section>
+        {% endif %}
+
+        
+        <!-- ================= DATA COLLECTION ================= -->
+        {% if active_page == "collection" %}
+        <section class="dashboard-section lower-section" id="data-collection">
+
+            <div class="section-heading compact-heading">
+                <div>
+                    <p class="eyebrow">01 / DATA COLLECTION</p>
+                    <h1>Collect Social Media Data</h1>
+                    <p class="section-description">
+                        Add customer comments and engagement metrics for competitor analysis.
+                    </p>
+                </div>
+            </div>
+
+            <!-- DATA COLLECTION SUMMARY CARDS -->
+            <div class="collection-summary-grid">
+
+                <article class="collection-summary-card">
+                    <span class="collection-summary-icon wine-icon">
+                        <i class="fa-regular fa-comments"></i>
+                    </span>
+                    <p>Total Comments</p>
+                    <strong>{{ summary_total }}</strong>
+                    <small>Records saved</small>
+                </article>
+
+                <article class="collection-summary-card">
+                    <span class="collection-summary-icon olive-icon">
+                        <i class="fa-solid fa-layer-group"></i>
+                    </span>
+                    <p>Platforms Covered</p>
+                    <strong>{{ summary_platforms }}</strong>
+                    <small>Platforms with comments</small>
+                </article>
+
+                <article class="collection-summary-card">
+                    <span class="collection-summary-icon amber-icon">
+                        <i class="fa-solid fa-store"></i>
+                    </span>
+                    <p>Competitors Tracked</p>
+                    <strong>{{ summary_competitors }}</strong>
+                    <small>Unique competitor names</small>
+                </article>
+
+                <article class="collection-summary-card">
+                    <span class="collection-summary-icon red-icon">
+                        <i class="fa-solid fa-hourglass-half"></i>
+                    </span>
+                    <p>Pending Analysis</p>
+                    <strong>{{ summary_pending }}</strong>
+                    <small>Awaiting sentiment labels</small>
+                </article>
+
+            </div>
+
+            <div class="insight-strip">
+                <div class="insight-symbol">
+                    <i class="fa-solid fa-circle-info"></i>
+                </div>
+                <div>
+                    <strong>Manual data collection</strong>
+                    <p>
+                        Enter comments collected from permitted social media sources.
+                        Automatic platform collection is not connected yet.
+                    </p>
+                </div>
+            </div>
+
+            <article class="panel collection-form-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Add Social Media Comment</h2>
+                        <p>Fields marked with * are required.</p>
+                    </div>
+                </div>
+
+                <form action="{{ url_for('data_collection') }}" method="post"
+                    class="collection-form">
+
+                    <div class="form-grid">
+                        <div class="form-field">
+                            <label for="platform">Social Media Platform *</label>
+                            <select id="platform" name="platform" required>
+                                <option value="">Select platform</option>
+                                <option value="instagram">Instagram</option>
+                                <option value="tiktok">TikTok</option>
+                                <option value="facebook">Facebook</option>
+                            </select>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="competitor_name">Competitor Name *</label>
+                            <input type="text" id="competitor_name"
+                                name="competitor_name" maxlength="150"
+                                placeholder="e.g. Suwarin Jinda Cafe" required>
+                        </div>
+
+                        <div class="form-field full-width">
+                            <label for="comment_text">Customer Comment *</label>
+                            <textarea id="comment_text" name="comment_text"
+                                    rows="4" maxlength="5000"
+                                    placeholder="Enter the customer comment..."
+                                    required></textarea>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="likes">Likes</label>
+                            <input type="number" id="likes" name="likes"
+                                min="0" value="0" required>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="shares">Shares</label>
+                            <input type="number" id="shares" name="shares"
+                                min="0" value="0" required>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="views">Views</label>
+                            <input type="number" id="views" name="views"
+                                min="0" value="0" required>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="reset" class="secondary-button">
+                            <i class="fa-solid fa-rotate-left"></i> Clear
+                        </button>
+                        <button type="submit" class="primary-button">
+                            <i class="fa-solid fa-plus"></i> Save Comment
+                        </button>
+                    </div>
+                </form>
+            </article>
+
+            <!-- SAVED COMMENTS -->
+            <article class="panel collection-table-panel">
+                
+                <!-- COMMENT SEARCH AND FILTERS -->
+                <div class="collection-filter-toolbar">
+                    <div class="collection-search-field">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input
+                            type="search"
+                            id="collectionSearch"
+                            placeholder="Search comments or competitors..."
+                            aria-label="Search collected comments">
+                    </div>
+
+                    <select id="collectionPlatformFilter"
+                            aria-label="Filter by platform">
+                        <option value="all">All Platforms</option>
+                        <option value="instagram">Instagram</option>
+                        <option value="tiktok">TikTok</option>
+                        <option value="facebook">Facebook</option>
+                    </select>
+
+                    <select id="collectionCompetitorFilter"
+                            aria-label="Filter by competitor">
+                        <option value="all">All Competitors</option>
+                        {% for competitor in comments|map(attribute='competitor_name')|unique %}
+                        <option value="{{ competitor|lower|trim }}">
+                            {{ competitor }}
+                        </option>
+                        {% endfor %}
+                    </select>
+
+                    <button type="button"
+                            id="resetCollectionFilters"
+                            class="secondary-button">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        Reset
+                    </button>
+                </div>
+
+                <div class="collection-filter-status">
+                    Showing <strong id="collectionVisibleCount">{{ comments|length }}</strong>
+                    of {{ comments|length }} records
+                </div>
+
+                <div class="panel-heading">
+                    <div>
+                        <h2>Collected Comments</h2>
+                        <p>Saved social media records</p>
+                    </div>
+                    <span class="mini-badge">{{ comments|length }} records</span>
+                </div>
+
+                {% if comments %}
+                <div class="collection-table-wrap">
+                    <table class="collection-table">
+                        <thead>
+                            <tr>
+                                <th>Platform</th>
+                                <th>Competitor</th>
+                                <th>Comment</th>
+                                <th>Likes</th>
+                                <th>Shares</th>
+                                <th>Views</th>
+                                <th>Collected At</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for comment in comments %}
+                            <tr class="collection-comment-row"
+                                data-platform="{{ comment.platform|lower }}"
+                                data-competitor="{{ comment.competitor_name|lower|trim }}"
+                                data-search="{{ (comment.comment_text ~ ' ' ~ comment.competitor_name ~ ' ' ~ comment.platform)|lower }}">
+                                <td>
+                                    <span class="platform-name">
+                                        {{ comment.platform|title }}
+                                    </span>
+                                </td>
+                                <td>{{ comment.competitor_name }}</td>
+                                <td class="comment-cell">
+                                    {{ comment.comment_text }}
+                                </td>
+                                <td>{{ comment.likes }}</td>
+                                <td>{{ comment.shares }}</td>
+                                <td>{{ comment.views }}</td>
+                                <td>{{ comment.collected_at[:10] }}</td>                
+                                <td class="collection-actions">
+                                    <button
+                                        type="button"
+                                        class="collection-action-btn edit-comment-btn"
+                                        data-id="{{ comment.id }}"
+                                        data-platform="{{ comment.platform }}"
+                                        data-competitor="{{ comment.competitor_name }}"
+                                        data-comment="{{ comment.comment_text }}"
+                                        data-likes="{{ comment.likes }}"
+                                        data-shares="{{ comment.shares }}"
+                                        data-views="{{ comment.views }}"
+                                        title="Edit comment"
+                                        aria-label="Edit comment">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+
+                                    <form
+                                        action="{{ url_for('delete_collected_comment', comment_id=comment.id) }}"
+                                        method="post"
+                                        class="delete-comment-form"
+                                        onsubmit="return confirm('Are you sure you want to delete this comment? This action cannot be undone.');">
+
+                                        <button
+                                            type="submit"
+                                            class="collection-action-btn delete-comment-btn"
+                                            title="Delete comment"
+                                            aria-label="Delete comment">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}            
+                            <tr id="collectionNoResults" hidden>
+                                <td colspan="8" class="collection-no-results">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <strong>No comments found</strong>
+                                    <span>Try changing your search or filters.</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-collection">
+                    <i class="fa-regular fa-comments"></i>
+                    <strong>No comments collected yet</strong>
+                    <p>Your saved comments will appear here.</p>
+                </div>
+                {% endif %}
+            </article>
+            
+            <!-- EDIT COMMENT MODAL -->
+            <div id="editCommentModal" class="edit-comment-modal" hidden>
+                <div class="edit-comment-dialog">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Edit Social Media Comment</h2>
+                            <p>Update the saved comment and engagement metrics.</p>
+                        </div>
+
+                        <button type="button" id="closeEditComment"
+                                class="collection-action-btn"
+                                aria-label="Close edit form">
+                            <i class="fa-solid fa-xmark"></i>
+                        </button>
+                    </div>
+
+                    <form id="editCommentForm" method="post" class="collection-form">
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label for="editPlatform">Platform *</label>
+                                <select id="editPlatform" name="platform" required>
+                                    <option value="instagram">Instagram</option>
+                                    <option value="tiktok">TikTok</option>
+                                    <option value="facebook">Facebook</option>
+                                </select>
+                            </div>
+
+                            <div class="form-field">
+                                <label for="editCompetitor">Competitor Name *</label>
+                                <input id="editCompetitor" name="competitor_name"
+                                    maxlength="150" required>
+                            </div>
+
+                            <div class="form-field full-width">
+                                <label for="editCommentText">Customer Comment *</label>
+                                <textarea id="editCommentText" name="comment_text"
+                                        maxlength="5000" required></textarea>
+                            </div>
+
+                            <div class="form-field">
+                                <label for="editLikes">Likes</label>
+                                <input id="editLikes" name="likes" type="number"
+                                    min="0" step="1" value="0" required>
+                            </div>
+
+                            <div class="form-field">
+                                <label for="editShares">Shares</label>
+                                <input id="editShares" name="shares" type="number"
+                                    min="0" step="1" value="0" required>
+                            </div>
+
+                            <div class="form-field">
+                                <label for="editViews">Views</label>
+                                <input id="editViews" name="views" type="number"
+                                    min="0" step="1" value="0" required>
+                            </div>
+                        </div>
+
+                        <div class="collection-modal-actions">
+                            <button type="button" id="cancelEditComment"
+                                    class="secondary-button">Cancel</button>
+                            <button type="submit" class="primary-button">
+                                Save Changes
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+        </section>
+        {% endif %}
+
+        <!-- ================= SENTIMENT ANALYSIS ================= -->
+        {% if active_page == "sentiment" %}
+        <section class="dashboard-section lower-section" id="sentiment">
+
+            <div class="section-heading compact-heading">
+                <div>
+                    <p class="eyebrow">02 / SENTIMENT ANALYSIS</p>
+                    <h1>Understand the conversation</h1>
+                    <p class="section-description">
+                        Analyze saved customer comments using your trained
+                        machine learning model.
+                    </p>
+                </div>
+
+                <form action="{{ url_for('analyze_sentiment') }}" method="POST">
+                    <button type="submit" class="primary-btn">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        Analyze Comments
+                    </button>
+                </form>
+            </div>
+
+            <!-- SUMMARY CARDS -->
+            <div class="kpi-grid">
+                <article class="kpi-card">
+                    <p>Total Comments</p>
+                    <h2>{{ total }}</h2>
+                    <span>Saved in your database</span>
+                </article>
+
+                <article class="kpi-card">
+                    <p>Positive</p>
+                    <h2>{{ positive }}</h2>
+                    <span>
+                        {{ sentiment_percentages["positive"] }}% of analyzed comments
+                    </span>
+                </article>
+
+                <article class="kpi-card">
+                    <p>Neutral</p>
+                    <h2>{{ neutral }}</h2>
+                    <span>
+                        {{ sentiment_percentages["neutral"] }}% of analyzed comments
+                    </span>
+                </article>
+
+                <article class="kpi-card">
+                    <p>Negative</p>
+                    <h2>{{ negative }}</h2>
+                    <span>
+                        {{ sentiment_percentages["negative"] }}% of analyzed comments
+                    </span>
+                </article>
+            </div>
+
+            <!-- ANALYSIS STATUS -->
+            <div class="insight-strip">
+                <div class="insight-symbol">
+                    <i class="fa-solid fa-brain"></i>
+                </div>
+                <div>
+                    <strong>Machine Learning Analysis</strong>
+                    <p>
+                        {{ analyzed }} comments analyzed.
+                        {{ unanalyzed }} comments still need analysis.
+                        Select Analyze Comments to process unanalyzed comments.
+                    </p>
+                </div>
+            </div>
+
+            <!-- SENTIMENT DISTRIBUTION -->
+            <div class="sentiment-insights-grid">
+
+                <article class="panel sentiment-chart-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Sentiment Distribution</h2>
+                            <p>Breakdown of analyzed customer comments</p>
+                        </div>
+                        <span class="sentiment-live-label">
+                            <i class="fa-solid fa-circle"></i>
+                            DATABASE RESULTS
+                        </span>
+                    </div>
+
+                    <div class="sentiment-chart-content">
+                        <div class="sentiment-donut"
+                             style="--positive-share: {{ (positive / analyzed * 100) if analyzed else 0 }}%; --neutral-share: {{ (neutral / analyzed * 100) if analyzed else 0 }}%;"
+                             role="img"
+                             aria-label="Sentiment distribution">
+                            <div class="sentiment-donut-center">
+                                <strong>{{ analyzed }}</strong>
+                                <span>Analyzed</span>
+                            </div>
+                        </div>
+
+                        <div class="sentiment-legend">
+                            <div class="sentiment-legend-row">
+                                <span class="sentiment-legend-dot positive-dot"></span>
+                                <span>Positive</span>
+                                <strong>{{ positive }}</strong>
+                                <small>{{ sentiment_percentages["positive"] }}%</small>
+                            </div>
+
+                            <div class="sentiment-legend-row">
+                                <span class="sentiment-legend-dot neutral-dot"></span>
+                                <span>Neutral</span>
+                                <strong>{{ neutral }}</strong>
+                                <small>{{ sentiment_percentages["neutral"] }}%</small>
+                            </div>
+
+                            <div class="sentiment-legend-row">
+                                <span class="sentiment-legend-dot negative-dot"></span>
+                                <span>Negative</span>
+                                <strong>{{ negative }}</strong>
+                                <small>{{ sentiment_percentages["negative"] }}%</small>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="panel sentiment-summary-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Analysis Overview</h2>
+                            <p>Current comment processing status</p>
+                        </div>
+                    </div>
+
+                    <div class="sentiment-overview-body">
+                        <div class="sentiment-overview-stat">
+                            <span class="overview-icon">
+                                <i class="fa-solid fa-comments"></i>
+                            </span>
+                            <div>
+                                <small>Total comments</small>
+                                <strong>{{ total }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="sentiment-overview-stat">
+                            <span class="overview-icon">
+                                <i class="fa-solid fa-check-double"></i>
+                            </span>
+                            <div>
+                                <small>Successfully analyzed</small>
+                                <strong>{{ analyzed }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="sentiment-overview-stat">
+                            <span class="overview-icon pending-icon">
+                                <i class="fa-solid fa-clock"></i>
+                            </span>
+                            <div>
+                                <small>Awaiting analysis</small>
+                                <strong>{{ unanalyzed }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="sentiment-progress-track">
+                            <div
+                                class="sentiment-progress-fill"
+                                id="sentimentProgressFill"
+                                data-progress="{{ ((analyzed / total * 100) if total else 0)|round(1) }}"
+                                style="width: 0%;">
+                            </div>
+                        </div>
+
+                        <p class="sentiment-progress-caption">
+                            {{ ((analyzed / total * 100) if total else 0)|round(1) }}%
+                            of saved comments analyzed
+                        </p>
+                    </div>
+                </article>
+
+            </div>  
+     
+            <!-- COMMENT RESULTS -->
+            <article class="panel" style="margin-top: 24px;">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Comment Analysis Results</h2>
+                        <p>Sentiment predictions for your saved comments</p>
+                    </div>
+                </div>
+
+                <!-- INSERT STEP 8.1 HERE -->
+                <div class="sentiment-filter-toolbar">
+                    <div class="sentiment-search">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input
+                            type="search"
+                            id="sentimentSearch"
+                            placeholder="Search comments or competitors..."
+                            aria-label="Search sentiment results">
+                    </div>
+
+                    <select id="sentimentPlatformFilter"
+                            aria-label="Filter by platform">
+                        <option value="all">All Platforms</option>
+                        <option value="instagram">Instagram</option>
+                        <option value="tiktok">TikTok</option>
+                        <option value="facebook">Facebook</option>
+                    </select>
+
+                    <select id="sentimentLabelFilter"
+                            aria-label="Filter by sentiment">
+                        <option value="all">All Sentiments</option>
+                        <option value="positive">Positive</option>
+                        <option value="neutral">Neutral</option>
+                        <option value="negative">Negative</option>
+                        <option value="pending">Pending</option>
+                    </select>
+
+                    <button type="button"
+                            id="resetSentimentFilters"
+                            class="secondary-button">
+                        <i class="fa-solid fa-rotate-left"></i>
+                        Reset
+                    </button>
+                </div>
+
+                <p class="sentiment-filter-status">
+                    Showing <strong id="sentimentVisibleCount">{{ rows|length }}</strong>
+                    of {{ rows|length }} comments
+                </p>
+
+                {% if rows %}
+                <div style="overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr>
+                                <th style="text-align: left; padding: 12px;">
+                                    Platform
+                                </th>
+                                <th style="text-align: left; padding: 12px;">
+                                    Competitor
+                                </th>
+                                <th style="text-align: left; padding: 12px;">
+                                    Comment
+                                </th>
+                                <th style="text-align: left; padding: 12px;">
+                                    Sentiment
+                                </th>
+                                <th style="text-align: left; padding: 12px;">
+                                    Collected At
+                                </th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for row in rows %}
+                            <tr class="sentiment-result-row"
+                                data-platform="{{ row['platform']|lower }}"
+                                data-sentiment="{{ (row['sentiment'] or 'pending')|lower }}"
+                                data-search="{{ (row['comment_text'] or '') ~ ' ' ~ row['competitor_name'] ~ ' ' ~ row['platform'] }}">
+                                <td style="padding: 12px;">
+                                    {{ row["platform"] }}
+                                </td>
+                                <td style="padding: 12px;">
+                                    {{ row["competitor_name"] }}
+                                </td>
+                                <td style="padding: 12px; min-width: 220px;">
+                                    {{ row["comment_text"] or "No comment text" }}
+                                </td>
+                                <td style="padding: 12px;">
+                                    {% if row["sentiment"] == "positive" %}
+                                        <span class="mini-badge"
+                                              style="color: #15803d;">
+                                            Positive
+                                        </span>
+                                    {% elif row["sentiment"] == "negative" %}
+                                        <span class="mini-badge"
+                                              style="color: #dc2626;">
+                                            Negative
+                                        </span>
+                                    {% elif row["sentiment"] == "neutral" %}
+                                        <span class="mini-badge">
+                                            Neutral
+                                        </span>
+                                    {% else %}
+                                        <span class="mini-badge">
+                                            Pending
+                                        </span>
+                                    {% endif %}
+                                </td>
+                                <td style="padding: 12px;">
+                                    {{ row["collected_at"] }}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% else %}
+                <div style="padding: 28px; text-align: center;">
+                    <i class="fa-regular fa-comments"
+                       style="font-size: 32px;"></i>
+                    <h3>No comments available</h3>
+                    <p>
+                        Save comments in Data Collection first. They will
+                        appear here when you return to this page.
+                    </p>
+                </div>
+                {% endif %}
+            </article>
+
+        </section>
+        {% endif %}
+
+        <!-- ================= COMPETITOR BENCHMARKING ================= -->
+        {% if active_page == "competitors" %}
+        <section class="dashboard-section lower-section" id="competitors">
+            <div class="section-heading compact-heading">
+                <div>
+                    <p class="eyebrow">03 / COMPETITOR BENCHMARKING</p>
+                    <h1>Compare performance</h1>
+                    <p class="section-description">
+                        Prepare a consistent comparison of businesses and platforms.
+                    </p>
+                </div>
+            </div>
+
+            <article class="panel competitor-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Engagement comparison</h2>
+                        <p>Illustrative values for the initial interface</p>
+                    </div>
+                    <span class="mini-badge">Sample data</span>
+                </div>
+
+                <div class="competitor-chart-container">
+                    <canvas id="competitorChart"></canvas>
+                </div>
+            </article>
+        </section>
+        {% endif %}
+
+        <!-- ================= REPORTS ================= -->
+        {% if active_page == "reports" %}
+        <section class="dashboard-section lower-section" id="reports">
+            <div class="section-heading compact-heading">
+                <div>
+                    <p class="eyebrow">04 / REPORTS</p>
+                    <h1>Your analysis, organised</h1>
+                    <p class="section-description">
+                        Reporting tools can be connected after the analysis pipeline is ready.
+                    </p>
+                </div>
+            </div>
+
+            <article class="report-placeholder">
+                <span><i class="fa-regular fa-file-lines"></i></span>
+                <div>
+                    <strong>Reports will appear here</strong>
+                    <p>
+                        Generate reports once collected data and sentiment
+                        results are available.
+                    </p>
+                </div>
+                <span class="coming-soon">IN DEVELOPMENT</span>
+            </article>
+        </section>
+        {% endif %}
+
+        <!-- ================= SETTINGS ================= -->
+        {% if active_page == "settings" %}
+        <section class="dashboard-section lower-section" id="settings">
+            <div class="section-heading compact-heading">
+                <div>
+                    <p class="eyebrow">05 / SETTINGS</p>
+                    <h1>Settings</h1>
+                    <p class="section-description">
+                        Manage your SocialBench AI workspace.
+                    </p>
+                </div>
+            </div>
+
+            <article class="panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Account preferences</h2>
+                        <p>Account and workspace information</p>
+                    </div>
+                </div>
+
+                <p>
+                    Signed in as
+                    <strong>{{ session.get('user_name', 'User') }}</strong>
+                </p>
+                <p>
+                    Email:
+                    <strong>{{ session.get('user_email', '') }}</strong>
+                </p>
+                <p>Role: <strong>Workspace member</strong></p>
+            </article>
+        </section>
+        {% endif %}
+
+        <!-- ================= PROFILE ================= -->
+        {% if active_page == "profile" %}
+        <section class="dashboard-section profile-section">
+            <div class="section-heading compact-heading">
+                <div>
+                    <p class="eyebrow">ACCOUNT / PROFILE</p>
+                    <h1>My Profile</h1>
+                    <p class="section-description">
+                        View your SocialBench AI account details.
+                    </p>
+                </div>
+            </div>
+
+            <article class="panel profile-card">
+                <div class="profile-card-avatar">
+                    {{ session.get('user_name', 'U')[0]|upper }}
+                </div>
+                <div class="profile-card-details">
+                    <h2>{{ session.get('user_name', 'User') }}</h2>
+                    <p>{{ session.get('user_email', '') }}</p>
+                    <span class="profile-role">Workspace member</span>
+                </div>
+            </article>
+        </section>
+        {% endif %}
+
+        <!-- FOOTER -->
+        <footer class="dashboard-footer">
+            <span>SocialBench AI</span>
+            <span>Cross-Platform Competitor Benchmarking</span>
+            <span>Insightful data. Smarter decisions.</span>
+        </footer>
+    </main>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const $ = (id) => document.getElementById(id);
+    
+    // Sentiment results search and filters
+    const sentimentSearch = $("sentimentSearch");
+    const sentimentPlatformFilter = $("sentimentPlatformFilter");
+    const sentimentLabelFilter = $("sentimentLabelFilter");
+    const resetSentimentFilters = $("resetSentimentFilters");
+    const sentimentVisibleCount = $("sentimentVisibleCount");
+
+    const sentimentRows = [
+        ...document.querySelectorAll(".sentiment-result-row")
+    ];
+
+    function filterSentimentResults() {
+        const query = (sentimentSearch?.value || "").trim().toLowerCase();
+        const platform = sentimentPlatformFilter?.value || "all";
+        const label = sentimentLabelFilter?.value || "all";
+        let visible = 0;
+
+        sentimentRows.forEach((row) => {
+            const matchesSearch =
+                (row.dataset.search || "").toLowerCase().includes(query);
+
+            const matchesPlatform =
+                platform === "all" || row.dataset.platform === platform;
+
+            const matchesLabel =
+                label === "all" || row.dataset.sentiment === label;
+
+            const show = matchesSearch && matchesPlatform && matchesLabel;
+
+            row.hidden = !show;
+            if (show) visible++;
+        });
+
+        if (sentimentVisibleCount) {
+            sentimentVisibleCount.textContent = visible;
+        }
+    }
+
+    sentimentSearch?.addEventListener("input", filterSentimentResults);
+    sentimentPlatformFilter?.addEventListener("change", filterSentimentResults);
+    sentimentLabelFilter?.addEventListener("change", filterSentimentResults);
+
+    resetSentimentFilters?.addEventListener("click", () => {
+        if (sentimentSearch) sentimentSearch.value = "";
+        if (sentimentPlatformFilter) sentimentPlatformFilter.value = "all";
+        if (sentimentLabelFilter) sentimentLabelFilter.value = "all";
+
+        filterSentimentResults();
+    });
+
+    // Set sentiment analysis progress from actual database results
+    const sentimentProgressFill = $("sentimentProgressFill");
+
+    if (sentimentProgressFill) {
+        const progress = Number(
+            sentimentProgressFill.dataset.progress || 0
+        );
+
+        sentimentProgressFill.style.width =
+            `${Math.min(100, Math.max(0, progress))}%`;
+    }
+
+    /* ==========================================
+       DROPDOWNS
+       ========================================== */
+
+    function setupDropdown(buttonId, menuId) {
+        const button = $(buttonId);
+        const menu = $(menuId);
+
+        if (!button || !menu) return;
+
+        button.addEventListener("click", (event) => {
+            event.stopPropagation();
+
+            const shouldOpen = menu.hidden;
+
+            document.querySelectorAll(".top-dropdown").forEach((item) => {
+                item.hidden = true;
+            });
+
+            document.querySelectorAll(".top-action-wrap button").forEach((item) => {
+                item.setAttribute("aria-expanded", "false");
+            });
+
+            menu.hidden = !shouldOpen;
+            button.setAttribute("aria-expanded", String(shouldOpen));
+        });
+    }
+
+    setupDropdown("notificationBtn", "notificationMenu");
+    setupDropdown("profileMenuBtn", "profileMenu");
+
+    document.addEventListener("click", (event) => {
+        if (!event.target.closest(".top-action-wrap")) {
+            document.querySelectorAll(".top-dropdown").forEach((menu) => {
+                menu.hidden = true;
+            });
+
+            document.querySelectorAll(".top-action-wrap button").forEach((button) => {
+                button.setAttribute("aria-expanded", "false");
+            });
+        }
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            document.querySelectorAll(".top-dropdown").forEach((menu) => {
+                menu.hidden = true;
+            });
+
+            document.querySelectorAll(".top-action-wrap button").forEach((button) => {
+                button.setAttribute("aria-expanded", "false");
+            });
+        }
+
+        if (
+            event.key === "/" &&
+            !["INPUT", "TEXTAREA", "SELECT"].includes(
+                document.activeElement.tagName
+            )
+        ) {
+            event.preventDefault();
+            $("dashboardSearch")?.focus();
+        }
+    });
+
+    /* ==========================================
+       DASHBOARD SEARCH
+       ========================================== */
+
+    const search = $("dashboardSearch");
+
+    if (search) {
+        const searchableSelector =
+            ".kpi-card, .panel, .platform-card, .platform-item, " +
+            ".platform-row, .source-card, .insight-strip, .report-placeholder";
+
+        const searchableItems = [
+            ...document.querySelectorAll(searchableSelector)
+        ];
+
+        search.addEventListener("input", () => {
+            const query = search.value.trim().toLowerCase();
+
+            searchableItems.forEach((element) => {
+                const matches = element.textContent.toLowerCase().includes(query);
+                element.hidden = Boolean(query) && !matches;
+            });
+        });
+
+        search.addEventListener("search", () => {
+            if (!search.value) {
+                searchableItems.forEach((element) => {
+                    element.hidden = false;
+                });
+            }
+        });
+    }
+
+    /* ==========================================
+       DATA COLLECTION SEARCH AND FILTERS
+       ========================================== */
+
+    const collectionSearch = $("collectionSearch");
+    const collectionPlatformFilter = $("collectionPlatformFilter");
+    const collectionCompetitorFilter = $("collectionCompetitorFilter");
+    const resetCollectionFilters = $("resetCollectionFilters");
+    const collectionVisibleCount = $("collectionVisibleCount");
+
+    const collectionRows = [
+        ...document.querySelectorAll(".collection-comment-row")
+    ];
+
+    function filterCollectionComments() {
+        if (!collectionSearch) return;
+
+        const query = collectionSearch.value.trim().toLowerCase();
+        const platform = collectionPlatformFilter?.value || "all";
+        const competitor = collectionCompetitorFilter?.value || "all";
+
+        let visibleCount = 0;
+
+        collectionRows.forEach((row) => {
+            const matchesSearch =
+                (row.dataset.search || "").includes(query);
+
+            const matchesPlatform =
+                platform === "all" ||
+                row.dataset.platform === platform;
+
+            const matchesCompetitor =
+                competitor === "all" ||
+                row.dataset.competitor === competitor;
+
+            const visible =
+                matchesSearch && matchesPlatform && matchesCompetitor;
+
+            row.hidden = !visible;
+
+            if (visible) visibleCount++;
+        });
+
+        if (collectionVisibleCount) {
+            collectionVisibleCount.textContent = visibleCount;
+        }
+
+        const noResultsRow = $("collectionNoResults");
+
+        if (noResultsRow) {
+            noResultsRow.hidden = visibleCount !== 0;
+        }
+    }
+
+    collectionSearch?.addEventListener("input", filterCollectionComments);
+    collectionPlatformFilter?.addEventListener("change", filterCollectionComments);
+    collectionCompetitorFilter?.addEventListener("change", filterCollectionComments);
+
+    resetCollectionFilters?.addEventListener("click", () => {
+        if (collectionSearch) collectionSearch.value = "";
+        if (collectionPlatformFilter) collectionPlatformFilter.value = "all";
+        if (collectionCompetitorFilter) collectionCompetitorFilter.value = "all";
+
+        filterCollectionComments();
+    });
+    
+    /* EDIT COMMENT MODAL */
+    const editCommentModal = $("editCommentModal");
+    const editCommentForm = $("editCommentForm");
+
+    document.querySelectorAll(".edit-comment-btn").forEach((button) => {
+        button.addEventListener("click", () => {
+            const commentId = button.dataset.id;
+
+            editCommentForm.action =
+                `/data-collection/${commentId}/edit`;
+
+            $("editPlatform").value = button.dataset.platform;
+            $("editCompetitor").value = button.dataset.competitor;
+            $("editCommentText").value = button.dataset.comment;
+            $("editLikes").value = button.dataset.likes;
+            $("editShares").value = button.dataset.shares;
+            $("editViews").value = button.dataset.views;
+
+            editCommentModal.hidden = false;
+        });
+    });
+
+    function closeEditModal() {
+        if (editCommentModal) {
+            editCommentModal.hidden = true;
+        }
+    }
+
+    $("closeEditComment")?.addEventListener("click", closeEditModal);
+    $("cancelEditComment")?.addEventListener("click", closeEditModal);
+
+    editCommentModal?.addEventListener("click", (event) => {
+        if (event.target === editCommentModal) {
+            closeEditModal();
+        }
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            closeEditModal();
+        }
+    });
+
+    /* ==========================================
+       CHART.JS
+       ========================================== */
+
+    if (typeof Chart === "undefined") {
+        console.error("Chart.js could not be loaded.");
+        return;
+    }
+
+    Chart.defaults.font.family = "'Segoe UI', Arial, sans-serif";
+    Chart.defaults.font.size = 10;
+    Chart.defaults.color = "#898477";
+
+    const chartRegistry = {};
+
+    /* Sentiment distribution */
+
+    const sentimentCanvas = $("sentimentChart");
+
+    if (sentimentCanvas) {
+        chartRegistry.sentiment = new Chart(sentimentCanvas, {
+            type: "doughnut",
+            data: {
+                labels: ["Positive", "Negative", "Neutral"],
+                datasets: [{
+                    data: [
+                        Number(sentimentCanvas.dataset.positive || 0),
+                        Number(sentimentCanvas.dataset.negative || 0),
+                        Number(sentimentCanvas.dataset.neutral || 0)
+                    ],
+                    backgroundColor: ["#718b5d", "#ef4e59", "#e5a13f"],
+                    borderWidth: 0,
+                    hoverOffset: 7
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "72%",
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (context) =>
+                                `${context.label}: ${context.raw}%`
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /* Sentiment trend */
+
+    const trendCanvas = $("trendChart");
+
+    if (trendCanvas) {
+        chartRegistry.trend = new Chart(trendCanvas, {
+            type: "line",
+            data: {
+                labels: JSON.parse(trendCanvas.dataset.labels || "[]"),
+                datasets: [
+                    {
+                        label: "Positive",
+                        data: JSON.parse(trendCanvas.dataset.positive || "[]"),
+                        borderColor: "#627b49",
+                        backgroundColor: "#627b49",
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 3
+                    },
+                    {
+                        label: "Negative",
+                        data: JSON.parse(trendCanvas.dataset.negative || "[]"),
+                        borderColor: "#ef4e59",
+                        backgroundColor: "#ef4e59",
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 3
+                    },
+                    {
+                        label: "Neutral",
+                        data: JSON.parse(trendCanvas.dataset.neutral || "[]"),
+                        borderColor: "#e5a13f",
+                        backgroundColor: "#e5a13f",
+                        tension: 0.4,
+                        borderWidth: 2,
+                        pointRadius: 3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    intersect: false,
+                    mode: "index"
+                },
+                plugins: {
+                    legend: {
+                        position: "top",
+                        align: "end",
+                        labels: {
+                            usePointStyle: true,
+                            boxWidth: 6,
+                            padding: 12
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        border: { display: false }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        border: { display: false },
+                        grid: { color: "#eee8df" }
+                    }
+                }
+            }
+        });
+    }
+
+    /* Competitor comparison */
+
+    const competitorCanvas = $("competitorChart");
+
+    if (competitorCanvas) {
+        chartRegistry.competitor = new Chart(competitorCanvas, {
+            type: "bar",
+            data: {
+                labels: ["Instagram", "TikTok", "Facebook"],
+                datasets: [
+                    {
+                        label: "Suwarin Jinda Cafe",
+                        data: [370, 310, 320],
+                        backgroundColor: "#762633",
+                        borderRadius: 5
+                    },
+                    {
+                        label: "Competitor A",
+                        data: [320, 275, 265],
+                        backgroundColor: "#718b5d",
+                        borderRadius: 5
+                    },
+                    {
+                        label: "Competitor B",
+                        data: [280, 235, 250],
+                        backgroundColor: "#e5b66e",
+                        borderRadius: 5
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: "top",
+                        align: "end",
+                        labels: {
+                            usePointStyle: true,
+                            boxWidth: 6,
+                            padding: 12
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        border: { display: false }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        border: { display: false },
+                        grid: { color: "#eee8df" }
+                    }
+                }
+            }
+        });
+    }
+
+    /* ==========================================
+       DATE RANGE
+       ========================================== */
+
+    const fromInput = $("dateFrom");
+    const toInput = $("dateTo");
+    const applyDateButton = $("applyDateRange");
+    const dateFeedback = $("dateFeedback");
+
+    function parseSampleDate(label) {
+        const value = String(label).trim();
+
+        if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return value;
+        }
+
+        const match = value.match(/^(\d{1,2})\s+([A-Za-z]{3,})$/);
+
+        if (!match) return null;
+
+        const months = [
+            "jan", "feb", "mar", "apr", "may", "jun",
+            "jul", "aug", "sep", "oct", "nov", "dec"
+        ];
+
+        const monthIndex = months.indexOf(
+            match[2].slice(0, 3).toLowerCase()
+        );
+
+        if (monthIndex < 0) return null;
+
+        return `2026-${String(monthIndex + 1).padStart(2, "0")}-` +
+               `${String(Number(match[1])).padStart(2, "0")}`;
+    }
+
+    if (fromInput && toInput && applyDateButton) {
+        applyDateButton.addEventListener("click", () => {
+            const start = fromInput.value;
+            const end = toInput.value;
+
+            if (!start || !end || start > end) {
+                if (dateFeedback) {
+                    dateFeedback.textContent =
+                        "Choose a valid start date and end date.";
+                }
+                return;
+            }
+
+            const trendChart = chartRegistry.trend;
+
+            if (trendChart) {
+                const labels = trendChart.data.labels;
+                const parsedDates = labels.map(parseSampleDate);
+
+                if (parsedDates.every(Boolean)) {
+                    const keepIndices = [];
+
+                    parsedDates.forEach((date, index) => {
+                        if (date >= start && date <= end) {
+                            keepIndices.push(index);
+                        }
+                    });
+
+                    trendChart.data.labels = keepIndices.map(
+                        (index) => labels[index]
+                    );
+
+                    trendChart.data.datasets.forEach((dataset) => {
+                        if (!dataset._originalValues) {
+                            dataset._originalValues = [...dataset.data];
+                        }
+
+                        dataset.data = keepIndices.map(
+                            (index) => dataset._originalValues[index]
+                        );
+                    });
+
+                    trendChart.update();
+                }
+            }
+
+            if (dateFeedback) {
+                dateFeedback.textContent =
+                    `Selected range: ${start} to ${end}. ` +
+                    "The trend chart shows matching sample dates.";
+            }
+        });
+    }
+
+    /* ==========================================
+       CUSTOM DATE PICKER
+       ========================================== */
+
+    const wrap = document.getElementById("customDateWrap");
+
+    if (wrap) {
+        const trigger = document.getElementById("customDateTrigger");
+        const popup = document.getElementById("customDatePopup");
+        const monthTitle = document.getElementById("calendarMonthTitle");
+        const daysContainer = document.getElementById("calendarDays");
+        const selectionLabel = document.getElementById("calendarSelectionLabel");
+        const summary = document.getElementById("dateRangeSummary");
+        const startInput = document.getElementById("dateFrom");
+        const endInput = document.getElementById("dateTo");
+        const applyButton = document.getElementById("calendarApply");
+        const cancelButton = document.getElementById("calendarCancel");
+        const legacyApply = document.getElementById("applyDateRange");
+        const prevMonthButton = document.getElementById("calendarPrevMonth");
+        const nextMonthButton = document.getElementById("calendarNextMonth");
+
+        const monthNames = [
+            "January", "February", "March", "April", "May", "June",
+            "July", "August", "September", "October", "November", "December"
+        ];
+
+        const shortMonths = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+        ];
+
+        function parseDate(value) {
+            if (!value) return null;
+
+            const parts = value.split("-").map(Number);
+
+            if (parts.length !== 3 || !parts.every(Number.isFinite)) {
+                return null;
+            }
+
+            return new Date(parts[0], parts[1] - 1, parts[2]);
+        }
+
+        function dateKey(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, "0");
+            const day = String(date.getDate()).padStart(2, "0");
+
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatShort(date) {
+            return `${String(date.getDate()).padStart(2, "0")} ` +
+                `${shortMonths[date.getMonth()]} ${date.getFullYear()}`;
+        }
+
+        function formatRange(start, end) {
+            const sameYear = start.getFullYear() === end.getFullYear();
+
+            const first =
+                `${String(start.getDate()).padStart(2, "0")} ` +
+                `${shortMonths[start.getMonth()]}`;
+
+            const last =
+                `${String(end.getDate()).padStart(2, "0")} ` +
+                `${shortMonths[end.getMonth()]} ${end.getFullYear()}`;
+
+            return sameYear
+                ? `${first} – ${last}`
+                : `${formatShort(start)} – ${formatShort(end)}`;
+        }
+
+        function orderedRange(start, end) {
+            return start <= end ? [start, end] : [end, start];
+        }
+
+        let rangeStart = parseDate(startInput.value) || new Date();
+        let rangeEnd = parseDate(endInput.value) || new Date();
+        let pendingStart = new Date(rangeStart);
+        let pendingEnd = new Date(rangeEnd);
+        let visibleMonth = new Date(
+            rangeStart.getFullYear(),
+            rangeStart.getMonth(),
+            1
+        );
+        let selectingEnd = false;
+
+        function updateLabels() {
+            const [start, end] = orderedRange(pendingStart, pendingEnd);
+
+            if (selectionLabel) {
+                selectionLabel.textContent =
+                    `${formatShort(start)} – ${formatShort(end)}`;
+            }
+        }
+
+        function clearPresetSelection() {
+            wrap.querySelectorAll("[data-preset]").forEach((button) => {
+                button.classList.remove("selected");
+            });
+        }
+
+        function renderCalendar() {
+            if (!monthTitle || !daysContainer) return;
+
+            const year = visibleMonth.getFullYear();
+            const month = visibleMonth.getMonth();
+
+            monthTitle.textContent = `${monthNames[month]}, ${year}`;
+            daysContainer.replaceChildren();
+
+            const firstDay = new Date(year, month, 1);
+            const gridStart = new Date(
+                year,
+                month,
+                1 - firstDay.getDay()
+            );
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            for (let i = 0; i < 42; i++) {
+                const date = new Date(gridStart);
+                date.setDate(gridStart.getDate() + i);
+
+                const key = dateKey(date);
+                const startKey = dateKey(pendingStart);
+                const endKey = dateKey(pendingEnd);
+
+                const low = startKey < endKey ? startKey : endKey;
+                const high = startKey < endKey ? endKey : startKey;
+
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "custom-calendar-day";
+                button.textContent = date.getDate();
+                button.setAttribute("aria-label", formatShort(date));
+
+                if (date.getMonth() !== month) {
+                    button.classList.add("outside-month");
+                }
+
+                if (key > low && key < high) {
+                    button.classList.add("in-range");
+                }
+
+                if (key === startKey) {
+                    button.classList.add("range-start");
+                }
+
+                if (key === endKey) {
+                    button.classList.add("range-end");
+                }
+
+                if (key === dateKey(today)) {
+                    button.classList.add("today");
+                }
+
+                button.addEventListener("click", () => {
+                    if (!selectingEnd) {
+                        pendingStart = new Date(date);
+                        pendingEnd = new Date(date);
+                        selectingEnd = true;
+                        clearPresetSelection();
+                    } else {
+                        pendingEnd = new Date(date);
+
+                        if (pendingEnd < pendingStart) {
+                            const temp = pendingStart;
+                            pendingStart = pendingEnd;
+                            pendingEnd = temp;
+                        }
+
+                        selectingEnd = false;
+                    }
+
+                    visibleMonth = new Date(
+                        date.getFullYear(),
+                        date.getMonth(),
+                        1
+                    );
+
+                    updateLabels();
+                    renderCalendar();
+                });
+
+                daysContainer.appendChild(button);
+            }
+
+            updateLabels();
+        }
+
+        function setPreset(preset) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            let start = new Date(today);
+            const end = new Date(today);
+
+            if (preset === "7") {
+                start.setDate(today.getDate() - 6);
+            } else if (preset === "30") {
+                start.setDate(today.getDate() - 29);
+            } else if (preset === "month") {
+                start = new Date(
+                    today.getFullYear(),
+                    today.getMonth(),
+                    1
+                );
+            }
+
+            pendingStart = start;
+            pendingEnd = end;
+
+            visibleMonth = new Date(
+                end.getFullYear(),
+                end.getMonth(),
+                1
+            );
+
+            selectingEnd = false;
+            clearPresetSelection();
+
+            const selected = wrap.querySelector(
+                `[data-preset="${preset}"]`
+            );
+
+            if (selected) {
+                selected.classList.add("selected");
+            }
+
+            updateLabels();
+            renderCalendar();
+        }
+
+        function openCalendar() {
+            pendingStart = new Date(rangeStart);
+            pendingEnd = new Date(rangeEnd);
+            selectingEnd = false;
+
+            visibleMonth = new Date(
+                pendingStart.getFullYear(),
+                pendingStart.getMonth(),
+                1
+            );
+
+            popup.hidden = false;
+            trigger.setAttribute("aria-expanded", "true");
+
+            renderCalendar();
+        }
+
+        function closeCalendar() {
+            popup.hidden = true;
+            trigger.setAttribute("aria-expanded", "false");
+        }
+
+        trigger.addEventListener("click", () => {
+            if (popup.hidden) {
+                openCalendar();
+            } else {
+                closeCalendar();
+            }
+        });
+
+        prevMonthButton.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            visibleMonth = new Date(
+                visibleMonth.getFullYear(),
+                visibleMonth.getMonth() - 1,
+                1
+            );
+
+            renderCalendar();
+        });
+
+        nextMonthButton.addEventListener("click", (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+
+            visibleMonth = new Date(
+                visibleMonth.getFullYear(),
+                visibleMonth.getMonth() + 1,
+                1
+            );
+
+            renderCalendar();
+        });
+
+        wrap.querySelectorAll("[data-preset]").forEach((button) => {
+            button.addEventListener("click", () => {
+                setPreset(button.dataset.preset);
+            });
+        });
+
+        cancelButton.addEventListener("click", closeCalendar);
+
+        applyButton.addEventListener("click", () => {
+            const [start, end] = orderedRange(
+                pendingStart,
+                pendingEnd
+            );
+
+            startInput.value = dateKey(start);
+            endInput.value = dateKey(end);
+
+            rangeStart = new Date(start);
+            rangeEnd = new Date(end);
+
+            summary.textContent = formatRange(start, end);
+
+            closeCalendar();
+
+            if (legacyApply) {
+                legacyApply.click();
+            }
+        });
+
+        document.addEventListener("click", (event) => {
+            if (!wrap.contains(event.target)) {
+                closeCalendar();
+            }
+        });
+
+        popup.addEventListener("click", (event) => {
+            event.stopPropagation();
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && !popup.hidden) {
+                closeCalendar();
+                trigger.focus();
+            }
+        });
+
+        summary.textContent = formatRange(rangeStart, rangeEnd);
+        renderCalendar();
+    }
+
+    /* ==========================================
+       SENTIMENT PLATFORM FILTER
+       ========================================== */
+
+    const sentimentFilter = $("sentimentPlatformFilter");
+
+    const sentimentSamples = {
+        all: {
+            total: Number(sentimentCanvas?.dataset.totalComments || 0),
+            positive: Number(sentimentCanvas?.dataset.positive || 0),
+            negative: Number(sentimentCanvas?.dataset.negative || 0),
+            neutral: Number(sentimentCanvas?.dataset.neutral || 0)
+        },
+        instagram: {
+            total: 456,
+            positive: 57.0,
+            negative: 25.0,
+            neutral: 18.0
+        },
+        tiktok: {
+            total: 382,
+            positive: 49.0,
+            negative: 31.0,
+            neutral: 20.0
+        },
+        facebook: {
+            total: 410,
+            positive: 51.0,
+            negative: 29.0,
+            neutral: 20.0
+        }
+    };
+
+    if (sentimentFilter && chartRegistry.sentiment) {
+        sentimentFilter.addEventListener("change", () => {
+            const sample = sentimentSamples[sentimentFilter.value];
+
+            if (!sample) {
+                sentimentFilter.value = "all";
+                return;
+            }
+
+            chartRegistry.sentiment.data.datasets[0].data = [
+                sample.positive,
+                sample.negative,
+                sample.neutral
+            ];
+
+            chartRegistry.sentiment.update();
+
+            $("donutTotal").textContent =
+                sample.total.toLocaleString();
+
+            $("positiveLegend").textContent =
+                `${sample.positive.toFixed(1)}%`;
+
+            $("negativeLegend").textContent =
+                `${sample.negative.toFixed(1)}%`;
+
+            $("neutralLegend").textContent =
+                `${sample.neutral.toFixed(1)}%`;
+        });
+    }
+});
+</script>
+</body>
+</html>
