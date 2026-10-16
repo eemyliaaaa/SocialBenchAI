@@ -851,37 +851,66 @@
                 </form>
             </div>
 
+            
             <!-- SUMMARY CARDS -->
-            <div class="kpi-grid">
-                <article class="kpi-card">
-                    <p>Total Comments</p>
-                    <h2>{{ total }}</h2>
-                    <span>Saved in your database</span>
+            <div class="kpi-grid sentiment-kpi-grid">
+
+                <article class="kpi-card sentiment-kpi-total">
+                    <div class="kpi-top">
+                        <span class="kpi-icon wine-icon">
+                            <i class="fa-regular fa-comments"></i>
+                        </span>
+                        <span class="kpi-tag">ALL COMMENTS</span>
+                    </div>
+                    <p class="kpi-label">Total Comments</p>
+                    <div class="kpi-value">{{ total }}</div>
+                    <div class="kpi-bottom">
+                        <span>Saved in your database</span>
+                    </div>
                 </article>
 
-                <article class="kpi-card">
-                    <p>Positive</p>
-                    <h2>{{ positive }}</h2>
-                    <span>
-                        {{ sentiment_percentages["positive"] }}% of analyzed comments
-                    </span>
+                <article class="kpi-card sentiment-kpi-positive">
+                    <div class="kpi-top">
+                        <span class="kpi-icon olive-icon">
+                            <i class="fa-regular fa-face-smile"></i>
+                        </span>
+                        <span class="kpi-tag">POSITIVE</span>
+                    </div>
+                    <p class="kpi-label">Positive Comments</p>
+                    <div class="kpi-value">{{ positive }}</div>
+                    <div class="kpi-bottom">
+                        <span>{{ sentiment_percentages["positive"] }}% of analyzed comments</span>
+                    </div>
                 </article>
 
-                <article class="kpi-card">
-                    <p>Neutral</p>
-                    <h2>{{ neutral }}</h2>
-                    <span>
-                        {{ sentiment_percentages["neutral"] }}% of analyzed comments
-                    </span>
+                <article class="kpi-card sentiment-kpi-neutral">
+                    <div class="kpi-top">
+                        <span class="kpi-icon amber-icon">
+                            <i class="fa-regular fa-face-meh"></i>
+                        </span>
+                        <span class="kpi-tag">NEUTRAL</span>
+                    </div>
+                    <p class="kpi-label">Neutral Comments</p>
+                    <div class="kpi-value">{{ neutral }}</div>
+                    <div class="kpi-bottom">
+                        <span>{{ sentiment_percentages["neutral"] }}% of analyzed comments</span>
+                    </div>
                 </article>
 
-                <article class="kpi-card">
-                    <p>Negative</p>
-                    <h2>{{ negative }}</h2>
-                    <span>
-                        {{ sentiment_percentages["negative"] }}% of analyzed comments
-                    </span>
+                <article class="kpi-card sentiment-kpi-negative">
+                    <div class="kpi-top">
+                        <span class="kpi-icon red-icon">
+                            <i class="fa-regular fa-face-frown"></i>
+                        </span>
+                        <span class="kpi-tag">NEGATIVE</span>
+                    </div>
+                    <p class="kpi-label">Negative Comments</p>
+                    <div class="kpi-value">{{ negative }}</div>
+                    <div class="kpi-bottom">
+                        <span>{{ sentiment_percentages["negative"] }}% of analyzed comments</span>
+                    </div>
                 </article>
+
             </div>
 
             <!-- ANALYSIS STATUS -->
@@ -925,68 +954,60 @@
                             </div>
                         </div>
 
-                        <div class="sentiment-legend">
-                            <div class="sentiment-legend-row">
-                                <span class="sentiment-legend-dot positive-dot"></span>
-                                <span>Positive</span>
-                                <strong>{{ positive }}</strong>
-                                <small>{{ sentiment_percentages["positive"] }}%</small>
-                            </div>
+                        <div class="sentiment-interpretation">
+                            <span class="interpretation-icon">
+                                <i class="fa-solid fa-lightbulb"></i>
+                            </span>
 
-                            <div class="sentiment-legend-row">
-                                <span class="sentiment-legend-dot neutral-dot"></span>
-                                <span>Neutral</span>
-                                <strong>{{ neutral }}</strong>
-                                <small>{{ sentiment_percentages["neutral"] }}%</small>
-                            </div>
+                            <div>
+                                <strong>Sentiment Insight</strong>
 
-                            <div class="sentiment-legend-row">
-                                <span class="sentiment-legend-dot negative-dot"></span>
-                                <span>Negative</span>
-                                <strong>{{ negative }}</strong>
-                                <small>{{ sentiment_percentages["negative"] }}%</small>
+                                {% if analyzed == 0 %}
+                                <p>No analyzed comments are available yet. Analyze your saved comments to discover customer sentiment.</p>
+                                {% elif positive > negative and positive > neutral %}
+                                <p>Positive sentiment is the largest category, accounting for {{ sentiment_percentages["positive"] }}% of analyzed comments.</p>
+                                {% elif negative > positive and negative > neutral %}
+                                <p>Negative sentiment is the largest category, accounting for {{ sentiment_percentages["negative"] }}% of analyzed comments.</p>
+                                {% elif neutral > positive and neutral > negative %}
+                                <p>Neutral sentiment is the largest category, accounting for {{ sentiment_percentages["neutral"] }}% of analyzed comments.</p>
+                                {% else %}
+                                <p>Sentiment is shared across multiple categories. Review individual comments to understand customer feedback.</p>
+                                {% endif %}
                             </div>
                         </div>
                     </div>
                 </article>
-
-                <article class="panel sentiment-summary-panel">
+ 
+                <article class="panel sentiment-summary-panel sentiment-overview-enhanced">
                     <div class="panel-heading">
                         <div>
                             <h2>Analysis Overview</h2>
-                            <p>Current comment processing status</p>
+                            <p>Monitor your comment processing progress</p>
                         </div>
+                        <span class="overview-status-badge">
+                            <i class="fa-solid fa-circle-check"></i>
+                            LIVE STATUS
+                        </span>
                     </div>
 
                     <div class="sentiment-overview-body">
-                        <div class="sentiment-overview-stat">
-                            <span class="overview-icon">
+
+                        <div class="overview-total-card">
+                            <span class="overview-total-icon">
                                 <i class="fa-solid fa-comments"></i>
                             </span>
                             <div>
-                                <small>Total comments</small>
+                                <small>Total Comments</small>
                                 <strong>{{ total }}</strong>
+                                <span>Saved in your database</span>
                             </div>
                         </div>
 
-                        <div class="sentiment-overview-stat">
-                            <span class="overview-icon">
-                                <i class="fa-solid fa-check-double"></i>
-                            </span>
-                            <div>
-                                <small>Successfully analyzed</small>
-                                <strong>{{ analyzed }}</strong>
-                            </div>
-                        </div>
-
-                        <div class="sentiment-overview-stat">
-                            <span class="overview-icon pending-icon">
-                                <i class="fa-solid fa-clock"></i>
-                            </span>
-                            <div>
-                                <small>Awaiting analysis</small>
-                                <strong>{{ unanalyzed }}</strong>
-                            </div>
+                        <div class="overview-progress-heading">
+                            <span>Analysis completion</span>
+                            <strong>
+                                {{ ((analyzed / total * 100) if total else 0)|round(1) }}%
+                            </strong>
                         </div>
 
                         <div class="sentiment-progress-track">
@@ -999,9 +1020,60 @@
                         </div>
 
                         <p class="sentiment-progress-caption">
-                            {{ ((analyzed / total * 100) if total else 0)|round(1) }}%
-                            of saved comments analyzed
+                            {{ analyzed }} of {{ total }} comments analyzed
                         </p>
+
+                        <div class="overview-status-grid">
+
+                            <div class="overview-status-card overview-completed">
+                                <span class="overview-status-icon">
+                                    <i class="fa-solid fa-check-double"></i>
+                                </span>
+                                <div>
+                                    <small>Successfully Analyzed</small>
+                                    <strong>{{ analyzed }}</strong>
+                                </div>
+                            </div>
+
+                            <div class="overview-status-card overview-pending">
+                                <span class="overview-status-icon">
+                                    <i class="fa-solid fa-clock"></i>
+                                </span>
+                                <div>
+                                    <small>Awaiting Analysis</small>
+                                    <strong>{{ unanalyzed }}</strong>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        {% if unanalyzed > 0 %}
+                        <div class="overview-guidance overview-guidance-pending">
+                            <i class="fa-solid fa-circle-info"></i>
+                            <p>
+                                <strong>Action needed</strong>
+                                Some comments still need sentiment analysis. Select
+                                <b>Analyze Comments</b> above to process them.
+                            </p>
+                        </div>
+                        {% elif total > 0 %}
+                        <div class="overview-guidance overview-guidance-complete">
+                            <i class="fa-solid fa-circle-check"></i>
+                            <p>
+                                <strong>All caught up!</strong>
+                                Every saved comment has been analyzed.
+                            </p>
+                        </div>
+                        {% else %}
+                        <div class="overview-guidance overview-guidance-empty">
+                            <i class="fa-solid fa-circle-info"></i>
+                            <p>
+                                <strong>No comments yet</strong>
+                                Add comments through Data Collection to get started.
+                            </p>
+                        </div>
+                        {% endif %}
+
                     </div>
                 </article>
 

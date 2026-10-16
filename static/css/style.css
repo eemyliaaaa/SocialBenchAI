@@ -12332,3 +12332,448 @@ body.dashboard-body {
 #sentiment .sentiment-no-results span {
     font-size: 12px;
 }
+
+
+/* Sentiment Analysis summary card refinement */
+#sentiment .sentiment-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+}
+
+#sentiment .sentiment-kpi-grid .kpi-card {
+    min-width: 0;
+    padding: 21px;
+    border: 1px solid #eee4d7;
+    border-radius: 17px;
+    background: #fffdf8;
+    box-shadow: 0 5px 18px rgba(64, 42, 32, 0.04);
+}
+
+#sentiment .sentiment-kpi-grid .kpi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+#sentiment .sentiment-kpi-grid .kpi-icon {
+    display: grid;
+    place-items: center;
+    width: 43px;
+    height: 43px;
+    border-radius: 13px;
+    font-size: 18px;
+}
+
+#sentiment .sentiment-kpi-grid .kpi-tag {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+}
+
+#sentiment .sentiment-kpi-grid .kpi-label {
+    margin: 0 0 8px;
+    color: #776d60;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#sentiment .sentiment-kpi-grid .kpi-value {
+    margin: 0;
+    color: #332d28;
+    font-size: clamp(26px, 3vw, 34px);
+    font-weight: 800;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+
+#sentiment .sentiment-kpi-grid .kpi-bottom {
+    margin-top: 12px;
+    color: #8b8174;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+#sentiment .sentiment-kpi-positive {
+    border-top: 3px solid #718b5d !important;
+}
+
+#sentiment .sentiment-kpi-neutral {
+    border-top: 3px solid #d59a35 !important;
+}
+
+#sentiment .sentiment-kpi-negative {
+    border-top: 3px solid #d94a56 !important;
+}
+
+#sentiment .sentiment-kpi-total {
+    border-top: 3px solid #762630 !important;
+}
+
+#sentiment .sentiment-kpi-grid .kpi-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 26px rgba(64, 42, 32, 0.08);
+}
+
+@media (max-width: 1050px) {
+    #sentiment .sentiment-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    #sentiment .sentiment-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+
+    #sentiment .sentiment-kpi-grid .kpi-card {
+        padding: 18px;
+    }
+}
+
+
+/* =========================================
+   SENTIMENT DISTRIBUTION CHART REFINEMENT
+   ========================================= */
+
+#sentiment .sentiment-chart-panel,
+#sentiment .sentiment-summary-panel {
+    border: 1px solid #eee4d7;
+    border-radius: 18px;
+    background: #fffdf9;
+    box-shadow: 0 6px 22px rgba(64, 42, 32, 0.045);
+}
+
+#sentiment .sentiment-chart-panel {
+    padding: 24px;
+    overflow: hidden;
+}
+
+#sentiment .sentiment-chart-panel h3,
+#sentiment .sentiment-summary-panel h3 {
+    color: #332d28;
+    font-size: 17px;
+    font-weight: 750;
+    letter-spacing: -0.3px;
+}
+
+#sentiment .sentiment-chart-panel p,
+#sentiment .sentiment-summary-panel p {
+    line-height: 1.6;
+}
+
+/* Donut chart spacing */
+#sentiment .sentiment-chart-panel .sentiment-chart,
+#sentiment .sentiment-chart-panel .donut-chart {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Sentiment legend */
+#sentiment .sentiment-legend-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-top: 8px;
+    border: 1px solid #f0e9df;
+    border-radius: 12px;
+    background: #ffffff;
+    transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+#sentiment .sentiment-legend-row:hover {
+    background: #faf6ef;
+    border-color: #e6d8c7;
+}
+
+#sentiment .sentiment-legend-row span,
+#sentiment .sentiment-legend-row strong {
+    font-size: 12px;
+}
+
+#sentiment .sentiment-legend-row strong {
+    color: #332d28;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Chart and summary responsive layout */
+@media (max-width: 768px) {
+    #sentiment .sentiment-chart-panel,
+    #sentiment .sentiment-summary-panel {
+        padding: 18px;
+    }
+
+    #sentiment .sentiment-legend-row {
+        padding: 10px 12px;
+    }
+}
+
+
+/* =========================================
+   ENHANCED SENTIMENT ANALYSIS OVERVIEW
+   ========================================= */
+
+#sentiment .sentiment-overview-enhanced {
+    padding: 24px;
+    border: 1px solid #eee4d7;
+    border-radius: 18px;
+    background: #fffdf9;
+    box-shadow: 0 6px 22px rgba(64, 42, 32, 0.045);
+}
+
+#sentiment .overview-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 11px;
+    border: 1px solid #c7dfc5;
+    border-radius: 30px;
+    background: #edf6e9;
+    color: #32764b;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    white-space: nowrap;
+}
+
+#sentiment .overview-total-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px;
+    margin-top: 22px;
+    border: 1px solid #eee4d7;
+    border-radius: 14px;
+    background: #faf6ef;
+}
+
+#sentiment .overview-total-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: #762630;
+    color: #ffffff;
+    font-size: 19px;
+}
+
+#sentiment .overview-total-card > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+#sentiment .overview-total-card small,
+#sentiment .overview-status-card small {
+    color: #81776b;
+    font-size: 11px;
+}
+
+#sentiment .overview-total-card strong {
+    color: #332d28;
+    font-size: 27px;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+#sentiment .overview-total-card > div > span {
+    color: #928779;
+    font-size: 10px;
+}
+
+#sentiment .overview-progress-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 24px;
+    color: #665c50;
+    font-size: 12px;
+    font-weight: 650;
+}
+
+#sentiment .overview-progress-heading strong {
+    color: #657c45;
+    font-size: 16px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+#sentiment .sentiment-progress-track {
+    height: 9px;
+    margin-top: 12px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #eee8dc;
+}
+
+#sentiment .sentiment-progress-fill {
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #71834c, #91a75e);
+    transition: width 0.7s ease;
+}
+
+#sentiment .sentiment-progress-caption {
+    margin: 9px 0 0;
+    color: #8b8174;
+    font-size: 10px;
+}
+
+#sentiment .overview-status-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 22px;
+}
+
+#sentiment .overview-status-card {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    padding: 15px 12px;
+    border: 1px solid #eee4d7;
+    border-radius: 13px;
+    background: #ffffff;
+}
+
+#sentiment .overview-status-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    font-size: 15px;
+}
+
+#sentiment .overview-completed .overview-status-icon {
+    background: #e8f2e5;
+    color: #568052;
+}
+
+#sentiment .overview-pending .overview-status-icon {
+    background: #fff0d9;
+    color: #b77717;
+}
+
+#sentiment .overview-status-card > div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+#sentiment .overview-status-card small {
+    line-height: 1.4;
+}
+
+#sentiment .overview-status-card strong {
+    color: #332d28;
+    font-size: 22px;
+    font-weight: 800;
+}
+
+#sentiment .overview-guidance {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 18px;
+    padding: 13px 14px;
+    border-radius: 12px;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+#sentiment .overview-guidance > i {
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+#sentiment .overview-guidance p {
+    margin: 0;
+}
+
+#sentiment .overview-guidance p strong {
+    display: block;
+    margin-bottom: 2px;
+}
+
+#sentiment .overview-guidance-pending {
+    border: 1px solid #f0d9aa;
+    background: #fff8e9;
+    color: #8b621e;
+}
+
+#sentiment .overview-guidance-complete {
+    border: 1px solid #cce1c7;
+    background: #f0f7ec;
+    color: #477347;
+}
+
+#sentiment .overview-guidance-empty {
+    border: 1px solid #e5d9ca;
+    background: #f8f2e9;
+    color: #796b59;
+}
+
+@media (max-width: 520px) {
+    #sentiment .sentiment-overview-enhanced {
+        padding: 17px;
+    }
+
+    #sentiment .overview-status-grid {
+        grid-template-columns: 1fr;
+    }
+
+    #sentiment .overview-total-card {
+        padding: 14px;
+    }
+}
+
+
+/* Sentiment interpretation insight */
+#sentiment .sentiment-interpretation {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 22px;
+    padding: 16px;
+    border: 1px solid #e8ddc9;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #faf5e9, #fffdf8);
+}
+
+#sentiment .interpretation-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: #f3e4bf;
+    color: #8d6927;
+}
+
+#sentiment .sentiment-interpretation strong {
+    display: block;
+    margin: 1px 0 6px;
+    color: #473b2d;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+#sentiment .sentiment-interpretation p {
+    margin: 0;
+    color: #776b5c;
+    font-size: 11px;
+    line-height: 1.7;
+}
