@@ -1027,8 +1027,8 @@
                             aria-label="Search sentiment results">
                     </div>
 
-                    <select id="sentimentPlatformFilter"
-                            aria-label="Filter by platform">
+                    <select id="sentimentResultsPlatformFilter"
+                            aria-label="Filter results by platform">
                         <option value="all">All Platforms</option>
                         <option value="instagram">Instagram</option>
                         <option value="tiktok">TikTok</option>
@@ -1059,7 +1059,7 @@
 
                 {% if rows %}
                 <div style="overflow-x: auto;">
-                    <table style="width: 100%; border-collapse: collapse;">
+                    <table class="sentiment-results-table">
                         <thead>
                             <tr>
                                 <th style="text-align: left; padding: 12px;">
@@ -1086,41 +1086,65 @@
                                 data-platform="{{ row['platform']|lower }}"
                                 data-sentiment="{{ (row['sentiment'] or 'pending')|lower }}"
                                 data-search="{{ (row['comment_text'] or '') ~ ' ' ~ row['competitor_name'] ~ ' ' ~ row['platform'] }}">
-                                <td style="padding: 12px;">
-                                    {{ row["platform"] }}
+                                <td>
+                                    <span class="sentiment-platform-label">
+                                        {% if row["platform"]|lower == "instagram" %}
+                                            <i class="fa-brands fa-instagram"></i>
+                                        {% elif row["platform"]|lower == "tiktok" %}
+                                            <i class="fa-brands fa-tiktok"></i>
+                                        {% elif row["platform"]|lower == "facebook" %}
+                                            <i class="fa-brands fa-facebook"></i>
+                                        {% else %}
+                                            <i class="fa-solid fa-globe"></i>
+                                        {% endif %}
+                                        {{ row["platform"]|title }}
+                                    </span>
                                 </td>
-                                <td style="padding: 12px;">
-                                    {{ row["competitor_name"] }}
+                                <td>
+                                    <span class="sentiment-competitor-name">
+                                        {{ row["competitor_name"] }}
+                                    </span>
                                 </td>
-                                <td style="padding: 12px; min-width: 220px;">
+                                <td class="sentiment-comment-cell">
                                     {{ row["comment_text"] or "No comment text" }}
                                 </td>
-                                <td style="padding: 12px;">
+                                <td>
                                     {% if row["sentiment"] == "positive" %}
-                                        <span class="mini-badge"
-                                              style="color: #15803d;">
+                                        <span class="sentiment-badge sentiment-positive">
+                                            <i class="fa-solid fa-circle-check"></i>
                                             Positive
                                         </span>
                                     {% elif row["sentiment"] == "negative" %}
-                                        <span class="mini-badge"
-                                              style="color: #dc2626;">
+                                        <span class="sentiment-badge sentiment-negative">
+                                            <i class="fa-solid fa-circle-xmark"></i>
                                             Negative
                                         </span>
                                     {% elif row["sentiment"] == "neutral" %}
-                                        <span class="mini-badge">
+                                        <span class="sentiment-badge sentiment-neutral">
+                                            <i class="fa-solid fa-circle-minus"></i>
                                             Neutral
                                         </span>
                                     {% else %}
-                                        <span class="mini-badge">
+                                        <span class="sentiment-badge sentiment-pending">
+                                            <i class="fa-regular fa-clock"></i>
                                             Pending
                                         </span>
                                     {% endif %}
                                 </td>
-                                <td style="padding: 12px;">
-                                    {{ row["collected_at"] }}
+                                <td class="sentiment-date-cell">
+                                    {{ row["collected_at"][:16].replace("T", " ") if row["collected_at"] else "—" }}
                                 </td>
                             </tr>
                             {% endfor %}
+
+                            <tr id="sentimentNoResults" hidden>
+                                <td colspan="5" class="sentiment-no-results">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <strong>No comments found</strong>
+                                    <span>Try changing your search or filters.</span>
+                                </td>
+                            </tr>
+
                         </tbody>
                     </table>
                 </div>
@@ -1272,7 +1296,7 @@ document.addEventListener("DOMContentLoaded", () => {
     
     // Sentiment results search and filters
     const sentimentSearch = $("sentimentSearch");
-    const sentimentPlatformFilter = $("sentimentPlatformFilter");
+    const sentimentPlatformFilter = $("sentimentResultsPlatformFilter");
     const sentimentLabelFilter = $("sentimentLabelFilter");
     const resetSentimentFilters = $("resetSentimentFilters");
     const sentimentVisibleCount = $("sentimentVisibleCount");
@@ -1306,6 +1330,13 @@ document.addEventListener("DOMContentLoaded", () => {
         if (sentimentVisibleCount) {
             sentimentVisibleCount.textContent = visible;
         }
+
+        const noResultsRow = $("sentimentNoResults");
+
+        if (noResultsRow) {
+            noResultsRow.hidden = visible !== 0;
+        }
+
     }
 
     sentimentSearch?.addEventListener("input", filterSentimentResults);

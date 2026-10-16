@@ -11814,3 +11814,521 @@ body.dashboard-body {
         white-space: normal;
     }
 }
+
+
+/* =====================================================
+   SENTIMENT ANALYSIS — FINAL UI POLISH
+   Scoped to the sentiment section only
+   ===================================================== */
+
+#sentiment {
+    --sentiment-green: #247c4d;
+    --sentiment-green-soft: #e7f2e6;
+    --sentiment-red: #d92d43;
+    --sentiment-red-soft: #fae8e9;
+    --sentiment-amber: #b97813;
+    --sentiment-amber-soft: #f8eedb;
+}
+
+/* Page spacing and heading */
+#sentiment .section-heading {
+    margin-bottom: 22px;
+    align-items: center;
+    gap: 20px;
+}
+
+#sentiment .section-heading h1 {
+    letter-spacing: -1.1px;
+}
+
+#sentiment .section-description {
+    max-width: 600px;
+    line-height: 1.7;
+}
+
+/* Summary and analytics cards */
+#sentiment .kpi-card,
+#sentiment .panel {
+    border: 1px solid rgba(118, 38, 48, 0.07);
+    border-radius: 17px;
+    background: #fffdf8;
+    box-shadow: 0 7px 22px rgba(64, 42, 32, 0.045);
+    transition:
+        transform 0.22s ease,
+        box-shadow 0.22s ease,
+        border-color 0.22s ease;
+}
+
+#sentiment .kpi-card:hover,
+#sentiment .panel:hover {
+    border-color: rgba(114, 123, 75, 0.25);
+    box-shadow: 0 12px 28px rgba(64, 42, 32, 0.075);
+}
+
+#sentiment .kpi-card {
+    position: relative;
+    overflow: hidden;
+}
+
+#sentiment .kpi-card h3,
+#sentiment .kpi-card .kpi-label {
+    color: #746b5e;
+    font-weight: 700;
+}
+
+#sentiment .kpi-card .kpi-value,
+#sentiment .kpi-card .kpi-number {
+    letter-spacing: -1.2px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Machine-learning status banner */
+#sentiment .insight-strip {
+    border: 1px solid #d8ddbd;
+    border-left: 5px solid #727b4b;
+    border-radius: 14px;
+    background:
+        linear-gradient(110deg, #f0f0df, #f8f5e9);
+    box-shadow: 0 5px 16px rgba(64, 42, 32, 0.025);
+}
+
+#sentiment .insight-strip p {
+    line-height: 1.65;
+}
+
+/* Analytics panels */
+#sentiment .sentiment-summary-panel,
+#sentiment .sentiment-chart-panel {
+    min-width: 0;
+    overflow: hidden;
+}
+
+#sentiment .panel-heading {
+    gap: 16px;
+}
+
+#sentiment .panel-heading h2 {
+    color: #332d28;
+    letter-spacing: -0.3px;
+}
+
+#sentiment .panel-heading p {
+    margin-top: 6px;
+    color: #898174;
+    line-height: 1.6;
+}
+
+/* Donut chart */
+#sentiment .donut-chart-container {
+    filter: drop-shadow(0 8px 12px rgba(36, 124, 77, 0.06));
+}
+
+#sentiment .donut-center strong {
+    color: #292721;
+    font-variant-numeric: tabular-nums;
+}
+
+#sentiment .chart-legend > div,
+#sentiment .sentiment-legend-row {
+    border-bottom: 1px solid #eee7dc;
+    transition: background 0.2s ease;
+}
+
+#sentiment .chart-legend > div:hover,
+#sentiment .sentiment-legend-row:hover {
+    background: #faf6ed;
+}
+
+#sentiment .dot-positive,
+#sentiment .positive-dot {
+    background-color: var(--sentiment-green);
+}
+
+#sentiment .dot-negative,
+#sentiment .negative-dot {
+    background-color: var(--sentiment-red);
+}
+
+#sentiment .dot-neutral,
+#sentiment .neutral-dot {
+    background-color: var(--sentiment-amber);
+}
+
+/* Result filters */
+#sentiment #sentimentSearch,
+#sentiment #sentimentPlatformFilter,
+#sentiment #sentimentResultsPlatformFilter,
+#sentiment #sentimentLabelFilter {
+    min-height: 43px;
+    border: 1px solid #e4d4c2;
+    border-radius: 11px;
+    background-color: #fffefa;
+    color: #51483e;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+#sentiment #sentimentSearch {
+    padding-left: 15px;
+}
+
+#sentiment #sentimentSearch:focus,
+#sentiment #sentimentPlatformFilter:focus,
+#sentiment #sentimentResultsPlatformFilter:focus,
+#sentiment #sentimentLabelFilter:focus {
+    outline: none;
+    border-color: #727b4b;
+    box-shadow: 0 0 0 3px rgba(114, 123, 75, 0.12);
+}
+
+/* Reset filters */
+#sentiment #resetSentimentFilters {
+    min-height: 42px;
+    padding: 0 15px;
+    border: 1px solid #e3c6c1;
+    border-radius: 10px;
+    color: #762630;
+    background: #fffaf6;
+    font-weight: 700;
+    transition:
+        color 0.2s ease,
+        background 0.2s ease,
+        transform 0.2s ease;
+}
+
+#sentiment #resetSentimentFilters:hover {
+    color: #fffdf8;
+    background: #762630;
+    transform: translateY(-1px);
+}
+
+/* Results table */
+#sentiment table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#sentiment thead th {
+    padding: 14px 13px;
+    color: #65584b;
+    background: #f0e8dc;
+    border-bottom: 1px solid #e5d9c8;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+#sentiment thead th:first-child {
+    border-radius: 9px 0 0 9px;
+}
+
+#sentiment thead th:last-child {
+    border-radius: 0 9px 9px 0;
+}
+
+#sentiment tbody td {
+    padding: 15px 13px;
+    border-bottom: 1px solid #eee5d8;
+    color: #655b50;
+    font-size: 12px;
+    line-height: 1.65;
+    vertical-align: middle;
+}
+
+#sentiment tbody tr {
+    transition: background 0.18s ease;
+}
+
+#sentiment tbody tr:hover {
+    background: #faf6ee;
+}
+
+#sentiment tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+#sentiment tbody td:nth-child(3) {
+    min-width: 180px;
+    color: #39332d;
+    overflow-wrap: anywhere;
+}
+
+/* Sentiment labels */
+#sentiment .sentiment-badge,
+#sentiment .sentiment-positive,
+#sentiment .sentiment-negative,
+#sentiment .sentiment-neutral {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 76px;
+    padding: 7px 12px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+#sentiment .sentiment-positive {
+    color: #216b40;
+    background: var(--sentiment-green-soft);
+    border-color: #b9d9bd;
+}
+
+#sentiment .sentiment-negative {
+    color: #b42336;
+    background: var(--sentiment-red-soft);
+    border-color: #efc3c8;
+}
+
+#sentiment .sentiment-neutral {
+    color: #96600e;
+    background: var(--sentiment-amber-soft);
+    border-color: #ead4a7;
+}
+
+/* Keep the result table usable on smaller screens */
+#sentiment .table-responsive,
+#sentiment .sentiment-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 10px;
+    scrollbar-width: thin;
+    scrollbar-color: #cbbda9 transparent;
+}
+
+#sentiment table {
+    width: 100%;
+}
+
+@media (max-width: 760px) {
+    #sentiment .section-heading {
+        align-items: flex-start;
+    }
+
+    #sentiment .panel {
+        border-radius: 14px;
+    }
+
+    #sentiment .panel-heading {
+        flex-wrap: wrap;
+    }
+
+    #sentiment thead th,
+    #sentiment tbody td {
+        padding: 11px 10px;
+    }
+
+    #sentiment tbody td:nth-child(3) {
+        min-width: 150px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #sentiment .kpi-card,
+    #sentiment .panel,
+    #sentiment tbody tr,
+    #sentiment #resetSentimentFilters {
+        transition: none;
+    }
+}
+
+
+/* Sentiment Analysis results table */
+#sentiment .sentiment-results-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: auto;
+}
+
+#sentiment .sentiment-results-table thead th {
+    padding: 14px 16px;
+    text-align: left;
+    white-space: nowrap;
+    color: #65584b;
+    background: #f0e8dc;
+    border-bottom: 1px solid #e5d9c8;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.65px;
+    text-transform: uppercase;
+}
+
+#sentiment .sentiment-results-table thead th:first-child {
+    border-radius: 9px 0 0 9px;
+}
+
+#sentiment .sentiment-results-table thead th:last-child {
+    border-radius: 0 9px 9px 0;
+}
+
+#sentiment .sentiment-results-table tbody td {
+    padding: 15px 16px;
+    border-bottom: 1px solid #eee5d8;
+    color: #655b50;
+    font-size: 12px;
+    line-height: 1.65;
+    vertical-align: middle;
+}
+
+#sentiment .sentiment-results-table tbody tr {
+    transition: background 0.18s ease;
+}
+
+#sentiment .sentiment-results-table tbody tr:hover {
+    background: #faf6ee;
+}
+
+#sentiment .sentiment-results-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+#sentiment .sentiment-platform-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    color: #55493f;
+    white-space: nowrap;
+}
+
+#sentiment .sentiment-platform-label i {
+    color: #727b4b;
+    font-size: 15px;
+}
+
+#sentiment .sentiment-competitor-name {
+    color: #39332d;
+    font-weight: 700;
+}
+
+#sentiment .sentiment-results-table .sentiment-comment-cell {
+    min-width: 220px;
+    max-width: 420px;
+    color: #51483e;
+    overflow-wrap: anywhere;
+}
+
+#sentiment .sentiment-results-table .sentiment-date-cell {
+    min-width: 150px;
+    color: #8b8174;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+#sentiment .sentiment-results-table .sentiment-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 90px;
+    padding: 7px 11px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+}
+
+#sentiment .sentiment-results-table .sentiment-positive {
+    color: #216b40;
+    background: #e7f2e6;
+    border-color: #b9d9bd;
+}
+
+#sentiment .sentiment-results-table .sentiment-negative {
+    color: #b42336;
+    background: #fae8e9;
+    border-color: #efc3c8;
+}
+
+#sentiment .sentiment-results-table .sentiment-neutral {
+    color: #96600e;
+    background: #f8eedb;
+    border-color: #ead4a7;
+}
+
+#sentiment .sentiment-results-table .sentiment-pending {
+    color: #6d6256;
+    background: #f1ece4;
+    border-color: #ded3c4;
+}
+
+#sentiment .sentiment-results-table .sentiment-badge i {
+    font-size: 11px;
+}
+
+@media (max-width: 760px) {
+    #sentiment .sentiment-results-table {
+        min-width: 680px;
+    }
+
+    #sentiment .sentiment-results-table thead th,
+    #sentiment .sentiment-results-table tbody td {
+        padding: 12px;
+    }
+}
+
+#sentiment .sentiment-results-table .sentiment-comment-cell {
+    min-width: 220px;
+    max-width: 420px;
+    color: #39332d;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+
+/* Fix search icon alignment in Sentiment Analysis */
+#sentiment .sentiment-search {
+    position: relative;
+}
+
+#sentiment .sentiment-search > i {
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 2;
+    pointer-events: none;
+    color: #762630;
+}
+
+#sentiment #sentimentSearch {
+    width: 100%;
+    box-sizing: border-box;
+    padding-left: 40px !important;
+}
+
+/* Sentiment results: empty state */
+#sentiment .sentiment-no-results {
+    padding: 44px 20px !important;
+    text-align: center;
+    color: #82786b;
+}
+
+#sentiment .sentiment-no-results i {
+    display: block;
+    margin-bottom: 12px;
+    color: #8a8d65;
+    font-size: 25px;
+}
+
+#sentiment .sentiment-no-results strong,
+#sentiment .sentiment-no-results span {
+    display: block;
+}
+
+#sentiment .sentiment-no-results strong {
+    margin-bottom: 5px;
+    color: #39332d;
+    font-size: 14px;
+}
+
+#sentiment .sentiment-no-results span {
+    font-size: 12px;
+}
