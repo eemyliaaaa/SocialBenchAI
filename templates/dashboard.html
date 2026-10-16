@@ -664,6 +664,13 @@
                             comment_text, likes, shares, views.
                         </p>
 
+                        <a
+                            href="{{ url_for('download_csv_template') }}"
+                            class="csv-template-link">
+                            <i class="fa-solid fa-file-arrow-down"></i>
+                            Download CSV Template
+                        </a>
+
                         <input type="hidden" name="action" value="import_csv">
 
                         <button type="submit" class="primary-button">
@@ -830,6 +837,45 @@
                         </tbody>
                     </table>
                 </div>
+
+                <div class="collection-pagination" id="collectionPagination">
+                    <div class="pagination-left">
+                        <span class="pagination-info" id="collectionPaginationInfo">
+                            Showing 0–0 of 0 records
+                        </span>
+
+                        <label class="pagination-size-label" for="collectionPageSize">
+                            Rows:
+                        </label>
+
+                        <select id="collectionPageSize" aria-label="Records per page">
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                        </select>
+                    </div>
+
+                    <div class="pagination-controls">
+                        <button type="button"
+                                id="collectionPrevPage"
+                                class="secondary-button"
+                                disabled>
+                            <i class="fa-solid fa-chevron-left"></i>
+                            Previous
+                        </button>
+
+                        <span id="collectionPageIndicator">Page 1 of 1</span>
+
+                        <button type="button"
+                                id="collectionNextPage"
+                                class="secondary-button"
+                                disabled>
+                            Next
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+
                 {% else %}
                 <div class="empty-collection">
                     <i class="fa-regular fa-comments"></i>
@@ -913,7 +959,7 @@
 
         <!-- ================= SENTIMENT ANALYSIS ================= -->
         {% if active_page == "sentiment" %}
-        <section class="dashboard-section lower-section" id="sentiment">
+        <section class="dashboard-section" id="sentiment">
 
             <div class="section-heading compact-heading">
                 <div>
@@ -1725,7 +1771,7 @@ document.addEventListener("DOMContentLoaded", () => {
     /* ==========================================
        DATA COLLECTION SEARCH AND FILTERS
        ========================================== */
-
+    
     const collectionSearch = $("collectionSearch");
     const collectionPlatformFilter = $("collectionPlatformFilter");
     const collectionCompetitorFilter = $("collectionCompetitorFilter");
@@ -1736,16 +1782,23 @@ document.addEventListener("DOMContentLoaded", () => {
         ...document.querySelectorAll(".collection-comment-row")
     ];
 
-    function filterCollectionComments() {
-        if (!collectionSearch) return;
+    const collectionPrevPage = $("collectionPrevPage");
+    const collectionNextPage = $("collectionNextPage");
+    const collectionPageIndicator = $("collectionPageIndicator");
+    const collectionPaginationInfo = $("collectionPaginationInfo");
+    const collectionPagination = $("collectionPagination");
+    const collectionPageSizeSelect = $("collectionPageSize");
 
-        const query = collectionSearch.value.trim().toLowerCase();
+    let collectionPageSize = Number(collectionPageSizeSelect?.value || 10);
+    let collectionCurrentPage = 1;
+    let filteredCollectionRows = [...collectionRows];
+
+    function filterCollectionComments() {
+        const query = collectionSearch?.value.trim().toLowerCase() || "";
         const platform = collectionPlatformFilter?.value || "all";
         const competitor = collectionCompetitorFilter?.value || "all";
 
-        let visibleCount = 0;
-
-        collectionRows.forEach((row) => {
+        filteredCollectionRows = collectionRows.filter((row) => {
             const matchesSearch =
                 (row.dataset.search || "").includes(query);
 
@@ -1757,22 +1810,80 @@ document.addEventListener("DOMContentLoaded", () => {
                 competitor === "all" ||
                 row.dataset.competitor === competitor;
 
-            const visible =
-                matchesSearch && matchesPlatform && matchesCompetitor;
-
-            row.hidden = !visible;
-
-            if (visible) visibleCount++;
+            return matchesSearch && matchesPlatform && matchesCompetitor;
         });
 
+        // Return to page 1 whenever the search or filters change.
+        collectionCurrentPage = 1;
+        renderCollectionPage();
+    }
+
+    function renderCollectionPage() {
+        const totalRecords = filteredCollectionRows.length;
+        const totalPages = Math.max(
+            1,
+            Math.ceil(totalRecords / collectionPageSize)
+        );
+
+        // Keep the current page within the valid range.
+        collectionCurrentPage = Math.min(
+            collectionCurrentPage,
+            totalPages
+        );
+
+        const startIndex =
+            (collectionCurrentPage - 1) * collectionPageSize;
+        const endIndex = Math.min(
+            startIndex + collectionPageSize,
+            totalRecords
+        );
+
+        // Hide every row first.
+        collectionRows.forEach((row) => {
+            row.hidden = true;
+        });
+
+        // Show only the matching rows on the current page.
+        filteredCollectionRows
+            .slice(startIndex, endIndex)
+            .forEach((row) => {
+                row.hidden = false;
+            });
+
         if (collectionVisibleCount) {
-            collectionVisibleCount.textContent = visibleCount;
+            collectionVisibleCount.textContent = totalRecords;
         }
 
         const noResultsRow = $("collectionNoResults");
 
         if (noResultsRow) {
-            noResultsRow.hidden = visibleCount !== 0;
+            noResultsRow.hidden = totalRecords !== 0;
+        }
+
+        if (collectionPaginationInfo) {
+            const firstRecord = totalRecords === 0 ? 0 : startIndex + 1;
+            collectionPaginationInfo.textContent =
+                `Showing ${firstRecord}–${endIndex} of ${totalRecords} records`;
+        }
+
+        if (collectionPageIndicator) {
+            collectionPageIndicator.textContent =
+                `Page ${collectionCurrentPage} of ${totalPages}`;
+        }
+
+        if (collectionPrevPage) {
+            collectionPrevPage.disabled = collectionCurrentPage <= 1;
+        }
+
+        if (collectionNextPage) {
+            collectionNextPage.disabled =
+                collectionCurrentPage >= totalPages;
+        }
+
+        // Hide pagination when all matching records fit on one page.
+        if (collectionPagination) {
+            collectionPagination.hidden =
+                totalRecords <= collectionPageSize;
         }
     }
 
@@ -1787,6 +1898,33 @@ document.addEventListener("DOMContentLoaded", () => {
 
         filterCollectionComments();
     });
+
+    collectionPrevPage?.addEventListener("click", () => {
+        if (collectionCurrentPage > 1) {
+            collectionCurrentPage--;
+            renderCollectionPage();
+        }
+    });
+
+    collectionNextPage?.addEventListener("click", () => {
+        collectionPageSizeSelect?.addEventListener("change", () => {
+            collectionPageSize = Number(collectionPageSizeSelect.value);
+            collectionCurrentPage = 1;
+            renderCollectionPage();
+        });
+        const totalPages = Math.max(
+            1,
+            Math.ceil(filteredCollectionRows.length / collectionPageSize)
+        );
+
+        if (collectionCurrentPage < totalPages) {
+            collectionCurrentPage++;
+            renderCollectionPage();
+        }
+    });
+
+    // Display the first page when Data Collection loads.
+    filterCollectionComments();
     
     /* EDIT COMMENT MODAL */
     const editCommentModal = $("editCommentModal");

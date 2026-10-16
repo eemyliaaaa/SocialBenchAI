@@ -891,6 +891,41 @@ def export_collected_comments():
 
     return response
 
+
+@app.route("/data-collection/template")
+@login_required
+def download_csv_template():
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "platform",
+        "competitor_name",
+        "comment_text",
+        "likes",
+        "shares",
+        "views",
+    ])
+
+    writer.writerow([
+        "instagram",
+        "Example Cafe",
+        "Great food and friendly service",
+        25,
+        5,
+        1200,
+    ])
+
+    response = Response(
+        "\ufeff" + output.getvalue(),
+        mimetype="text/csv; charset=utf-8",
+    )
+    response.headers["Content-Disposition"] = (
+        'attachment; filename="socialbench_csv_template.csv"'
+    )
+
+    return response
+
 @app.route("/sentiment-analysis")
 @login_required
 def sentiment_analysis():
