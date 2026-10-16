@@ -12777,3 +12777,1314 @@ body.dashboard-body {
     font-size: 11px;
     line-height: 1.7;
 }
+
+
+/* =========================================
+   CUSTOMER FEEDBACK HIGHLIGHTS
+   ========================================= */
+
+#sentiment .feedback-highlights {
+    margin-top: 24px;
+    padding: 24px;
+    border: 1px solid #eee4d7;
+    border-radius: 18px;
+    background: #fffdf9;
+    box-shadow: 0 6px 22px rgba(64, 42, 32, 0.04);
+}
+
+#sentiment .feedback-highlights-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+#sentiment .feedback-highlights-heading .eyebrow {
+    margin: 0 0 7px;
+    color: #762630;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+}
+
+#sentiment .feedback-highlights-heading h2 {
+    margin: 0;
+    color: #332d28;
+    font-size: 19px;
+    font-weight: 800;
+}
+
+#sentiment .feedback-highlights-heading > div > p:last-child {
+    margin: 7px 0 0;
+    color: #8b8174;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+#sentiment .feedback-source-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border: 1px solid #e8ddc9;
+    border-radius: 30px;
+    background: #faf5e9;
+    color: #786648;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#sentiment .feedback-highlights-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+#sentiment .feedback-highlight-card {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid #eee4d7;
+    border-top: 3px solid;
+    border-radius: 14px;
+    background: #ffffff;
+}
+
+#sentiment .feedback-positive {
+    border-top-color: #718b5d;
+}
+
+#sentiment .feedback-neutral {
+    border-top-color: #d59a35;
+}
+
+#sentiment .feedback-negative {
+    border-top-color: #d94a56;
+}
+
+#sentiment .feedback-card-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 17px 15px;
+    border-bottom: 1px solid #f0e9df;
+}
+
+#sentiment .feedback-card-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 39px;
+    height: 39px;
+    border-radius: 12px;
+    background: #f5f0e7;
+    color: #776d60;
+    font-size: 17px;
+}
+
+#sentiment .feedback-positive .feedback-card-icon {
+    background: #e8f2e5;
+    color: #568052;
+}
+
+#sentiment .feedback-neutral .feedback-card-icon {
+    background: #fff0d9;
+    color: #b77717;
+}
+
+#sentiment .feedback-negative .feedback-card-icon {
+    background: #fdebed;
+    color: #d94a56;
+}
+
+#sentiment .feedback-card-heading > div {
+    flex: 1;
+    min-width: 0;
+}
+
+#sentiment .feedback-card-heading h3 {
+    margin: 0;
+    color: #332d28;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+#sentiment .feedback-card-heading p {
+    margin: 5px 0 0;
+    color: #8b8174;
+    font-size: 9px;
+    line-height: 1.5;
+}
+
+#sentiment .feedback-card-heading > strong {
+    color: #332d28;
+    font-size: 20px;
+    font-weight: 800;
+}
+
+#sentiment .feedback-comment-list {
+    padding: 5px 15px;
+}
+
+#sentiment .feedback-comment-item {
+    padding: 13px 0;
+    border-bottom: 1px solid #f0e9df;
+}
+
+#sentiment .feedback-comment-item:last-child {
+    border-bottom: none;
+}
+
+#sentiment .feedback-comment-item p {
+    margin: 0 0 8px;
+    color: #50473d;
+    font-size: 11px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+#sentiment .feedback-comment-item span {
+    color: #8b8174;
+    font-size: 9px;
+    line-height: 1.5;
+}
+
+#sentiment .feedback-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 130px;
+    padding: 18px 10px;
+    color: #9a8e7e;
+    text-align: center;
+}
+
+#sentiment .feedback-empty i {
+    font-size: 23px;
+    opacity: 0.75;
+}
+
+#sentiment .feedback-empty span {
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+    #sentiment .feedback-highlights-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 520px) {
+    #sentiment .feedback-highlights {
+        padding: 17px;
+    }
+
+    #sentiment .feedback-highlights-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+
+/* =========================================
+   DASHBOARD READABILITY & CARD OUTLINES
+   Dashboard page only
+   ========================================= */
+
+/* 1. Darker text for better readability */
+#overview {
+    color: #29241f;
+}
+
+#overview .eyebrow {
+    color: #762630;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+}
+
+#overview .section-heading h1 {
+    color: #211e1b;
+    font-size: clamp(26px, 2.5vw, 34px);
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+#overview .section-description {
+    color: #494139;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+#overview .panel-heading h2 {
+    color: #29241f;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+#overview .panel-heading p {
+    color: #62584d;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* 2. Stronger outlines around KPI cards */
+#overview .kpi-grid .kpi-card {
+    border: 1px solid #d8cabb;
+    border-radius: 16px;
+    box-shadow: 0 3px 10px rgba(55, 39, 28, 0.045);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease,
+                transform 0.2s ease;
+}
+
+#overview .kpi-grid .kpi-card:hover {
+    border-color: #bca995;
+    box-shadow: 0 7px 18px rgba(55, 39, 28, 0.09);
+    transform: translateY(-2px);
+}
+
+/* 3. Larger KPI text */
+#overview .kpi-label {
+    color: #494139;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#overview .kpi-value {
+    color: #211e1b;
+    font-size: clamp(25px, 2.2vw, 32px);
+    font-weight: 800;
+}
+
+#overview .kpi-tag {
+    color: #55493d;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+}
+
+#overview .kpi-bottom {
+    color: #554b40;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#overview .kpi-bottom .trend {
+    font-size: 11px;
+    font-weight: 800;
+}
+
+/* 4. Clear outlines around chart and platform panels */
+#overview .overview-grid > .panel {
+    border: 1px solid #d8cabb;
+    border-radius: 16px;
+    box-shadow: 0 4px 14px rgba(55, 39, 28, 0.045);
+    background: #fffdf9;
+}
+
+/* Keep panel headings distinct */
+#overview .panel-heading {
+    margin-bottom: 14px;
+}
+
+/* 5. Improve chart legend readability */
+#overview .chart-legend {
+    color: #40372e;
+    font-size: 12px;
+}
+
+#overview .chart-legend strong {
+    color: #29241f;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+#overview .chart-legend > div {
+    margin-bottom: 10px;
+}
+
+/* 6. Platform Overview card and text */
+#overview .platform-row {
+    border: 1px solid #e0d2c2;
+    border-radius: 12px;
+    background: #fffdf9;
+    padding: 12px;
+    margin-bottom: 10px;
+}
+
+#overview .platform-info strong {
+    color: #29241f;
+    font-size: 13px;
+    font-weight: 750;
+}
+
+#overview .platform-info small {
+    color: #62584d;
+    font-size: 11px;
+}
+
+#overview .platform-percent {
+    color: #29241f;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+/* 7. Date range selector */
+#overview .custom-date-trigger {
+    border: 1px solid #d8cabb;
+}
+
+#overview .custom-date-caption {
+    color: #62584d;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+#overview .custom-date-summary strong {
+    color: #29241f;
+    font-size: 13px;
+}
+
+/* 8. Responsive font adjustment */
+@media (max-width: 768px) {
+    #overview .section-description {
+        font-size: 13px;
+    }
+
+    #overview .panel-heading h2 {
+        font-size: 15px;
+    }
+
+    #overview .panel-heading p {
+        font-size: 12px;
+    }
+
+    #overview .kpi-bottom {
+        font-size: 11px;
+    }
+}
+
+
+/* Dashboard footer - darker text */
+.dashboard-footer,
+.dashboard-footer span {
+    color: #000000 !important;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* Softer outlines for Dashboard cards */
+#overview .kpi-grid .kpi-card,
+#overview .overview-grid > .panel,
+#overview .platform-row,
+#overview .custom-date-trigger,
+#overview .panel-heading select {
+    border: 1px solid #D2C3B2 !important;
+}
+
+
+/* Dashboard chart platform filter */
+#overview .panel-heading select {
+    appearance: none;
+    -webkit-appearance: none;
+    min-width: 120px;
+    padding: 9px 34px 9px 13px;
+    border: 1px solid #cdbba6 !important;
+    border-radius: 10px;
+    background-color: #faf5ec;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23762630' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 11px center;
+    color: #332d28;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: border-color 0.2s ease,
+                background-color 0.2s ease,
+                box-shadow 0.2s ease;
+}
+
+#overview .panel-heading select:hover {
+    border-color: #762630 !important;
+    background-color: #fffaf3;
+}
+
+#overview .panel-heading select:focus {
+    outline: none;
+    border-color: #762630 !important;
+    box-shadow: 0 0 0 3px rgba(118, 38, 48, 0.12);
+}
+
+
+/* =========================================
+   DATA COLLECTION PAGE REFINEMENT
+   ========================================= */
+
+/* 1. Page heading */
+#data-collection .section-heading h1 {
+    color: #29241f;
+    font-size: clamp(27px, 2.5vw, 34px);
+    font-weight: 800;
+}
+
+#data-collection .section-description {
+    color: #51483e;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+/* 2. Summary cards */
+#data-collection .collection-summary-card {
+    border: 1px solid #d2c3b2;
+    border-radius: 16px;
+    background: #fffdf9;
+    box-shadow: 0 4px 12px rgba(55, 39, 28, 0.04);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease,
+                transform 0.2s ease;
+}
+
+#data-collection .collection-summary-card:hover {
+    border-color: #ad9480;
+    box-shadow: 0 8px 20px rgba(55, 39, 28, 0.08);
+    transform: translateY(-2px);
+}
+
+#data-collection .collection-summary-card p {
+    color: #51483e;
+    font-size: 13px;
+}
+
+#data-collection .collection-summary-card strong {
+    color: #29241f;
+    font-size: 29px;
+    font-weight: 800;
+}
+
+#data-collection .collection-summary-card small {
+    color: #65594c;
+    font-size: 11px;
+}
+
+/* 3. Information banner */
+#data-collection .insight-strip {
+    border: 1px solid #cbd9c9;
+    border-left: 4px solid #71834c;
+    border-radius: 14px;
+    background: #f0f4eb;
+}
+
+#data-collection .insight-strip strong {
+    color: #29241f;
+    font-size: 13px;
+}
+
+#data-collection .insight-strip p {
+    color: #51483e;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+/* 4. Form and collected comments panels */
+#data-collection .collection-form-panel,
+#data-collection .collection-table-panel {
+    border: 1px solid #d2c3b2;
+    border-radius: 17px;
+    background: #fffdf9;
+    box-shadow: 0 4px 14px rgba(55, 39, 28, 0.04);
+}
+
+#data-collection .panel-heading h2 {
+    color: #29241f;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+#data-collection .panel-heading p {
+    color: #65594c;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* 5. Form labels */
+#data-collection .form-field label {
+    color: #332d28;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+/* Form controls */
+#data-collection .form-field input,
+#data-collection .form-field select,
+#data-collection .form-field textarea {
+    border: 1px solid #d2c3b2;
+    border-radius: 11px;
+    background-color: #fffdf9;
+    color: #29241f;
+    font-size: 13px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#data-collection .form-field input:focus,
+#data-collection .form-field select:focus,
+#data-collection .form-field textarea:focus {
+    outline: none;
+    border-color: #762630;
+    box-shadow: 0 0 0 3px rgba(118, 38, 48, 0.10);
+}
+
+#data-collection .form-field input::placeholder,
+#data-collection .form-field textarea::placeholder {
+    color: #766b5f;
+    opacity: 1;
+}
+
+/* 6. Search and filter controls */
+#data-collection .collection-filter-toolbar {
+    display: grid;
+    grid-template-columns: minmax(200px, 1.5fr)
+                           minmax(145px, 0.85fr)
+                           minmax(160px, 0.9fr)
+                           auto;
+    gap: 12px;
+    align-items: center;
+}
+
+#data-collection .collection-search-field,
+#data-collection .collection-filter-toolbar select {
+    min-width: 0;
+    min-height: 43px;
+    border: 1px solid #d2c3b2;
+    border-radius: 11px;
+    background-color: #fffdf9;
+}
+
+#data-collection .collection-search-field input {
+    color: #29241f;
+    font-size: 12px;
+}
+
+#data-collection .collection-search-field input::placeholder {
+    color: #766b5f;
+    opacity: 1;
+}
+
+#data-collection .collection-search-field i {
+    color: #762630;
+}
+
+#data-collection .collection-filter-toolbar select {
+    padding: 0 12px;
+    color: #332d28;
+    font-size: 12px;
+}
+
+#data-collection .collection-filter-toolbar select:focus,
+#data-collection .collection-search-field:focus-within {
+    outline: none;
+    border-color: #762630;
+    box-shadow: 0 0 0 3px rgba(118, 38, 48, 0.08);
+}
+
+#data-collection .collection-filter-status {
+    color: #51483e;
+    font-size: 12px;
+}
+
+#data-collection .collection-filter-status strong {
+    color: #762630;
+}
+
+/* 7. Collected comments table */
+#data-collection .collection-table-wrap {
+    overflow-x: auto;
+    border: 1px solid #d2c3b2;
+    border-radius: 13px;
+}
+
+#data-collection .collection-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#data-collection .collection-table thead th {
+    border-bottom: 1px solid #d2c3b2;
+    background: #e9eee5;
+    color: #29241f;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 14px 12px;
+    white-space: nowrap;
+}
+
+#data-collection .collection-table tbody td {
+    border-bottom: 1px solid #e8ddcf;
+    color: #40372e;
+    font-size: 12px;
+    line-height: 1.6;
+    padding: 13px 12px;
+}
+
+#data-collection .collection-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+#data-collection .collection-table tbody tr:hover {
+    background: #faf5ec;
+}
+
+#data-collection .collection-table .comment-cell {
+    color: #332d28;
+    overflow-wrap: anywhere;
+    min-width: 160px;
+}
+
+/* Platform labels */
+#data-collection .platform-name {
+    font-size: 12px;
+    font-weight: 750;
+}
+
+/* Record count badge */
+#data-collection .mini-badge {
+    border: 1px solid #e0d2c2;
+    border-radius: 20px;
+    background: #f5eee3;
+    color: #51483e;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+/* 8. Responsive filter layout */
+@media (max-width: 900px) {
+    #data-collection .collection-filter-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    #data-collection .collection-search-field {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 520px) {
+    #data-collection .collection-filter-toolbar {
+        grid-template-columns: 1fr;
+    }
+
+    #data-collection .collection-search-field {
+        grid-column: auto;
+    }
+
+    #data-collection .collection-summary-card strong {
+        font-size: 26px;
+    }
+}
+
+
+/* Fix double border in Data Collection search */
+#data-collection .collection-search-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    border: 1px solid #d2c3b2;
+    border-radius: 11px;
+    background: #fffdf9;
+    box-sizing: border-box;
+}
+
+#data-collection .collection-search-field input {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 41px;
+    padding: 0;
+    border: none !important;
+    outline: none;
+    box-shadow: none !important;
+    background: transparent;
+    box-sizing: border-box;
+}
+
+#data-collection .collection-search-field:focus-within {
+    border-color: #762630;
+    box-shadow: 0 0 0 3px rgba(118, 38, 48, 0.08);
+}
+
+
+/* =========================================
+   DATA COLLECTION CSV TOOLS
+   ========================================= */
+
+#data-collection .csv-tools-panel {
+    margin-bottom: 22px;
+    padding: 24px;
+    border: 1px solid #d2c3b2;
+    border-radius: 17px;
+    background: #fffdf9;
+    box-shadow: 0 4px 14px rgba(55, 39, 28, 0.04);
+}
+
+#data-collection .csv-tools-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 18px;
+}
+
+#data-collection .csv-import-form,
+#data-collection .csv-export-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid #d2c3b2;
+    border-radius: 13px;
+    background: #faf6ef;
+}
+
+#data-collection .csv-import-form label {
+    color: #332d28;
+    font-size: 13px;
+    font-weight: 750;
+}
+
+#data-collection .csv-import-form input[type="file"] {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid #d2c3b2;
+    border-radius: 9px;
+    background: #fffdf9;
+    color: #40372e;
+    font-size: 12px;
+}
+
+#data-collection .csv-help-text {
+    margin: 0;
+    color: #62584d;
+    font-size: 11px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+#data-collection .csv-export-box {
+    justify-content: center;
+}
+
+#data-collection .csv-export-icon {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #e5eee2;
+    color: #426744;
+    font-size: 18px;
+}
+
+#data-collection .csv-export-box strong {
+    color: #29241f;
+    font-size: 14px;
+}
+
+#data-collection .csv-export-box p {
+    margin: 7px 0 0;
+    color: #62584d;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+#data-collection .csv-export-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+    margin-top: 3px;
+}
+
+#data-collection .csv-feedback-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+#data-collection .csv-feedback {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 11px 13px;
+    border: 1px solid #d2c3b2;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+#data-collection .csv-feedback-error {
+    border-color: #e7b9b9;
+    background: #fff0f0;
+    color: #8f3030;
+}
+
+#data-collection .csv-feedback-success {
+    border-color: #c6ddc1;
+    background: #eff7eb;
+    color: #38683b;
+}
+
+#data-collection .csv-feedback-info {
+    background: #f4eee5;
+    color: #51483e;
+}
+
+@media (max-width: 700px) {
+    #data-collection .csv-tools-grid {
+        grid-template-columns: 1fr;
+    }
+
+    #data-collection .csv-tools-panel {
+        padding: 17px;
+    }
+}
+
+
+/* DATA COLLECTION - CONSISTENT CARD OUTLINES */
+#data-collection .panel,
+#data-collection .csv-tools-panel,
+#data-collection .csv-import-form,
+#data-collection .csv-export-box,
+#data-collection .summary-card,
+#data-collection .stat-card,
+#data-collection .kpi-card,
+#data-collection .comment-card,
+#data-collection .data-card {
+    border: 1px solid #d2c3b2;
+    box-sizing: border-box;
+}
+
+/* Make individual cards easier to distinguish */
+#data-collection .panel,
+#data-collection .csv-tools-panel {
+    border-radius: 16px;
+}
+
+/* Clear outline on CSV import and export cards */
+#data-collection .csv-import-form,
+#data-collection .csv-export-box {
+    border: 1px solid #cdb9a5;
+    border-radius: 13px;
+}
+
+/* Keep outlines visible when hovering */
+#data-collection .panel:hover,
+#data-collection .csv-import-form:hover,
+#data-collection .csv-export-box:hover,
+#data-collection .summary-card:hover,
+#data-collection .stat-card:hover,
+#data-collection .kpi-card:hover,
+#data-collection .comment-card:hover,
+#data-collection .data-card:hover {
+    border-color: #a88b70;
+}
+
+
+/* ========================================
+   DATA COLLECTION - IMPORT & EXPORT
+======================================== */
+
+#data-collection .csv-tools-panel {
+    margin-bottom: 24px;
+    padding: 28px;
+    border: 1px solid #d8c5b0;
+    border-radius: 20px;
+    background: linear-gradient(145deg, #fffdf9 0%, #faf4eb 100%);
+    box-shadow: 0 8px 24px rgba(65, 43, 29, 0.06);
+}
+
+#data-collection .csv-tools-panel .panel-heading {
+    margin-bottom: 22px;
+}
+
+#data-collection .csv-tools-panel .panel-heading h2 {
+    font-size: 18px;
+    font-weight: 800;
+    color: #392a25;
+}
+
+#data-collection .csv-tools-panel .panel-heading p {
+    margin-top: 7px;
+    color: #827365;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+#data-collection .csv-tools-panel .mini-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 13px;
+    border: 1px solid #e1cdb6;
+    border-radius: 999px;
+    background: #f4e8d8;
+    color: #754a35;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+/* Two separate feature cards */
+#data-collection .csv-tools-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    margin-top: 20px;
+}
+
+#data-collection .csv-import-form,
+#data-collection .csv-export-box {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    min-width: 0;
+    padding: 24px;
+    overflow: hidden;
+    border: 1px solid #d6c1aa;
+    border-radius: 17px;
+    background: #fffdf9;
+    box-shadow: 0 4px 12px rgba(65, 43, 29, 0.04);
+    transition: border-color 0.2s ease,
+                box-shadow 0.2s ease,
+                transform 0.2s ease;
+}
+
+#data-collection .csv-import-form:hover,
+#data-collection .csv-export-box:hover {
+    border-color: #a8896a;
+    box-shadow: 0 9px 22px rgba(65, 43, 29, 0.09);
+    transform: translateY(-2px);
+}
+
+/* Import card */
+#data-collection .csv-import-form::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    background: #7b343d;
+}
+
+#data-collection .csv-import-form label {
+    color: #392a25;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+#data-collection .csv-import-form input[type="file"] {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid #d8c5b0;
+    border-radius: 11px;
+    background: #faf6ef;
+    color: #514438;
+    font-size: 12px;
+}
+
+#data-collection .csv-help-text {
+    margin: 0;
+    color: #827365;
+    font-size: 11px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+/* Export card */
+#data-collection .csv-export-box {
+    justify-content: center;
+    background: linear-gradient(145deg, #fffdf9 0%, #f3f5eb 100%);
+}
+
+#data-collection .csv-export-box::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 4px;
+    background: #667b4c;
+}
+
+#data-collection .csv-export-icon {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border: 1px solid #d8e1cd;
+    border-radius: 15px;
+    background: #e8eee0;
+    color: #4c6940;
+    font-size: 22px;
+}
+
+#data-collection .csv-export-box strong {
+    display: block;
+    color: #392a25;
+    font-size: 15px;
+    font-weight: 800;
+}
+
+#data-collection .csv-export-box p {
+    margin: 7px 0 0;
+    color: #827365;
+    font-size: 12px;
+    line-height: 1.8;
+}
+
+/* Buttons */
+#data-collection .csv-import-form button[type="submit"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 42px;
+    padding: 11px 18px;
+    border: 1px solid #672832;
+    border-radius: 10px;
+    background: #7b343d;
+    color: #fffaf5;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+#data-collection .csv-import-form button[type="submit"]:hover {
+    background: #60252e;
+    transform: translateY(-1px);
+}
+
+#data-collection .csv-export-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 42px;
+    margin-top: 4px;
+    padding: 11px 18px;
+    border: 1px solid #cbd5bd;
+    border-radius: 10px;
+    background: #e8eee0;
+    color: #425c36;
+    font-size: 12px;
+    font-weight: 800;
+    text-decoration: none;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+#data-collection .csv-export-button:hover {
+    background: #dce6d1;
+    transform: translateY(-1px);
+}
+
+/* Responsive layout */
+@media (max-width: 700px) {
+    #data-collection .csv-tools-panel {
+        padding: 18px;
+    }
+
+    #data-collection .csv-tools-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    #data-collection .csv-import-form,
+    #data-collection .csv-export-box {
+        padding: 20px;
+    }
+}
+
+
+/* ========================================
+   DATA COLLECTION - OUTLINE EVERY MAIN CARD
+======================================== */
+
+/* Main cards: Add Comment, Import/Export, Collected Comments */
+#data-collection .panel,
+#data-collection .csv-tools-panel {
+    border: 1px solid #cdb9a5 !important;
+    border-radius: 18px;
+    box-shadow: 0 5px 16px rgba(65, 43, 29, 0.06);
+    box-sizing: border-box;
+}
+
+/* Individual Import and Export cards */
+#data-collection .csv-import-form,
+#data-collection .csv-export-box {
+    border: 1px solid #cdb9a5 !important;
+    border-radius: 16px;
+    box-shadow: 0 3px 10px rgba(65, 43, 29, 0.04);
+}
+
+/* Add a visible outline around the comment form fields */
+#data-collection input:not([type="hidden"]),
+#data-collection select,
+#data-collection textarea {
+    border: 1px solid #d4bda6;
+    border-radius: 11px;
+    box-sizing: border-box;
+}
+
+/* Collected Comments table outline */
+#data-collection table {
+    border: 1px solid #cdb9a5;
+    border-collapse: separate;
+    border-spacing: 0;
+    border-radius: 13px;
+    overflow: hidden;
+}
+
+/* Separate each row with a subtle line */
+#data-collection table th,
+#data-collection table td {
+    border-bottom: 1px solid #e7d9c9;
+}
+
+/* Remove the bottom line from the final row */
+#data-collection table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Outline for any summary or statistic cards */
+#data-collection .summary-card,
+#data-collection .stat-card,
+#data-collection .kpi-card,
+#data-collection .comment-card,
+#data-collection .data-card {
+    border: 1px solid #cdb9a5 !important;
+    border-radius: 14px;
+    box-shadow: 0 3px 10px rgba(65, 43, 29, 0.04);
+    box-sizing: border-box;
+}
+
+/* Subtle highlight on hover */
+#data-collection .panel:hover,
+#data-collection .csv-import-form:hover,
+#data-collection .csv-export-box:hover {
+    border-color: #a8896a !important;
+}
+
+
+/* Colourful social media platform badges */
+#data-collection .platform-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 7px 10px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+#data-collection .platform-badge i {
+    font-size: 17px;
+}
+
+/* Instagram */
+#data-collection .platform-instagram {
+    color: #c13584;
+    background: #fff0f7;
+    border-color: #f0c6df;
+}
+
+#data-collection .platform-instagram i {
+    color: #d62976;
+}
+
+/* Facebook */
+#data-collection .platform-facebook {
+    color: #0866ff;
+    background: #edf4ff;
+    border-color: #c8dcff;
+}
+
+#data-collection .platform-facebook i {
+    color: #0866ff;
+}
+
+/* TikTok */
+#data-collection .platform-tiktok {
+    color: #202020;
+    background: #f1fafa;
+    border-color: #bce9e8;
+}
+
+#data-collection .platform-tiktok i {
+    color: #111111;
+    text-shadow: 1px 1px 0 #25f4ee, -1px -1px 0 #fe2c55;
+}
+
+
+/* Colourful platform icons in Collected Comments */
+#data-collection .platform-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 10px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+#data-collection .platform-badge i {
+    font-size: 17px;
+}
+
+#data-collection .platform-instagram {
+    color: #c13584;
+    background: #fff0f7;
+    border-color: #f0c6df;
+}
+
+#data-collection .platform-instagram i {
+    color: #d62976;
+}
+
+#data-collection .platform-facebook {
+    color: #0866ff;
+    background: #edf4ff;
+    border-color: #c8dcff;
+}
+
+#data-collection .platform-facebook i {
+    color: #0866ff;
+}
+
+#data-collection .platform-tiktok {
+    color: #202020;
+    background: #f1fafa;
+    border-color: #bce9e8;
+}
+
+#data-collection .platform-tiktok i {
+    color: #111;
+    text-shadow: 1px 1px 0 #25f4ee,
+                -1px -1px 0 #fe2c55;
+}

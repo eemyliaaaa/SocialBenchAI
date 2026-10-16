@@ -4,6 +4,8 @@ import sqlite3
 import secrets
 import hashlib
 import joblib
+import csv
+import io
 
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -19,6 +21,7 @@ from flask import (
     flash,
     g,
     abort,
+    Response,
 )
 from werkzeug.security import (
     generate_password_hash,
@@ -458,6 +461,157 @@ def data_collection():
     db = get_db()
 
     if request.method == "POST":
+        
+        # ==========================================
+        # CSV IMPORT
+        # ==========================================
+        if request.form.get("action") == "import_csv":
+            uploaded_file = request.files.get("csv_file")
+
+            if not uploaded_file or not uploaded_file.filename:
+                flash("Please select a CSV file.", "error")
+                return redirect(url_for("data_collection"))
+
+            if not uploaded_file.filename.lower().endswith(".csv"):
+                flash("Only CSV files are supported.", "error")
+                return redirect(url_for("data_collection"))
+
+            try:
+                content = uploaded_file.read(5 * 1024 * 1024 + 1)
+
+                if len(content) > 5 * 1024 * 1024:
+                    flash("The CSV file must be 5 MB or smaller.", "error")
+                    return redirect(url_for("data_collection"))
+
+                text = content.decode("utf-8-sig")
+                reader = csv.DictReader(io.StringIO(text))
+
+                if not reader.fieldnames:
+                    flash("The CSV file must contain a header row.", "error")
+                    return redirect(url_for("data_collection"))
+
+                # Accept headers regardless of capitalization or extra spaces.
+                reader.fieldnames = [
+                    (name or "").strip().lower()
+                    for name in reader.fieldnames
+                ]
+
+                required_columns = {
+                    "platform",
+                    "competitor_name",
+                    "comment_text",
+                    "likes",
+                    "shares",
+                    "views",
+                }
+
+                missing = required_columns - set(reader.fieldnames)
+
+                if missing:
+                    flash(
+                        "Missing CSV columns: " + ", ".join(sorted(missing)),
+                        "error",
+                    )
+                    return redirect(url_for("data_collection"))
+
+                allowed_platforms = {"instagram", "tiktok", "facebook"}
+                records = []
+
+                for line_number, row in enumerate(reader, start=2):
+                    # Skip completely empty rows.
+                    if not any((value or "").strip() for value in row.values()):
+                        continue
+
+                    platform = (row.get("platform") or "").strip().lower()
+                    competitor = (row.get("competitor_name") or "").strip()
+                    comment = (row.get("comment_text") or "").strip()
+
+                    if platform not in allowed_platforms:
+                        raise ValueError(
+                            f"Row {line_number}: platform must be Instagram, TikTok, or Facebook."
+                        )
+
+                    if not competitor or len(competitor) > 150:
+                        raise ValueError(
+                            f"Row {line_number}: competitor name is required and must not exceed 150 characters."
+                        )
+
+                    if not comment or len(comment) > 5000:
+                        raise ValueError(
+                            f"Row {line_number}: comment is required and must not exceed 5000 characters."
+                        )
+
+                    try:
+                        likes = int((row.get("likes") or "0").strip())
+                        shares = int((row.get("shares") or "0").strip())
+                        views = int((row.get("views") or "0").strip())
+                    except (ValueError, TypeError):
+                        raise ValueError(
+                            f"Row {line_number}: likes, shares, and views must be whole numbers."
+                        )
+
+                    if min(likes, shares, views) < 0:
+                        raise ValueError(
+                            f"Row {line_number}: engagement values cannot be negative."
+                        )
+
+                    records.append((
+                        session["user_id"],
+                        platform,
+                        competitor,
+                        comment,
+                        likes,
+                        shares,
+                        views,
+                        datetime.now(timezone.utc).isoformat(),
+                    ))
+
+                if not records:
+                    flash("No valid comment rows were found in the CSV.", "error")
+                    return redirect(url_for("data_collection"))
+
+                # Insert only after every row has passed validation.
+                db.executemany(
+                    """
+                    INSERT INTO social_media_data (
+                        user_id,
+                        platform,
+                        competitor_name,
+                        comment_text,
+                        likes,
+                        shares,
+                        views,
+                        collected_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    records,
+                )
+                db.commit()
+
+                flash(
+                    f"Successfully imported {len(records)} comments.",
+                    "success",
+                )
+
+            except (UnicodeDecodeError, csv.Error):
+                db.rollback()
+                flash(
+                    "The CSV file could not be read. Save it as UTF-8 CSV and try again.",
+                    "error",
+                )
+
+            except ValueError as error:
+                db.rollback()
+                flash(str(error), "error")
+
+            except sqlite3.Error:
+                db.rollback()
+                app.logger.exception("CSV import failed")
+                flash("The CSV could not be saved. Please try again.", "error")
+
+            return redirect(url_for("data_collection"))
+        
         platform = request.form.get("platform", "").strip().lower()
         competitor_name = request.form.get(
             "competitor_name", ""
@@ -681,6 +835,61 @@ def delete_collected_comment(comment_id):
     return redirect(url_for("data_collection"))
 
 
+@app.route("/data-collection/export")
+@login_required
+def export_collected_comments():
+    db = get_db()
+
+    comments = db.execute(
+        """
+        SELECT
+            platform,
+            competitor_name,
+            comment_text,
+            likes,
+            shares,
+            views,
+            collected_at
+        FROM social_media_data
+        WHERE user_id = ?
+        ORDER BY id DESC
+        """,
+        (session["user_id"],),
+    ).fetchall()
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "platform",
+        "competitor_name",
+        "comment_text",
+        "likes",
+        "shares",
+        "views",
+        "collected_at",
+    ])
+
+    for comment in comments:
+        writer.writerow([
+            comment["platform"],
+            comment["competitor_name"],
+            comment["comment_text"],
+            comment["likes"],
+            comment["shares"],
+            comment["views"],
+            comment["collected_at"],
+        ])
+
+    response = Response(
+        "\ufeff" + output.getvalue(),
+        mimetype="text/csv; charset=utf-8",
+    )
+    response.headers["Content-Disposition"] = (
+        'attachment; filename="socialbench_comments.csv"'
+    )
+
+    return response
 
 @app.route("/sentiment-analysis")
 @login_required

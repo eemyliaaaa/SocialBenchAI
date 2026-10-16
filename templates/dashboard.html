@@ -618,6 +618,80 @@
                 </form>
             </article>
 
+            <!-- CSV IMPORT AND EXPORT -->
+            <article class="panel csv-tools-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Import &amp; Export Data</h2>
+                        <p>Manage multiple social media comments using a CSV file.</p>
+                    </div>
+                    <span class="mini-badge">
+                        <i class="fa-solid fa-file-csv"></i> CSV
+                    </span>
+                </div>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                    <div class="csv-feedback-list" aria-live="polite">
+                        {% for category, message in messages %}
+                        <div class="csv-feedback {{ 'csv-feedback-error' if category == 'error' else 'csv-feedback-success' if category == 'success' else 'csv-feedback-info' }}">
+                            <i class="fa-solid {{ 'fa-circle-xmark' if category == 'error' else 'fa-circle-check' if category == 'success' else 'fa-circle-info' }}"></i>
+                            <span>{{ message }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                {% endwith %}
+
+                <div class="csv-tools-grid">
+                    <form
+                        action="{{ url_for('data_collection') }}"
+                        method="post"
+                        enctype="multipart/form-data"
+                        class="csv-import-form">
+
+                        <label for="csv_file">Choose CSV file</label>
+
+                        <input
+                            type="file"
+                            id="csv_file"
+                            name="csv_file"
+                            accept=".csv,text/csv"
+                            required>
+
+                        <p class="csv-help-text">
+                            Required columns: platform, competitor_name,
+                            comment_text, likes, shares, views.
+                        </p>
+
+                        <input type="hidden" name="action" value="import_csv">
+
+                        <button type="submit" class="primary-button">
+                            <i class="fa-solid fa-file-arrow-up"></i>
+                            Import CSV
+                        </button>
+                    </form>
+
+                    <div class="csv-export-box">
+                        <span class="csv-export-icon">
+                            <i class="fa-solid fa-file-arrow-down"></i>
+                        </span>
+
+                        <div>
+                            <strong>Export saved comments</strong>
+                            <p>Download your saved records as a CSV file for Excel or Power BI.</p>
+                        </div>
+
+                        <a
+                            href="{{ url_for('export_collected_comments') }}"
+                            class="secondary-button csv-export-button">
+                            <i class="fa-solid fa-download"></i>
+                            Export CSV
+                        </a>
+                    </div>
+                </div>
+            </article>
+
             <!-- SAVED COMMENTS -->
             <article class="panel collection-table-panel">
                 
@@ -693,8 +767,16 @@
                                 data-competitor="{{ comment.competitor_name|lower|trim }}"
                                 data-search="{{ (comment.comment_text ~ ' ' ~ comment.competitor_name ~ ' ' ~ comment.platform)|lower }}">
                                 <td>
-                                    <span class="platform-name">
-                                        {{ comment.platform|title }}
+                                    {% set platform = comment.platform|lower %}
+                                    <span class="platform-badge platform-{{ platform }}">
+                                        {% if platform == 'instagram' %}
+                                            <i class="fa-brands fa-instagram"></i>
+                                        {% elif platform == 'facebook' %}
+                                            <i class="fa-brands fa-facebook"></i>
+                                        {% elif platform == 'tiktok' %}
+                                            <i class="fa-brands fa-tiktok"></i>
+                                        {% endif %}
+                                        <span>{{ comment.platform|title }}</span>
                                     </span>
                                 </td>
                                 <td>{{ comment.competitor_name }}</td>
@@ -1079,6 +1161,113 @@
 
             </div>  
      
+            
+            <!-- CUSTOMER FEEDBACK HIGHLIGHTS -->
+            <section class="feedback-highlights">
+                <div class="feedback-highlights-heading">
+                    <div>
+                        <p class="eyebrow">CUSTOMER VOICE</p>
+                        <h2>Customer Feedback Highlights</h2>
+                        <p>Explore comments grouped by predicted sentiment.</p>
+                    </div>
+                    <span class="feedback-source-label">
+                        <i class="fa-solid fa-database"></i>
+                        Saved Comments
+                    </span>
+                </div>
+
+                <div class="feedback-highlights-grid">
+
+                    <!-- POSITIVE FEEDBACK -->
+                    <article class="feedback-highlight-card feedback-positive">
+                        <div class="feedback-card-heading">
+                            <span class="feedback-card-icon">
+                                <i class="fa-regular fa-face-smile"></i>
+                            </span>
+                            <div>
+                                <h3>Positive Feedback</h3>
+                                <p>Favourable customer comments</p>
+                            </div>
+                            <strong>{{ positive }}</strong>
+                        </div>
+
+                        <div class="feedback-comment-list">
+                            {% set positive_rows = rows | selectattr('sentiment', 'equalto', 'positive') | list %}
+                            {% for item in positive_rows[:3] %}
+                            <div class="feedback-comment-item">
+                                <p>{{ item['comment_text'] or 'No comment text' }}</p>
+                                <span>{{ item['competitor_name'] }} · {{ item['platform']|title }}</span>
+                            </div>
+                            {% else %}
+                            <div class="feedback-empty">
+                                <i class="fa-regular fa-comment-dots"></i>
+                                <span>No positive comments available yet.</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </article>
+
+                    <!-- NEUTRAL FEEDBACK -->
+                    <article class="feedback-highlight-card feedback-neutral">
+                        <div class="feedback-card-heading">
+                            <span class="feedback-card-icon">
+                                <i class="fa-regular fa-face-meh"></i>
+                            </span>
+                            <div>
+                                <h3>Neutral Feedback</h3>
+                                <p>Informational or mixed comments</p>
+                            </div>
+                            <strong>{{ neutral }}</strong>
+                        </div>
+
+                        <div class="feedback-comment-list">
+                            {% set neutral_rows = rows | selectattr('sentiment', 'equalto', 'neutral') | list %}
+                            {% for item in neutral_rows[:3] %}
+                            <div class="feedback-comment-item">
+                                <p>{{ item['comment_text'] or 'No comment text' }}</p>
+                                <span>{{ item['competitor_name'] }} · {{ item['platform']|title }}</span>
+                            </div>
+                            {% else %}
+                            <div class="feedback-empty">
+                                <i class="fa-regular fa-comment-dots"></i>
+                                <span>No neutral comments available yet.</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </article>
+
+                    <!-- NEGATIVE FEEDBACK -->
+                    <article class="feedback-highlight-card feedback-negative">
+                        <div class="feedback-card-heading">
+                            <span class="feedback-card-icon">
+                                <i class="fa-regular fa-face-frown"></i>
+                            </span>
+                            <div>
+                                <h3>Negative Feedback</h3>
+                                <p>Comments that may need attention</p>
+                            </div>
+                            <strong>{{ negative }}</strong>
+                        </div>
+
+                        <div class="feedback-comment-list">
+                            {% set negative_rows = rows | selectattr('sentiment', 'equalto', 'negative') | list %}
+                            {% for item in negative_rows[:3] %}
+                            <div class="feedback-comment-item">
+                                <p>{{ item['comment_text'] or 'No comment text' }}</p>
+                                <span>{{ item['competitor_name'] }} · {{ item['platform']|title }}</span>
+                            </div>
+                            {% else %}
+                            <div class="feedback-empty">
+                                <i class="fa-regular fa-comment-dots"></i>
+                                <span>No negative comments available yet.</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </article>
+
+                </div>
+            </section>
+
             <!-- COMMENT RESULTS -->
             <article class="panel" style="margin-top: 24px;">
                 <div class="panel-heading">
