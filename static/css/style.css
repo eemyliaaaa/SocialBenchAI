@@ -11021,23 +11021,58 @@ body.dashboard-body {
     color: #62574e;
 }
 
-/* Darker table header and readable rows */
+
+/* ==========================================
+   SENTIMENT RESULTS TABLE — REFINED DESIGN
+   ========================================== */
+
 #sentiment .panel thead {
     background: #eee6d9;
 }
 
 #sentiment .panel th {
-    color: #4a3d33;
+    padding: 15px 16px;
+    color: #514035;
+    font-size: 11px;
     font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    border-bottom: 1px solid #d9c8b5;
+    white-space: nowrap;
 }
 
 #sentiment .panel td {
+    padding: 16px;
     color: #332c28;
-    border-top-color: #e8dfd3;
+    font-size: 12px;
+    line-height: 1.65;
+    border-top: 1px solid #e8dfd3;
+    transition: background-color 0.2s ease;
+}
+
+#sentiment .panel tbody tr {
+    transition:
+        background-color 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 #sentiment .panel tbody tr:hover {
     background: #f7f1e8;
+    box-shadow: inset 3px 0 0 #727b4b;
+}
+
+/* Keep the table outline clear */
+#sentiment .panel table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#sentiment .panel thead th:first-child {
+    border-top-left-radius: 10px;
+}
+
+#sentiment .panel thead th:last-child {
+    border-top-right-radius: 10px;
 }
 
 /* Clear sentiment badges */
@@ -14731,4 +14766,766 @@ body.dashboard-body {
     #sentiment .sentiment-overview-enhanced h2 {
         font-size: 18px;
     }
+}
+
+
+/* ==========================================
+   SENTIMENT ANALYSIS — PREMIUM PANEL DESIGN
+   ========================================== */
+
+/* Richer panel backgrounds and outlines */
+#sentiment .sentiment-chart-panel,
+#sentiment .sentiment-overview-enhanced {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border: 1px solid #d9c3aa;
+    border-radius: 18px;
+    background:
+        radial-gradient(
+            circle at 100% 0%,
+            rgba(201, 168, 116, 0.13),
+            transparent 35%
+        ),
+        linear-gradient(145deg, #fffdf8 0%, #fbf5eb 100%);
+    box-shadow:
+        0 8px 24px rgba(83, 48, 34, 0.055),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transition:
+        border-color 0.25s ease,
+        box-shadow 0.25s ease,
+        transform 0.25s ease;
+}
+
+/* Distinctive accent across the top */
+#sentiment .sentiment-chart-panel::before,
+#sentiment .sentiment-overview-enhanced::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 5px;
+    z-index: -1;
+    background: linear-gradient(
+        90deg,
+        #762630 0%,
+        #b77b48 48%,
+        #788653 100%
+    );
+}
+
+/* Richer panel headings */
+#sentiment .sentiment-chart-panel h2,
+#sentiment .sentiment-overview-enhanced h2 {
+    color: #54212a;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.45px;
+}
+
+/* More visible title accent */
+#sentiment .sentiment-chart-panel h2::after,
+#sentiment .sentiment-overview-enhanced h2::after {
+    width: 48px;
+    height: 4px;
+    border-radius: 99px;
+    background: linear-gradient(90deg, #762630, #b77b48);
+}
+
+/* More readable supporting text */
+#sentiment .sentiment-chart-panel h2 + p,
+#sentiment .sentiment-overview-enhanced h2 + p {
+    color: #796657;
+    font-size: 12px;
+}
+
+/* Improve the insight card beside the chart */
+#sentiment .sentiment-chart-panel .sentiment-insight,
+#sentiment .sentiment-chart-panel .sentiment-insight-card {
+    border-color: #e5d0ad;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f8edcf, #fffaf0);
+}
+
+/* More polished overview statistic boxes */
+#sentiment .sentiment-overview-stat {
+    border-color: #e5d4c2;
+    border-radius: 13px;
+    background: rgba(255, 253, 248, 0.85);
+}
+
+/* Give the progress bar a more distinctive finish */
+#sentiment .sentiment-progress-track {
+    height: 9px;
+    overflow: hidden;
+    border: 1px solid #ded8c5;
+    border-radius: 99px;
+    background: #eee7da;
+}
+
+#sentiment .sentiment-progress-fill {
+    border-radius: 99px;
+    background: linear-gradient(
+        90deg,
+        #667542 0%,
+        #9aa66a 100%
+    );
+    box-shadow: 0 0 10px rgba(114, 123, 75, 0.18);
+}
+
+/* Hover: subtle lift, retaining the outline */
+#sentiment .sentiment-chart-panel:hover,
+#sentiment .sentiment-overview-enhanced:hover {
+    border-color: #c8a989;
+    box-shadow: 0 12px 30px rgba(83, 48, 34, 0.09);
+}
+
+/* Respect smaller screens */
+@media (max-width: 600px) {
+    #sentiment .sentiment-chart-panel h2,
+    #sentiment .sentiment-overview-enhanced h2 {
+        font-size: 17px;
+    }
+}
+
+
+/* ==========================================
+   SENTIMENT DISTRIBUTION — BALANCED LAYOUT
+   ========================================== */
+
+#sentiment .sentiment-chart-panel {
+    min-height: 0;
+    padding-bottom: 24px;
+}
+
+/* Reduce the excessive chart area height */
+#sentiment .sentiment-chart-panel .donut-wrap {
+    align-items: center;
+    gap: 28px;
+    padding: 24px 0 20px;
+}
+
+/* Slightly smaller donut */
+#sentiment .sentiment-chart-panel .donut-chart-container {
+    width: 190px;
+    flex-basis: 190px;
+}
+
+/* Keep the insight card aligned with the donut */
+#sentiment .sentiment-chart-panel .sentiment-insight,
+#sentiment .sentiment-chart-panel .sentiment-insight-card {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Add breathing room between heading and chart */
+#sentiment .sentiment-chart-panel .panel-heading {
+    margin-bottom: 8px;
+}
+
+/* Keep content compact on smaller screens */
+@media (max-width: 700px) {
+    #sentiment .sentiment-chart-panel .donut-wrap {
+        flex-direction: column;
+        gap: 18px;
+    }
+
+    #sentiment .sentiment-chart-panel .donut-chart-container {
+        width: 175px;
+        flex-basis: 175px;
+    }
+
+    #sentiment .sentiment-chart-panel .sentiment-insight,
+    #sentiment .sentiment-chart-panel .sentiment-insight-card {
+        width: 100%;
+    }
+}
+
+
+/* Analysis Overview - compact but no overlapping */
+#sentiment .sentiment-overview-enhanced .panel-heading {
+    margin-bottom: 12px !important;
+    padding-bottom: 0 !important;
+}
+
+#sentiment .sentiment-overview-enhanced .sentiment-overview-body {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    gap: 10px !important;
+}
+
+#sentiment .sentiment-overview-enhanced .overview-total-card {
+    margin: 0 0 4px !important;
+    transform: none !important;
+    padding: 12px 18px !important;
+}
+
+#sentiment .sentiment-overview-enhanced .overview-progress-heading {
+    margin: 0 !important;
+}
+
+#sentiment .sentiment-overview-enhanced .sentiment-progress-track {
+    margin-top: 0 !important;
+}
+
+#sentiment .sentiment-overview-enhanced .sentiment-progress-caption {
+    margin-top: -4px !important;
+    margin-bottom: 0 !important;
+}
+
+#sentiment .sentiment-overview-enhanced .overview-status-grid {
+    margin-top: 0 !important;
+    gap: 10px !important;
+}
+
+#sentiment .sentiment-overview-enhanced .overview-status-card {
+    padding: 10px 12px !important;
+}
+
+#sentiment .sentiment-overview-enhanced .overview-guidance {
+    margin-top: 0 !important;
+    padding: 10px 14px !important;
+}
+
+
+/* ========================================
+   CUSTOMER FEEDBACK HIGHLIGHTS
+   Improved readability and contrast
+======================================== */
+
+#sentiment .feedback-highlights-heading h2 {
+    font-size: 22px;
+    color: #382c26;
+}
+
+#sentiment .feedback-highlights-heading > div > p:not(.eyebrow) {
+    font-size: 14px;
+    color: #65564a;
+}
+
+#sentiment .feedback-card-heading h3 {
+    font-size: 15px;
+    color: #382c26;
+}
+
+#sentiment .feedback-card-heading p {
+    font-size: 12px;
+    color: #65564a;
+    line-height: 1.5;
+}
+
+#sentiment .feedback-card-heading > strong {
+    font-size: 21px;
+    color: #382c26;
+}
+
+#sentiment .feedback-comment-item p {
+    font-size: 14px;
+    line-height: 1.7;
+    color: #44372f;
+}
+
+#sentiment .feedback-comment-item span {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #6b5b4e;
+}
+
+#sentiment .feedback-empty {
+    font-size: 13px;
+    color: #6b5b4e;
+}
+
+#sentiment .feedback-empty i {
+    font-size: 23px;
+    color: #8a7968;
+}
+
+#sentiment .feedback-source-label {
+    color: #65513a;
+    font-size: 12px;
+}
+
+/* Improve separation between individual comments */
+#sentiment .feedback-comment-item {
+    padding: 12px 0;
+    border-bottom-color: #e4d5c5;
+}
+
+#sentiment .feedback-comment-item:last-child {
+    border-bottom: none;
+}
+
+
+/* ========================================
+   CUSTOMER FEEDBACK SENTIMENT FILTERS
+======================================== */
+
+#sentiment .feedback-sentiment-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 18px 0 16px;
+}
+
+#sentiment .feedback-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border: 1px solid #dfcdbb;
+    border-radius: 22px;
+    background: #fffaf4;
+    color: #59483b;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease,
+                color 0.2s ease,
+                border-color 0.2s ease,
+                transform 0.2s ease;
+}
+
+#sentiment .feedback-filter-btn:hover {
+    border-color: #7b2835;
+    color: #7b2835;
+    transform: translateY(-1px);
+}
+
+#sentiment .feedback-filter-btn.active {
+    background: #7b2835;
+    border-color: #7b2835;
+    color: #ffffff;
+}
+
+#sentiment .feedback-filter-btn:focus-visible {
+    outline: 3px solid #c6a56b;
+    outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+    #sentiment .feedback-sentiment-filters {
+        gap: 8px;
+    }
+
+    #sentiment .feedback-filter-btn {
+        padding: 8px 12px;
+        font-size: 12px;
+    }
+}
+
+/* Customer Feedback Highlights layout */
+#sentiment .feedback-highlights-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+
+#sentiment .feedback-sentiment-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 18px 0 16px;
+}
+
+@media (max-width: 900px) {
+    #sentiment .feedback-highlights-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    #sentiment .feedback-highlights-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* CUSTOMER FEEDBACK: READ MORE */
+#sentiment .feedback-comment-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+#sentiment .feedback-comment-text.expanded {
+    display: block;
+    overflow: visible;
+}
+
+#sentiment .feedback-read-more {
+    border: none;
+    background: transparent;
+    color: #7b2835;
+    font: inherit;
+    font-weight: 700;
+    font-size: 12px;
+    padding: 4px 0;
+    cursor: pointer;
+}
+
+#sentiment .feedback-read-more:hover {
+    text-decoration: underline;
+}
+
+#sentiment .feedback-read-more[hidden] {
+    display: none;
+}
+
+
+/* COMPACT COMMENT ANALYSIS RESULTS SPACING */
+
+#sentiment .sentiment-filter-toolbar {
+    margin-top: 8px;
+    margin-bottom: 12px;
+}
+
+#sentiment .sentiment-filter-status {
+    margin-top: 0;
+    margin-bottom: 12px;
+}
+
+
+/* COMPACT COMMENT ANALYSIS RESULTS SPACING */
+
+#sentiment .sentiment-filter-toolbar {
+    margin-top: 0;
+    margin-bottom: 8px;
+}
+
+#sentiment .sentiment-filter-status {
+    margin-top: 0;
+    margin-bottom: 8px;
+}
+
+
+/* SENTIMENT RESULTS PAGINATION */
+
+#sentiment .sentiment-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 16px;
+    padding: 14px 4px 2px;
+    border-top: 1px solid #E4DCCE;
+    color: #776B5E;
+    font-size: 12px;
+}
+
+#sentiment .sentiment-pagination[hidden] {
+    display: none !important;
+}
+
+#sentiment .sentiment-pagination-left,
+#sentiment .sentiment-pagination-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+#sentiment .sentiment-pagination-left label {
+    margin-left: 8px;
+}
+
+#sentiment #sentimentPageSize {
+    min-width: 66px;
+    padding: 8px 10px;
+    border: 1px solid #E4DCCE;
+    border-radius: 8px;
+    background: #FFFCF7;
+    color: #51483F;
+    font: inherit;
+}
+
+#sentiment .sentiment-pagination-controls button {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+}
+
+#sentiment .sentiment-pagination-controls button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+#sentiment #sentimentPageIndicator {
+    min-width: 75px;
+    text-align: center;
+    font-weight: 600;
+    color: #51483F;
+}
+
+@media (max-width: 600px) {
+    #sentiment .sentiment-pagination {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    #sentiment .sentiment-pagination-left,
+    #sentiment .sentiment-pagination-controls {
+        justify-content: space-between;
+    }
+}
+
+
+/* ==========================================
+   SENTIMENT PAGINATION — MATCH DATA COLLECTION
+   ========================================== */
+
+#sentiment .sentiment-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 18px;
+    padding: 16px 4px 2px;
+    border-top: 1px solid #e7d9c9;
+    color: #827365;
+    font-size: 12px;
+}
+
+#sentiment .sentiment-pagination-left,
+#sentiment .sentiment-pagination-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+#sentiment .sentiment-pagination-left {
+    gap: 10px;
+}
+
+#sentiment .sentiment-pagination-info {
+    color: #827365;
+    font-size: 12px;
+}
+
+#sentiment .sentiment-pagination-left label {
+    margin-left: 0;
+    color: #766455;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#sentiment #sentimentPageSize {
+    min-width: 66px;
+    height: 36px;
+    padding: 0 10px;
+    border: 1px solid #e4d3c1;
+    border-radius: 10px;
+    background: #fffaf4;
+    color: #702632;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#sentiment .sentiment-pagination-controls button {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 16px;
+    border: 1px solid #e7d9c9;
+    border-radius: 12px;
+    background: #fffaf4;
+    color: #702632;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(118, 38, 51, 0.08);
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
+}
+
+#sentiment .sentiment-pagination-controls button:not(:disabled):hover {
+    background: #762630;
+    border-color: #762630;
+    color: #fffaf4;
+    box-shadow: 0 5px 12px rgba(118, 38, 51, 0.22);
+    transform: translateY(-2px);
+}
+
+#sentiment .sentiment-pagination-controls button i {
+    font-size: 11px;
+    transition: transform 0.2s ease;
+}
+
+#sentiment #sentimentPrevPage:not(:disabled):hover i {
+    transform: translateX(-3px);
+}
+
+#sentiment #sentimentNextPage:not(:disabled):hover i {
+    transform: translateX(3px);
+}
+
+#sentiment #sentimentPageIndicator {
+    min-width: 94px;
+    padding: 11px 12px;
+    border: 1px solid #ead5c0;
+    border-radius: 12px;
+    background: #f8f0e5;
+    color: #702632;
+    font-size: 12px;
+    font-weight: 750;
+    text-align: center;
+    white-space: nowrap;
+}
+
+#sentiment .sentiment-pagination-controls button:disabled {
+    background: #f4eee6;
+    color: #b7aa9c;
+    border-color: #e6dbce;
+    box-shadow: none;
+    cursor: not-allowed;
+    transform: none;
+    opacity: 0.7;
+}
+
+#sentiment .sentiment-pagination-controls button:focus-visible {
+    outline: 3px solid #c6a66d;
+    outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+    #sentiment .sentiment-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    #sentiment .sentiment-pagination-left,
+    #sentiment .sentiment-pagination-controls {
+        width: 100%;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    #sentiment .sentiment-pagination-controls button {
+        padding: 0 12px;
+    }
+
+    #sentiment #sentimentPageIndicator {
+        min-width: 82px;
+        padding: 10px 8px;
+    }
+}
+
+
+/* TIGHTEN COMMENT ANALYSIS RESULTS SPACING */
+
+#sentiment .sentiment-filter-panel {
+    padding-top: 20px;
+}
+
+/* Make the section heading slightly larger */
+#sentiment .sentiment-filter-panel .panel-heading h2 {
+    font-size: 19px;
+    line-height: 1.35;
+    margin-bottom: 4px;
+}
+
+/* Reduce the gap below the heading */
+#sentiment .sentiment-filter-panel .panel-heading p {
+    margin-top: 3px;
+    font-size: 12px;
+}
+
+/* Move the search and filter toolbar upward */
+#sentiment .sentiment-filter-toolbar {
+    margin-top: 18px;
+    margin-bottom: 8px;
+}
+
+/* Reduce extra space above the record count */
+#sentiment .sentiment-filter-status {
+    margin-top: 4px;
+    margin-bottom: 8px;
+}
+
+
+/* COMMENT ANALYSIS RESULTS — COMPACT HEADING */
+
+#sentiment .sentiment-results-panel {
+    padding-top: 18px;
+}
+
+#sentiment .sentiment-results-panel > .panel-heading {
+    margin-bottom: 14px;
+}
+
+#sentiment .sentiment-results-panel > .panel-heading h2 {
+    font-size: 19px;
+    line-height: 1.35;
+    margin: 0 0 4px;
+    color: #352d27;
+}
+
+#sentiment .sentiment-results-panel > .panel-heading p {
+    font-size: 12px;
+    line-height: 1.4;
+    margin: 0;
+}
+
+#sentiment .sentiment-results-panel .sentiment-filter-toolbar {
+    margin-top: 0;
+    margin-bottom: 8px;
+}
+
+#sentiment .sentiment-results-panel .sentiment-filter-status {
+    margin-top: 6px;
+    margin-bottom: 10px;
+}
+
+
+
+/* COMMENT ANALYSIS RESULTS — COMPACT LAYOUT */
+
+#sentiment article.sentiment-results-panel {
+    padding-top: 12px !important;
+    margin-top: 10px !important;
+}
+
+#sentiment article.sentiment-results-panel > .panel-heading {
+    margin: 0 0 10px !important;
+    padding: 0 !important;
+}
+
+#sentiment article.sentiment-results-panel > .panel-heading h2 {
+    font-size: 20px !important;
+    line-height: 1.3 !important;
+    margin: 0 0 3px !important;
+}
+
+#sentiment article.sentiment-results-panel > .panel-heading p {
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+    margin: 0 !important;
+}
+
+#sentiment article.sentiment-results-panel .sentiment-filter-toolbar {
+    margin: 0 0 6px !important;
+}
+
+#sentiment article.sentiment-results-panel .sentiment-filter-status {
+    margin: 4px 0 6px !important;
+    line-height: 1.4 !important;
+}
+
+#sentiment article.sentiment-results-panel .sentiment-results-table {
+    margin-top: 0 !important;
 }

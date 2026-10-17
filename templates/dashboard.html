@@ -1222,10 +1222,42 @@
                     </span>
                 </div>
 
+                    <div class="feedback-sentiment-filters" role="group"
+                        aria-label="Filter customer feedback by sentiment">
+                        <button type="button"
+                                class="feedback-filter-btn active"
+                                data-feedback-filter="all"
+                                aria-pressed="true">
+                            All Feedback
+                        </button>
+
+                        <button type="button"
+                                class="feedback-filter-btn"
+                                data-feedback-filter="positive"
+                                aria-pressed="false">
+                            <i class="fa-regular fa-face-smile"></i> Positive
+                        </button>
+
+                        <button type="button"
+                                class="feedback-filter-btn"
+                                data-feedback-filter="neutral"
+                                aria-pressed="false">
+                            <i class="fa-regular fa-face-meh"></i> Neutral
+                        </button>
+
+                        <button type="button"
+                                class="feedback-filter-btn"
+                                data-feedback-filter="negative"
+                                aria-pressed="false">
+                            <i class="fa-regular fa-face-frown"></i> Negative
+                        </button>
+                    </div>
+
                 <div class="feedback-highlights-grid">
 
                     <!-- POSITIVE FEEDBACK -->
-                    <article class="feedback-highlight-card feedback-positive">
+                    <article class="feedback-highlight-card feedback-positive"
+                            data-feedback-sentiment="positive">
                         <div class="feedback-card-heading">
                             <span class="feedback-card-icon">
                                 <i class="fa-regular fa-face-smile"></i>
@@ -1241,7 +1273,10 @@
                             {% set positive_rows = rows | selectattr('sentiment', 'equalto', 'positive') | list %}
                             {% for item in positive_rows[:3] %}
                             <div class="feedback-comment-item">
-                                <p>{{ item['comment_text'] or 'No comment text' }}</p>
+                                <p class="feedback-comment-text">{{ item['comment_text'] or 'No comment text' }}</p>
+                                <button type="button" class="feedback-read-more" hidden>
+                                    Read more
+                                </button>
                                 <span>{{ item['competitor_name'] }} · {{ item['platform']|title }}</span>
                             </div>
                             {% else %}
@@ -1254,7 +1289,8 @@
                     </article>
 
                     <!-- NEUTRAL FEEDBACK -->
-                    <article class="feedback-highlight-card feedback-neutral">
+                    <article class="feedback-highlight-card feedback-neutral"
+                            data-feedback-sentiment="neutral">
                         <div class="feedback-card-heading">
                             <span class="feedback-card-icon">
                                 <i class="fa-regular fa-face-meh"></i>
@@ -1270,7 +1306,10 @@
                             {% set neutral_rows = rows | selectattr('sentiment', 'equalto', 'neutral') | list %}
                             {% for item in neutral_rows[:3] %}
                             <div class="feedback-comment-item">
-                                <p>{{ item['comment_text'] or 'No comment text' }}</p>
+                                <p class="feedback-comment-text">{{ item['comment_text'] or 'No comment text' }}</p>
+                                <button type="button" class="feedback-read-more" hidden>
+                                    Read more
+                                </button>
                                 <span>{{ item['competitor_name'] }} · {{ item['platform']|title }}</span>
                             </div>
                             {% else %}
@@ -1283,7 +1322,8 @@
                     </article>
 
                     <!-- NEGATIVE FEEDBACK -->
-                    <article class="feedback-highlight-card feedback-negative">
+                    <article class="feedback-highlight-card feedback-negative"
+                            data-feedback-sentiment="negative">
                         <div class="feedback-card-heading">
                             <span class="feedback-card-icon">
                                 <i class="fa-regular fa-face-frown"></i>
@@ -1299,7 +1339,10 @@
                             {% set negative_rows = rows | selectattr('sentiment', 'equalto', 'negative') | list %}
                             {% for item in negative_rows[:3] %}
                             <div class="feedback-comment-item">
-                                <p>{{ item['comment_text'] or 'No comment text' }}</p>
+                                <p class="feedback-comment-text">{{ item['comment_text'] or 'No comment text' }}</p>
+                                <button type="button" class="feedback-read-more" hidden>
+                                    Read more
+                                </button>
                                 <span>{{ item['competitor_name'] }} · {{ item['platform']|title }}</span>
                             </div>
                             {% else %}
@@ -1315,7 +1358,7 @@
             </section>
 
             <!-- COMMENT RESULTS -->
-            <article class="panel" style="margin-top: 24px;">
+            <article class="panel sentiment-results-panel" style="margin-top: 14px;">
                 <div class="panel-heading">
                     <div>
                         <h2>Comment Analysis Results</h2>
@@ -1454,6 +1497,48 @@
 
                         </tbody>
                     </table>
+                </div>
+
+                
+                <div class="sentiment-pagination" id="sentimentPagination">
+                    <div class="sentiment-pagination-left">
+                        <span id="sentimentPaginationInfo">
+                            Showing 0–0 of 0 comments
+                        </span>
+
+                        <label for="sentimentPageSize">
+                            Rows:
+                        </label>
+
+                        <select id="sentimentPageSize"
+                                aria-label="Comments per page">
+                            <option value="10" selected>10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                        </select>
+                    </div>
+
+                    <div class="sentiment-pagination-controls">
+                        <button type="button"
+                                id="sentimentPrevPage"
+                                class="secondary-button"
+                                disabled>
+                            <i class="fa-solid fa-chevron-left"></i>
+                            Previous
+                        </button>
+
+                        <span id="sentimentPageIndicator">
+                            Page 1 of 1
+                        </span>
+
+                        <button type="button"
+                                id="sentimentNextPage"
+                                class="secondary-button"
+                                disabled>
+                            Next
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
                 </div>
 
                 {% else %}
@@ -1601,62 +1686,202 @@
 document.addEventListener("DOMContentLoaded", () => {
     const $ = (id) => document.getElementById(id);
     
-    // Sentiment results search and filters
+
+    // Sentiment results search, filters and pagination
     const sentimentSearch = $("sentimentSearch");
     const sentimentPlatformFilter = $("sentimentResultsPlatformFilter");
     const sentimentLabelFilter = $("sentimentLabelFilter");
     const resetSentimentFilters = $("resetSentimentFilters");
     const sentimentVisibleCount = $("sentimentVisibleCount");
 
+    const sentimentPagination = $("sentimentPagination");
+    const sentimentPaginationInfo = $("sentimentPaginationInfo");
+    const sentimentPageIndicator = $("sentimentPageIndicator");
+    const sentimentPrevPage = $("sentimentPrevPage");
+    const sentimentNextPage = $("sentimentNextPage");
+    const sentimentPageSizeSelect = $("sentimentPageSize");
+
     const sentimentRows = [
         ...document.querySelectorAll(".sentiment-result-row")
     ];
 
+    let sentimentPageSize = Number(
+        sentimentPageSizeSelect?.value || 10
+    );
+    let sentimentCurrentPage = 1;
+    let filteredSentimentRows = [...sentimentRows];
+
     function filterSentimentResults() {
-        const query = (sentimentSearch?.value || "").trim().toLowerCase();
+        const query = (sentimentSearch?.value || "")
+            .trim()
+            .toLowerCase();
+
         const platform = sentimentPlatformFilter?.value || "all";
         const label = sentimentLabelFilter?.value || "all";
-        let visible = 0;
 
-        sentimentRows.forEach((row) => {
+        filteredSentimentRows = sentimentRows.filter((row) => {
             const matchesSearch =
-                (row.dataset.search || "").toLowerCase().includes(query);
+                (row.dataset.search || "")
+                    .toLowerCase()
+                    .includes(query);
 
             const matchesPlatform =
-                platform === "all" || row.dataset.platform === platform;
+                platform === "all" ||
+                row.dataset.platform === platform;
 
             const matchesLabel =
-                label === "all" || row.dataset.sentiment === label;
+                label === "all" ||
+                row.dataset.sentiment === label;
 
-            const show = matchesSearch && matchesPlatform && matchesLabel;
-
-            row.hidden = !show;
-            if (show) visible++;
+            return matchesSearch && matchesPlatform && matchesLabel;
         });
 
+        // Return to the first page whenever filters change.
+        sentimentCurrentPage = 1;
+
+        updateSentimentPagination();
+    }
+
+    function updateSentimentPagination() {
+        const totalRecords = filteredSentimentRows.length;
+        const totalPages = Math.max(
+            1,
+            Math.ceil(totalRecords / sentimentPageSize)
+        );
+
+        // Keep the current page within the available range.
+        sentimentCurrentPage = Math.min(
+            sentimentCurrentPage,
+            totalPages
+        );
+
+        const startIndex =
+            (sentimentCurrentPage - 1) * sentimentPageSize;
+
+        const endIndex = Math.min(
+            startIndex + sentimentPageSize,
+            totalRecords
+        );
+
+        // Hide every result row before displaying the current page.
+        sentimentRows.forEach((row) => {
+            row.hidden = true;
+        });
+
+        filteredSentimentRows
+            .slice(startIndex, endIndex)
+            .forEach((row) => {
+                row.hidden = false;
+            });
+
+        // Update the matching-record count.
         if (sentimentVisibleCount) {
-            sentimentVisibleCount.textContent = visible;
+            sentimentVisibleCount.textContent = totalRecords;
         }
 
+        // Show the empty state only when no results match.
         const noResultsRow = $("sentimentNoResults");
 
         if (noResultsRow) {
-            noResultsRow.hidden = visible !== 0;
+            noResultsRow.hidden = totalRecords !== 0;
         }
 
+        // Update the pagination information.
+        if (sentimentPaginationInfo) {
+            const firstRecord =
+                totalRecords === 0 ? 0 : startIndex + 1;
+
+            sentimentPaginationInfo.textContent =
+                `Showing ${firstRecord}–${endIndex} of ${totalRecords} comments`;
+        }
+
+        if (sentimentPageIndicator) {
+            sentimentPageIndicator.textContent =
+                `Page ${sentimentCurrentPage} of ${totalPages}`;
+        }
+
+        if (sentimentPrevPage) {
+            sentimentPrevPage.disabled =
+                sentimentCurrentPage <= 1;
+        }
+
+        if (sentimentNextPage) {
+            sentimentNextPage.disabled =
+                sentimentCurrentPage >= totalPages;
+        }
+
+        // Always show pagination controls, even on a single page.
+        if (sentimentPagination) {
+            sentimentPagination.hidden = false;
+        }
     }
 
-    sentimentSearch?.addEventListener("input", filterSentimentResults);
-    sentimentPlatformFilter?.addEventListener("change", filterSentimentResults);
-    sentimentLabelFilter?.addEventListener("change", filterSentimentResults);
+    // Search and filter events.
+    sentimentSearch?.addEventListener(
+        "input",
+        filterSentimentResults
+    );
+
+    sentimentPlatformFilter?.addEventListener(
+        "change",
+        filterSentimentResults
+    );
+
+    sentimentLabelFilter?.addEventListener(
+        "change",
+        filterSentimentResults
+    );
 
     resetSentimentFilters?.addEventListener("click", () => {
-        if (sentimentSearch) sentimentSearch.value = "";
-        if (sentimentPlatformFilter) sentimentPlatformFilter.value = "all";
-        if (sentimentLabelFilter) sentimentLabelFilter.value = "all";
+        if (sentimentSearch) {
+            sentimentSearch.value = "";
+        }
+
+        if (sentimentPlatformFilter) {
+            sentimentPlatformFilter.value = "all";
+        }
+
+        if (sentimentLabelFilter) {
+            sentimentLabelFilter.value = "all";
+        }
 
         filterSentimentResults();
     });
+
+    // Change the number of comments shown per page.
+    sentimentPageSizeSelect?.addEventListener("change", () => {
+        sentimentPageSize = Number(
+            sentimentPageSizeSelect.value
+        ) || 10;
+
+        sentimentCurrentPage = 1;
+        updateSentimentPagination();
+    });
+
+    // Previous and Next buttons.
+    sentimentPrevPage?.addEventListener("click", () => {
+        if (sentimentCurrentPage > 1) {
+            sentimentCurrentPage--;
+            updateSentimentPagination();
+        }
+    });
+
+    sentimentNextPage?.addEventListener("click", () => {
+        const totalPages = Math.max(
+            1,
+            Math.ceil(
+                filteredSentimentRows.length / sentimentPageSize
+            )
+        );
+
+        if (sentimentCurrentPage < totalPages) {
+            sentimentCurrentPage++;
+            updateSentimentPagination();
+        }
+    });
+
+    // Apply the initial table state.
+    updateSentimentPagination();
 
     // Set sentiment analysis progress from actual database results
     const sentimentProgressFill = $("sentimentProgressFill");
@@ -2645,7 +2870,70 @@ document.addEventListener("DOMContentLoaded", () => {
                 `${sample.neutral.toFixed(1)}%`;
         });
     }
+
+
+    /* CUSTOMER FEEDBACK SENTIMENT FILTERS */
+
+    const feedbackFilterButtons = document.querySelectorAll(
+        ".feedback-filter-btn"
+    );
+
+    const feedbackCards = document.querySelectorAll(
+        ".feedback-highlight-card[data-feedback-sentiment]"
+    );
+
+    feedbackFilterButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+            const selectedSentiment = button.dataset.feedbackFilter;
+
+            feedbackFilterButtons.forEach((item) => {
+                const isActive = item === button;
+                item.classList.toggle("active", isActive);
+                item.setAttribute("aria-pressed", String(isActive));
+            });
+
+            feedbackCards.forEach((card) => {
+                const matches =
+                    selectedSentiment === "all" ||
+                    card.dataset.feedbackSentiment === selectedSentiment;
+
+                card.hidden = !matches;
+            });
+        });
+    });
+
+/* CUSTOMER FEEDBACK: READ MORE / SHOW LESS */
+document.querySelectorAll("#sentiment .feedback-comment-item").forEach((item) => {
+    const comment = item.querySelector(".feedback-comment-text");
+    const button = item.querySelector(".feedback-read-more");
+
+    if (!comment || !button) return;
+
+    // Measure the full comment before deciding whether to show the button.
+    comment.classList.add("expanded");
+    const fullHeight = comment.scrollHeight;
+
+    comment.classList.remove("expanded");
+
+    requestAnimationFrame(() => {
+        const collapsedHeight = comment.clientHeight;
+
+        if (fullHeight > collapsedHeight + 2) {
+            button.hidden = false;
+            button.textContent = "Read more";
+            button.setAttribute("aria-expanded", "false");
+        }
+    });
+
+    button.addEventListener("click", () => {
+        const expanded = comment.classList.toggle("expanded");
+
+        button.textContent = expanded ? "Show less" : "Read more";
+        button.setAttribute("aria-expanded", String(expanded));
+    });
 });
+});
+
 </script>
 </body>
 </html>
