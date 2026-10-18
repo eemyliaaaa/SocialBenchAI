@@ -18,8 +18,19 @@ __pycache__/
 *.sqlite3
 *.db-journal
 
-# Generated machine learning model
-sentiment_model.joblib
+
+# Generated machine learning models
+*.joblib
+
+# Local datasets and collected social media data
+sentiment_dataset.csv
+sentiment_dataset_backup.csv
+sentiment_dataset_working.csv
+sentiment_dataset_expanded.csv
+synthetic_sentiment_examples.csv
+synthetic_sentiment_review.csv
+real_social_media_data.csv
+negation_comments_for_review.csv
 
 # IDE and operating system files
 .vscode/
