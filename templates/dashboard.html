@@ -1425,6 +1425,9 @@
                                     Sentiment
                                 </th>
                                 <th style="text-align: left; padding: 12px;">
+                                    Confidence
+                                </th>
+                                <th style="text-align: left; padding: 12px;">
                                     Collected At
                                 </th>
                             </tr>
@@ -1481,6 +1484,29 @@
                                         </span>
                                     {% endif %}
                                 </td>
+          
+                                <td>
+                                    {% set confidence = confidence_by_id.get(row['id']) %}
+
+                                    {% if confidence is not none %}
+                                        {% if confidence >= 70 %}
+                                            <span class="confidence-value confidence-high">
+                                                {{ confidence }}% · High
+                                            </span>
+                                        {% elif confidence >= 50 %}
+                                            <span class="confidence-value confidence-medium">
+                                                {{ confidence }}% · Moderate
+                                            </span>
+                                        {% else %}
+                                            <span class="confidence-value confidence-low">
+                                                {{ confidence }}% · Low
+                                            </span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="confidence-unavailable">N/A</span>
+                                    {% endif %}
+                                </td>
+
                                 <td class="sentiment-date-cell">
                                     {{ row["collected_at"][:16].replace("T", " ") if row["collected_at"] else "—" }}
                                 </td>
@@ -1488,7 +1514,7 @@
                             {% endfor %}
 
                             <tr id="sentimentNoResults" hidden>
-                                <td colspan="5" class="sentiment-no-results">
+                                <td colspan="6" class="sentiment-no-results">
                                     <i class="fa-solid fa-magnifying-glass"></i>
                                     <strong>No comments found</strong>
                                     <span>Try changing your search or filters.</span>

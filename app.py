@@ -953,6 +953,47 @@ def sentiment_analysis():
         (user_id,),
     ).fetchall()
 
+    # Calculate confidence scores when the model supports probabilities.
+    confidence_by_id = {}
+
+    model_path = BASE_DIR / "sentiment_model.joblib"
+
+    if model_path.exists() and rows:
+        try:
+            model = joblib.load(model_path)
+
+            if hasattr(model, "predict_proba"):
+                comment_texts = [
+                    row["comment_text"] or ""
+                    for row in rows
+                ]
+
+                probabilities = model.predict_proba(comment_texts)
+                model_classes = [
+                    str(label).strip().lower()
+                    for label in model.classes_
+                ]
+
+                for row, probability_row in zip(rows, probabilities):
+                    saved_sentiment = (
+                        row["sentiment"] or ""
+                    ).strip().lower()
+
+                    if saved_sentiment in model_classes:
+                        class_index = model_classes.index(
+                            saved_sentiment
+                        )
+
+                        confidence_by_id[row["id"]] = round(
+                            float(probability_row[class_index]) * 100,
+                            1,
+                        )
+
+        except Exception:
+            app.logger.exception(
+                "Could not calculate sentiment confidence scores"
+            )
+
     sentiment_counts = {
         "positive": 0,
         "negative": 0,
@@ -987,6 +1028,7 @@ def sentiment_analysis():
         neutral=sentiment_counts["neutral"],
         sentiment_counts=sentiment_counts,
         sentiment_percentages=sentiment_percentages,
+        confidence_by_id=confidence_by_id,
     )
 
 

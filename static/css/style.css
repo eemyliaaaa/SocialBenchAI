@@ -15529,3 +15529,103 @@ body.dashboard-body {
 #sentiment article.sentiment-results-panel .sentiment-results-table {
     margin-top: 0 !important;
 }
+
+
+/* SENTIMENT CONFIDENCE PERCENTAGE */
+
+#sentiment .confidence-value {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 62px;
+    padding: 6px 10px;
+    border: 1px solid #d9dfc8;
+    border-radius: 9px;
+    background: #edf0e4;
+    color: #59643b;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+#sentiment .confidence-unavailable {
+    color: #9a9084;
+    font-size: 13px;
+}
+
+/* Sentiment confidence percentage */
+#sentiment .confidence-value {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 62px;
+    padding: 6px 10px;
+    border: 1px solid #d9dfc8;
+    border-radius: 9px;
+    background: #edf0e4;
+    color: #59643b;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+#sentiment .confidence-unavailable {
+    color: #9a9084;
+    font-size: 13px;
+}
+
+/* Sentiment confidence interpretation */
+#sentiment .confidence-high {
+    background: #e5f2e7;
+    border-color: #b9ddbf;
+    color: #236b3b;
+}
+
+#sentiment .confidence-medium {
+    background: #f7efd9;
+    border-color: #e8d5a3;
+    color: #87651b;
+}
+
+#sentiment .confidence-low {
+    background: #f5e8e4;
+    border-color: #e8c8bf;
+    color: #974c3d;
+}
+
+/* Sentiment results table layout */
+#sentiment table {
+    width: 100%;
+    table-layout: auto;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#sentiment thead {
+    width: 100%;
+}
+
+#sentiment thead tr {
+    background: #efe6d9;
+}
+
+#sentiment thead th {
+    background: #efe6d9;
+    white-space: nowrap;
+}
+
+#sentiment tbody td {
+    vertical-align: middle;
+}
+
+#sentiment .table-responsive {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+/* Give the pagination footer breathing room */
+#sentiment .pagination,
+#sentiment .table-pagination {
+    margin-bottom: 18px;
+}
