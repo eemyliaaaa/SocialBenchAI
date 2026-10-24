@@ -6,6 +6,9 @@ import hashlib
 import joblib
 import csv
 import io
+import smtplib
+import ssl
+from email.message import EmailMessage
 
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -27,6 +30,7 @@ from werkzeug.security import (
     generate_password_hash,
     check_password_hash,
 )
+from dotenv import load_dotenv
 
 
 # ==========================================
@@ -35,18 +39,32 @@ from werkzeug.security import (
 
 BASE_DIR = Path(__file__).resolve().parent
 DATABASE = BASE_DIR / "socialbench.db"
+load_dotenv(BASE_DIR / ".env")
 
 app = Flask(__name__)
 
-app.config["SECRET_KEY"] = os.environ.get(
-    "SECRET_KEY",
-    "dev-only-change-this-before-deployment",
-)
+DEBUG = os.environ.get("FLASK_DEBUG", "false").lower() in {
+    "1", "true", "yes", "on"
+}
+
+secret_key = os.environ.get("SECRET_KEY")
+if not secret_key:
+    if not DEBUG:
+        raise RuntimeError(
+            "SECRET_KEY must be set when FLASK_DEBUG is disabled. "
+            "Generate one with: python -c \"import secrets; print(secrets.token_hex(32))\""
+        )
+    # A throwaway key is acceptable for local development only. Sessions
+    # expire when the development server restarts.
+    secret_key = secrets.token_hex(32)
+
+app.config["SECRET_KEY"] = secret_key
 
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = (
-    os.environ.get("COOKIE_SECURE", "false").lower() == "true"
+    os.environ.get("COOKIE_SECURE", "false" if DEBUG else "true").lower()
+    in {"1", "true", "yes", "on"}
 )
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 
@@ -134,6 +152,12 @@ def init_db():
     db.commit()
 
 
+# The database file is local and gitignored. Initialize its schema when the
+# application is imported so WSGI servers receive the same setup as `python app.py`.
+with app.app_context():
+    init_db()
+
+
 # ==========================================
 # 3. HELPER FUNCTIONS
 # ==========================================
@@ -142,6 +166,51 @@ def hash_reset_token(token):
     """Hash a password-reset token before storing it."""
 
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def send_password_reset_email(recipient, recovery_url):
+    """Send a reset link using SMTP settings supplied by the environment."""
+
+    host = os.environ.get("SMTP_HOST")
+    sender = os.environ.get("SMTP_FROM")
+    if not host or not sender:
+        raise RuntimeError("SMTP_HOST and SMTP_FROM must be configured.")
+
+    port = int(os.environ.get("SMTP_PORT", "587"))
+    username = os.environ.get("SMTP_USERNAME")
+    password = os.environ.get("SMTP_PASSWORD")
+    use_ssl = os.environ.get("SMTP_USE_SSL", "false").lower() in {
+        "1", "true", "yes", "on"
+    }
+    use_starttls = os.environ.get("SMTP_STARTTLS", "true").lower() in {
+        "1", "true", "yes", "on"
+    }
+
+    message = EmailMessage()
+    message["Subject"] = "Reset your SocialBench AI password"
+    message["From"] = sender
+    message["To"] = recipient
+    message.set_content(
+        "We received a request to reset your SocialBench AI password.\n\n"
+        f"Use this link within 30 minutes:\n{recovery_url}\n\n"
+        "If you did not request this, you can ignore this email."
+    )
+
+    context = ssl.create_default_context()
+    smtp_class = smtplib.SMTP_SSL if use_ssl else smtplib.SMTP
+    if use_ssl:
+        server_connection = smtp_class(
+            host, port, timeout=15, context=context
+        )
+    else:
+        server_connection = smtp_class(host, port, timeout=15)
+
+    with server_connection as server:
+        if not use_ssl and use_starttls:
+            server.starttls(context=context)
+        if username:
+            server.login(username, password or "")
+        server.send_message(message)
 
 
 def valid_email(email):
@@ -1226,9 +1295,7 @@ def forgot_password():
 
             db.commit()
 
-            # Local development only.
-            # A real email service is needed for production.
-            if app.debug:
+            if DEBUG:
                 recovery_url = url_for(
                     "reset_password",
                     token=raw_token,
@@ -1239,6 +1306,31 @@ def forgot_password():
                     "Development recovery link: " + recovery_url,
                     "dev-reset",
                 )
+            else:
+                try:
+                    public_base_url = os.environ.get(
+                        "PUBLIC_BASE_URL", ""
+                    ).rstrip("/")
+                    if not public_base_url.startswith("https://"):
+                        raise RuntimeError(
+                            "PUBLIC_BASE_URL must be set to the HTTPS site URL."
+                        )
+
+                    recovery_url = (
+                        public_base_url
+                        + url_for("reset_password", token=raw_token)
+                    )
+                    send_password_reset_email(email, recovery_url)
+                except Exception:
+                    # Do not leave a usable token behind when delivery failed.
+                    db.execute(
+                        "UPDATE password_resets SET used = 1 WHERE token_hash = ?",
+                        (token_hash,),
+                    )
+                    db.commit()
+                    app.logger.exception(
+                        "Could not deliver a password reset email"
+                    )
 
         return redirect(url_for("forgot_password"))
 
@@ -1334,7 +1426,4 @@ def reset_password(token):
 # ==========================================
 
 if __name__ == "__main__":
-    with app.app_context():
-        init_db()
-
-    app.run(debug=True)
+    app.run(debug=DEBUG)
