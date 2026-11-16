@@ -15629,3 +15629,57 @@ body.dashboard-body {
 #sentiment .table-pagination {
     margin-bottom: 18px;
 }
+
+
+/* Competitor Benchmarking filter button */
+#resetCompetitorFilters {
+    background: #762630;
+    color: #fffcf6;
+    border: 1px solid #762630;
+    border-radius: 10px;
+    padding: 11px 18px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+#resetCompetitorFilters:hover {
+    background: #541922;
+    transform: translateY(-1px);
+}
+
+
+/* =====================================
+   COMPETITOR BENCHMARKING - BOX BORDERS
+   ===================================== */
+
+/* Summary cards */
+#competitors .collection-summary-card {
+    border: 1px solid #d8cbbb;
+    border-radius: 14px;
+}
+
+/* Chart and table panels */
+#competitors .panel {
+    border: 1px solid #d8cbbb;
+    border-radius: 14px;
+}
+
+/* Filter dropdowns */
+#competitors .collection-filter-toolbar select {
+    border: 1px solid #cfc2b1;
+    border-radius: 10px;
+}
+
+/* Reset button */
+#competitors #resetCompetitorFilters {
+    border: 1px solid #762630;
+    border-radius: 10px;
+}
+
+/* Subtle hover effect */
+#competitors .collection-summary-card:hover,
+#competitors .panel:hover {
+    border-color: #a58b75;
+    transition: border-color 0.2s ease;
+}

@@ -660,10 +660,14 @@
                             required>
 
                         <p class="csv-help-text">
-                            Required columns: platform, competitor_name,
-                            comment_text, likes, shares, views.
+                            Required columns: platform, comment_text, and either
+                            business_name or competitor_name.
+                            Optional columns: business_type, account_name, post_url,
+                            likes, shares, views, collected_at, source_type, sentiment.
+                            One CSV file can contain comments from Instagram, TikTok,
+                            and Facebook.
                         </p>
-
+                        
                         <a
                             href="{{ url_for('download_csv_template') }}"
                             class="csv-template-link">
@@ -709,7 +713,7 @@
                         <input
                             type="search"
                             id="collectionSearch"
-                            placeholder="Search comments or competitors..."
+                            placeholder="Search comments or businesses..."
                             aria-label="Search collected comments">
                     </div>
 
@@ -723,8 +727,8 @@
 
                     <select id="collectionCompetitorFilter"
                             aria-label="Filter by competitor">
-                        <option value="all">All Competitors</option>
-                        {% for competitor in comments|map(attribute='competitor_name')|unique %}
+                        <option value="all">All Businesses</option>
+                        {% for competitor in comments|map(attribute='business_name')|unique %}
                         <option value="{{ competitor|lower|trim }}">
                             {{ competitor }}
                         </option>
@@ -758,21 +762,26 @@
                         <thead>
                             <tr>
                                 <th>Platform</th>
-                                <th>Competitor</th>
+                                <th>Business Name</th>
+                                <th>Business Type</th>
+                                <th>Account Name</th>
                                 <th>Comment</th>
-                                <th>Likes</th>
-                                <th>Shares</th>
-                                <th>Views</th>
+                                <th>Post URL</th>
+                                <th>Source Type</th>
+                                <th>Sentiment</th>
                                 <th>Collected At</th>
                                 <th>Actions</th>
                             </tr>
                         </thead>
+
                         <tbody>
                             {% for comment in comments %}
                             <tr class="collection-comment-row"
                                 data-platform="{{ comment.platform|lower }}"
-                                data-competitor="{{ comment.competitor_name|lower|trim }}"
-                                data-search="{{ (comment.comment_text ~ ' ' ~ comment.competitor_name ~ ' ' ~ comment.platform)|lower }}">
+                                data-competitor="{{ comment.business_name|lower|trim }}"
+                                data-search="{{ (comment.comment_text ~ ' ' ~ comment.business_name ~ ' ' ~ comment.business_type ~ ' ' ~ comment.account_name ~ ' ' ~ comment.platform ~ ' ' ~ comment.source_type ~ ' ' ~ comment.sentiment)|lower }}">
+
+                                <!-- PLATFORM -->
                                 <td>
                                     {% set platform = comment.platform|lower %}
                                     <span class="platform-badge platform-{{ platform }}">
@@ -786,14 +795,67 @@
                                         <span>{{ comment.platform|title }}</span>
                                     </span>
                                 </td>
-                                <td>{{ comment.competitor_name }}</td>
+
+                                <!-- BUSINESS NAME -->
+                                <td>
+                                    <strong>{{ comment.business_name }}</strong>
+                                </td>
+
+                                <!-- BUSINESS TYPE -->
+                                <td>
+                                    {{ comment.business_type or '—' }}
+                                </td>
+
+                                <!-- ACCOUNT NAME -->
+                                <td>
+                                    {{ comment.account_name or '—' }}
+                                </td>
+
+                                <!-- COMMENT -->
                                 <td class="comment-cell">
                                     {{ comment.comment_text }}
                                 </td>
-                                <td>{{ comment.likes }}</td>
-                                <td>{{ comment.shares }}</td>
-                                <td>{{ comment.views }}</td>
-                                <td>{{ comment.collected_at[:10] }}</td>                
+
+                                <!-- POST URL -->
+                                <td>
+                                    {% if comment.post_url %}
+                                        <a href="{{ comment.post_url }}"
+                                        target="_blank"
+                                        rel="noopener noreferrer">
+                                            View Post
+                                            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                                        </a>
+                                    {% else %}
+                                        —
+                                    {% endif %}
+                                </td>
+
+                                <!-- SOURCE TYPE -->
+                                <td>
+                                    <span class="source-type-label">
+                                        {{ comment.source_type or 'manual' }}
+                                    </span>
+                                </td>
+
+                                <!-- SENTIMENT -->
+                                <td>
+                                    {% if comment.sentiment %}
+                                        <span class="sentiment-label sentiment-{{ comment.sentiment|lower }}">
+                                            {{ comment.sentiment|title }}
+                                        </span>
+                                    {% else %}
+                                        <span class="sentiment-label sentiment-pending">
+                                            Pending
+                                        </span>
+                                    {% endif %}
+                                </td>
+
+                                <!-- COLLECTION DATE -->
+                                <td>
+                                    {{ comment.collected_at[:10] if comment.collected_at else '—' }}
+                                </td>
+
+                                <!-- ACTIONS -->
                                 <td class="collection-actions">
                                     <button
                                         type="button"
@@ -826,9 +888,10 @@
                                     </form>
                                 </td>
                             </tr>
-                            {% endfor %}            
+                            {% endfor %}
+
                             <tr id="collectionNoResults" hidden>
-                                <td colspan="8" class="collection-no-results">
+                                <td colspan="10" class="collection-no-results">
                                     <i class="fa-solid fa-magnifying-glass"></i>
                                     <strong>No comments found</strong>
                                     <span>Try changing your search or filters.</span>
@@ -1373,7 +1436,7 @@
                         <input
                             type="search"
                             id="sentimentSearch"
-                            placeholder="Search comments or competitors..."
+                            placeholder="Search comments or businesses..."
                             aria-label="Search sentiment results">
                     </div>
 
@@ -1586,58 +1649,188 @@
         <!-- ================= COMPETITOR BENCHMARKING ================= -->
         {% if active_page == "competitors" %}
         <section class="dashboard-section lower-section" id="competitors">
+
             <div class="section-heading compact-heading">
                 <div>
                     <p class="eyebrow">03 / COMPETITOR BENCHMARKING</p>
                     <h1>Compare performance</h1>
                     <p class="section-description">
-                        Prepare a consistent comparison of businesses and platforms.
+                        Compare business engagement across social media platforms.
                     </p>
                 </div>
             </div>
 
+            <!-- COMPETITOR SUMMARY CARDS -->
+            <div class="collection-summary-grid">
+
+                <article class="collection-summary-card">
+                    <span class="collection-summary-icon wine-icon">
+                        <i class="fa-regular fa-comments"></i>
+                    </span>
+                    <p>Total Comments</p>
+                    <strong>{{ competitor_total_comments }}</strong>
+                    <small>Records collected</small>
+                </article>
+
+                <article class="collection-summary-card">
+                    <span class="collection-summary-icon olive-icon">
+                        <i class="fa-solid fa-store"></i>
+                    </span>
+                    <p>Businesses Tracked</p>
+                    <strong>{{ competitor_business_count }}</strong>
+                    <small>Unique businesses</small>
+                </article>
+
+                <article class="collection-summary-card">
+                    <span class="collection-summary-icon amber-icon">
+                        <i class="fa-solid fa-heart"></i>
+                    </span>
+                    <p>Total Likes</p>
+                    <strong>{{ "{:,}".format(competitor_total_likes) }}</strong>
+                    <small>Across all platforms</small>
+                </article>
+
+                <article class="collection-summary-card">
+                    <span class="collection-summary-icon red-icon">
+                        <i class="fa-solid fa-share-nodes"></i>
+                    </span>
+                    <p>Total Interactions</p>
+                    <strong>{{ "{:,}".format(competitor_total_interactions) }}</strong>
+                    <small>Likes + shares</small>
+                </article>
+
+            </div>
+
+            <!-- ENGAGEMENT COMPARISON CHART -->
             <article class="panel competitor-panel">
                 <div class="panel-heading">
                     <div>
                         <h2>Engagement comparison</h2>
-                        <p>Illustrative values for the initial interface</p>
+                        <p>Likes and shares collected from each platform</p>
                     </div>
-                    <span class="mini-badge">Sample data</span>
+                    <span class="mini-badge">Database data</span>
                 </div>
 
                 <div class="competitor-chart-container">
-                    <canvas id="competitorChart"></canvas>
+                    {% if competitor_chart_datasets %}
+                        <canvas
+                            id="competitorChart"
+                            data-datasets='{{ competitor_chart_datasets|tojson }}'>
+                        </canvas>
+                    {% else %}
+                        <div style="text-align: center; padding: 60px 20px;">
+                            <i class="fa-solid fa-chart-column"
+                            style="font-size: 32px; color: #898477;"></i>
+                            <h3 style="margin-top: 15px;">
+                                No comparison data available
+                            </h3>
+                            <p style="margin-top: 8px; color: #898477;">
+                                Add business comments and engagement metrics
+                                in Data Collection.
+                            </p>
+                        </div>
+                    {% endif %}
                 </div>
             </article>
-        </section>
-        {% endif %}
 
-        <!-- ================= REPORTS ================= -->
-        {% if active_page == "reports" %}
-        <section class="dashboard-section lower-section" id="reports">
-            <div class="section-heading compact-heading">
-                <div>
-                    <p class="eyebrow">04 / REPORTS</p>
-                    <h1>Your analysis, organised</h1>
-                    <p class="section-description">
-                        Reporting tools can be connected after the analysis pipeline is ready.
-                    </p>
-                </div>
-            </div>
+            <!-- BUSINESS COMPARISON TABLE -->
 
-            <article class="report-placeholder">
-                <span><i class="fa-regular fa-file-lines"></i></span>
-                <div>
-                    <strong>Reports will appear here</strong>
-                    <p>
-                        Generate reports once collected data and sentiment
-                        results are available.
-                    </p>
+<!-- COMPETITOR FILTERS -->
+<div class="collection-filter-toolbar">
+
+    <select id="competitorBusinessFilter"
+            aria-label="Filter by business">
+        <option value="all">All Businesses</option>
+        {% for business in competitor_businesses %}
+        <option value="{{ business|lower }}">
+            {{ business }}
+        </option>
+        {% endfor %}
+    </select>
+
+    <select id="competitorPlatformFilter"
+            aria-label="Filter by platform">
+        <option value="all">All Platforms</option>
+        <option value="instagram">Instagram</option>
+        <option value="tiktok">TikTok</option>
+        <option value="facebook">Facebook</option>
+    </select>
+
+    <button type="button"
+            id="resetCompetitorFilters"
+            class="secondary-button">
+        <i class="fa-solid fa-rotate-left"></i>
+        Reset Filters
+    </button>
+
+</div>
+            <article class="panel collection-table-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Business Performance Details</h2>
+                        <p>Engagement breakdown by business and platform</p>
+                    </div>
+                    <span class="mini-badge">
+                        {{ competitor_rows|length }} records
+                    </span>
                 </div>
-                <span class="coming-soon">IN DEVELOPMENT</span>
+
+                {% if competitor_rows %}
+                <div class="collection-table-wrap">
+                    <table class="collection-table">
+                        <thead>
+                            <tr>
+                                <th>Business Name</th>
+                                <th>Platform</th>
+                                <th>Comments</th>
+                                <th>Likes</th>
+                                <th>Shares</th>
+                                <th>Views</th>
+                                <th>Total Interactions</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for row in competitor_rows %}
+                            <tr class="competitor-data-row"
+                                data-business="{{ row['business_name']|lower }}"
+                                data-platform="{{ row['platform']|lower }}">
+                                <td>
+                                    <strong>{{ row["business_name"] }}</strong>
+                                </td>
+                                <td>
+                                    {% if row["platform"]|lower == "tiktok" %}
+                                        TikTok
+                                    {% else %}
+                                        {{ row["platform"]|title }}
+                                    {% endif %}
+                                </td>
+                                <td>{{ row["total_comments"] }}</td>
+                                <td>{{ row["total_likes"] }}</td>
+                                <td>{{ row["total_shares"] }}</td>
+                                <td>{{ row["total_views"] }}</td>
+                                <td>
+                                    <strong>
+                                        {{ row["total_likes"] + row["total_shares"] }}
+                                    </strong>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-collection">
+                    <i class="fa-solid fa-chart-column"></i>
+                    <strong>No business records available</strong>
+                    <p>Collected business data will appear here.</p>
+                </div>
+                {% endif %}
             </article>
+
         </section>
         {% endif %}
+        <!-- ================= END COMPETITOR BENCHMARKING ================= -->
 
         <!-- ================= SETTINGS ================= -->
         {% if active_page == "settings" %}
@@ -2343,36 +2536,35 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
-
+    
     /* Competitor comparison */
 
     const competitorCanvas = $("competitorChart");
+    const businessFilter = $("competitorBusinessFilter");
+    const platformFilter = $("competitorPlatformFilter");
+    const resetCompetitorFilters = $("resetCompetitorFilters");
+
+    const competitorRows = [
+        ...document.querySelectorAll(".competitor-data-row")
+    ];
+
+    let originalCompetitorDatasets = [];
 
     if (competitorCanvas) {
+        originalCompetitorDatasets = JSON.parse(
+            competitorCanvas.dataset.datasets || "[]"
+        );
+
         chartRegistry.competitor = new Chart(competitorCanvas, {
             type: "bar",
             data: {
                 labels: ["Instagram", "TikTok", "Facebook"],
-                datasets: [
-                    {
-                        label: "Suwarin Jinda Cafe",
-                        data: [370, 310, 320],
-                        backgroundColor: "#762633",
-                        borderRadius: 5
-                    },
-                    {
-                        label: "Competitor A",
-                        data: [320, 275, 265],
-                        backgroundColor: "#718b5d",
-                        borderRadius: 5
-                    },
-                    {
-                        label: "Competitor B",
-                        data: [280, 235, 250],
-                        backgroundColor: "#e5b66e",
-                        borderRadius: 5
-                    }
-                ]
+                datasets: originalCompetitorDatasets.map(dataset => ({
+                    ...dataset,
+                    data: [...dataset.data],
+                    borderRadius: 5,
+                    borderSkipped: false
+                }))
             },
             options: {
                 responsive: true,
@@ -2386,6 +2578,14 @@ document.addEventListener("DOMContentLoaded", () => {
                             boxWidth: 6,
                             padding: 12
                         }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return context.dataset.label + ": " +
+                                    context.parsed.y.toLocaleString();
+                            }
+                        }
                     }
                 },
                 scales: {
@@ -2396,12 +2596,77 @@ document.addEventListener("DOMContentLoaded", () => {
                     y: {
                         beginAtZero: true,
                         border: { display: false },
-                        grid: { color: "#eee8df" }
+                        grid: { color: "#eee8df" },
+                        ticks: { precision: 0 }
                     }
                 }
             }
         });
     }
+
+    function filterCompetitorData() {
+        const selectedBusiness = businessFilter?.value || "all";
+        const selectedPlatform = platformFilter?.value || "all";
+
+        // Filter table rows.
+        competitorRows.forEach(row => {
+            const matchesBusiness =
+                selectedBusiness === "all" ||
+                row.dataset.business === selectedBusiness;
+
+            const matchesPlatform =
+                selectedPlatform === "all" ||
+                row.dataset.platform === selectedPlatform;
+
+            row.hidden = !(matchesBusiness && matchesPlatform);
+        });
+
+        // Filter chart datasets.
+        if (chartRegistry.competitor) {
+            const filteredDatasets = originalCompetitorDatasets
+                .filter(dataset =>
+                    selectedBusiness === "all" ||
+                    dataset.label.toLowerCase() === selectedBusiness
+                )
+                .map(dataset => ({
+                    ...dataset,
+                    data: dataset.data.map((value, index) => {
+                        const platforms = [
+                            "instagram",
+                            "tiktok",
+                            "facebook"
+                        ];
+
+                        return selectedPlatform === "all" ||
+                            platforms[index] === selectedPlatform
+                            ? value
+                            : null;
+                    }),
+                    borderRadius: 5,
+                    borderSkipped: false
+                }));
+
+            chartRegistry.competitor.data.datasets = filteredDatasets;
+            chartRegistry.competitor.update();
+        }
+    }
+
+    businessFilter?.addEventListener(
+        "change",
+        filterCompetitorData
+    );
+
+    platformFilter?.addEventListener(
+        "change",
+        filterCompetitorData
+    );
+
+    resetCompetitorFilters?.addEventListener("click", () => {
+        if (businessFilter) businessFilter.value = "all";
+        if (platformFilter) platformFilter.value = "all";
+
+        filterCompetitorData();
+    });
 
     /* ==========================================
        DATE RANGE

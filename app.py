@@ -94,8 +94,9 @@ def close_db(error=None):
         db.close()
 
 
+
 def init_db():
-    """Create the database tables if they do not exist."""
+    """Create tables and safely migrate the social media data schema."""
 
     db = get_db()
 
@@ -119,12 +120,17 @@ def init_db():
                 REFERENCES users(id)
                 ON DELETE CASCADE
         );
-        
+
         CREATE TABLE IF NOT EXISTS social_media_data (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
             platform TEXT NOT NULL,
             competitor_name TEXT NOT NULL,
+            business_name TEXT,
+            business_type TEXT,
+            account_name TEXT,
+            post_url TEXT,
+            source_type TEXT NOT NULL DEFAULT 'manual',
             comment_text TEXT,
             likes INTEGER NOT NULL DEFAULT 0,
             shares INTEGER NOT NULL DEFAULT 0,
@@ -144,8 +150,49 @@ def init_db():
                 REFERENCES social_media_data(id)
                 ON DELETE CASCADE
         );
+        """
+    )
 
+    # Safely add new columns to an existing database.
+    existing_columns = {
+        row["name"]
+        for row in db.execute(
+            "PRAGMA table_info(social_media_data)"
+        ).fetchall()
+    }
 
+    new_columns = {
+        "business_name": "TEXT",
+        "business_type": "TEXT",
+        "account_name": "TEXT",
+        "post_url": "TEXT",
+        "source_type": "TEXT NOT NULL DEFAULT 'manual'",
+    }
+
+    for column_name, column_definition in new_columns.items():
+        if column_name not in existing_columns:
+            db.execute(
+                f"ALTER TABLE social_media_data "
+                f"ADD COLUMN {column_name} {column_definition}"
+            )
+
+    # Preserve existing records by copying their old competitor names.
+    db.execute(
+        """
+        UPDATE social_media_data
+        SET business_name = competitor_name
+        WHERE business_name IS NULL
+           OR TRIM(business_name) = ''
+        """
+    )
+
+    # Keep the old field populated for compatibility with existing pages.
+    db.execute(
+        """
+        UPDATE social_media_data
+        SET competitor_name = business_name
+        WHERE competitor_name IS NULL
+           OR TRIM(competitor_name) = ''
         """
     )
 
@@ -531,8 +578,9 @@ def data_collection():
 
     if request.method == "POST":
         
+        
         # ==========================================
-        # CSV IMPORT
+        # CSV IMPORT - NEW AND LEGACY FORMAT
         # ==========================================
         if request.form.get("action") == "import_csv":
             uploaded_file = request.files.get("csv_file")
@@ -559,55 +607,121 @@ def data_collection():
                     flash("The CSV file must contain a header row.", "error")
                     return redirect(url_for("data_collection"))
 
-                # Accept headers regardless of capitalization or extra spaces.
+                # Normalize CSV headers.
                 reader.fieldnames = [
                     (name or "").strip().lower()
                     for name in reader.fieldnames
                 ]
 
-                required_columns = {
-                    "platform",
-                    "competitor_name",
-                    "comment_text",
-                    "likes",
-                    "shares",
-                    "views",
-                }
+                headers = set(reader.fieldnames)
 
-                missing = required_columns - set(reader.fieldnames)
+                required_columns = {"platform", "comment_text"}
+
+                missing = required_columns - headers
 
                 if missing:
-                    flash(
-                        "Missing CSV columns: " + ", ".join(sorted(missing)),
-                        "error",
+                    raise ValueError(
+                        "Missing CSV columns: " + ", ".join(sorted(missing))
                     )
-                    return redirect(url_for("data_collection"))
+
+                if not ({"business_name", "competitor_name"} & headers):
+                    raise ValueError(
+                        "CSV must contain either business_name or competitor_name."
+                    )
 
                 allowed_platforms = {"instagram", "tiktok", "facebook"}
+                allowed_sentiments = {"positive", "negative", "neutral"}
+
                 records = []
 
+                # Validate all rows before inserting anything.
                 for line_number, row in enumerate(reader, start=2):
-                    # Skip completely empty rows.
-                    if not any((value or "").strip() for value in row.values()):
+
+                    if not any(
+                        str(value or "").strip()
+                        for value in row.values()
+                    ):
                         continue
 
-                    platform = (row.get("platform") or "").strip().lower()
-                    competitor = (row.get("competitor_name") or "").strip()
-                    comment = (row.get("comment_text") or "").strip()
+                    platform = (
+                        row.get("platform") or ""
+                    ).strip().lower()
+
+                    business_name = (
+                        row.get("business_name")
+                        or row.get("competitor_name")
+                        or ""
+                    ).strip()
+
+                    comment_text = (
+                        row.get("comment_text") or ""
+                    ).strip()
+
+                    business_type = (
+                        row.get("business_type") or ""
+                    ).strip()
+
+                    account_name = (
+                        row.get("account_name") or ""
+                    ).strip()
+
+                    post_url = (
+                        row.get("post_url") or ""
+                    ).strip()
+
+                    source_type = (
+                        row.get("source_type") or "csv"
+                    ).strip().lower()
+
+                    sentiment = (
+                        row.get("sentiment") or ""
+                    ).strip().lower()
+
+                    collected_at = (
+                        row.get("collected_at") or ""
+                    ).strip()
 
                     if platform not in allowed_platforms:
                         raise ValueError(
                             f"Row {line_number}: platform must be Instagram, TikTok, or Facebook."
                         )
 
-                    if not competitor or len(competitor) > 150:
+                    if not business_name or len(business_name) > 150:
                         raise ValueError(
-                            f"Row {line_number}: competitor name is required and must not exceed 150 characters."
+                            f"Row {line_number}: business_name is required and must not exceed 150 characters."
                         )
 
-                    if not comment or len(comment) > 5000:
+                    if not comment_text or len(comment_text) > 5000:
                         raise ValueError(
-                            f"Row {line_number}: comment is required and must not exceed 5000 characters."
+                            f"Row {line_number}: comment_text is required and must not exceed 5000 characters."
+                        )
+
+                    if len(business_type) > 100:
+                        raise ValueError(
+                            f"Row {line_number}: business_type must not exceed 100 characters."
+                        )
+
+                    if len(account_name) > 150:
+                        raise ValueError(
+                            f"Row {line_number}: account_name must not exceed 150 characters."
+                        )
+
+                    if len(post_url) > 1000:
+                        raise ValueError(
+                            f"Row {line_number}: post_url is too long."
+                        )
+
+                    if not source_type:
+                        source_type = "csv"
+
+                    if len(source_type) > 50:
+                        raise ValueError(
+                            f"Row {line_number}: source_type must not exceed 50 characters."
+                        )
+
+                    if sentiment and sentiment not in allowed_sentiments:
+                        raise ValueError(
+                            f"Row {line_number}: sentiment must be positive, negative, neutral, or blank."
                         )
 
                     try:
@@ -624,42 +738,152 @@ def data_collection():
                             f"Row {line_number}: engagement values cannot be negative."
                         )
 
-                    records.append((
-                        session["user_id"],
-                        platform,
-                        competitor,
-                        comment,
-                        likes,
-                        shares,
-                        views,
-                        datetime.now(timezone.utc).isoformat(),
-                    ))
+                    if not collected_at:
+                        collected_at = datetime.now(
+                            timezone.utc
+                        ).isoformat()
+
+                    records.append({
+                        "platform": platform,
+                        "business_name": business_name,
+                        "business_type": business_type,
+                        "account_name": account_name,
+                        "post_url": post_url,
+                        "comment_text": comment_text,
+                        "source_type": source_type,
+                        "sentiment": sentiment,
+                        "likes": likes,
+                        "shares": shares,
+                        "views": views,
+                        "collected_at": collected_at,
+                    })
 
                 if not records:
-                    flash("No valid comment rows were found in the CSV.", "error")
-                    return redirect(url_for("data_collection"))
-
-                # Insert only after every row has passed validation.
-                db.executemany(
-                    """
-                    INSERT INTO social_media_data (
-                        user_id,
-                        platform,
-                        competitor_name,
-                        comment_text,
-                        likes,
-                        shares,
-                        views,
-                        collected_at
+                    raise ValueError(
+                        "No valid comment rows were found in the CSV."
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    records,
-                )
+
+                imported_count = 0
+                duplicate_count = 0
+
+                # Insert records safely in one transaction.
+                for record in records:
+
+                    # Avoid importing the same comment more than once.
+                    duplicate_query = """
+                        SELECT id
+                        FROM social_media_data
+                        WHERE user_id = ?
+                          AND LOWER(platform) = ?
+                          AND LOWER(TRIM(COALESCE(
+                              business_name, competitor_name
+                          ))) = LOWER(TRIM(?))
+                          AND comment_text = ?
+                    """
+
+                    duplicate_params = [
+                        session["user_id"],
+                        record["platform"],
+                        record["business_name"],
+                        record["comment_text"],
+                    ]
+
+                    if record["post_url"]:
+                        duplicate_query += """
+                            AND COALESCE(post_url, '') = ?
+                        """
+                        duplicate_params.append(record["post_url"])
+
+                    existing = db.execute(
+                        duplicate_query,
+                        duplicate_params
+                    ).fetchone()
+
+                    if existing:
+                        duplicate_count += 1
+
+                        # Update sentiment if the duplicate has a label.
+                        if record["sentiment"]:
+                            db.execute(
+                                """
+                                INSERT INTO sentiment_analysis (
+                                    social_media_data_id,
+                                    sentiment
+                                )
+                                VALUES (?, ?)
+                                ON CONFLICT(social_media_data_id)
+                                DO UPDATE SET
+                                    sentiment = excluded.sentiment
+                                """,
+                                (
+                                    existing["id"],
+                                    record["sentiment"],
+                                ),
+                            )
+
+                        continue
+
+                    cursor = db.execute(
+                        """
+                        INSERT INTO social_media_data (
+                            user_id,
+                            platform,
+                            competitor_name,
+                            business_name,
+                            business_type,
+                            account_name,
+                            post_url,
+                            source_type,
+                            comment_text,
+                            likes,
+                            shares,
+                            views,
+                            collected_at
+                        )
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            session["user_id"],
+                            record["platform"],
+                            record["business_name"],
+                            record["business_name"],
+                            record["business_type"],
+                            record["account_name"],
+                            record["post_url"],
+                            record["source_type"],
+                            record["comment_text"],
+                            record["likes"],
+                            record["shares"],
+                            record["views"],
+                            record["collected_at"],
+                        ),
+                    )
+
+                    new_comment_id = cursor.lastrowid
+
+                    # Save sentiment supplied in the CSV.
+                    if record["sentiment"]:
+                        db.execute(
+                            """
+                            INSERT INTO sentiment_analysis (
+                                social_media_data_id,
+                                sentiment
+                            )
+                            VALUES (?, ?)
+                            """,
+                            (
+                                new_comment_id,
+                                record["sentiment"],
+                            ),
+                        )
+
+                    imported_count += 1
+
                 db.commit()
 
                 flash(
-                    f"Successfully imported {len(records)} comments.",
+                    f"Successfully imported {imported_count} comments. "
+                    f"Skipped {duplicate_count} duplicate comments.",
                     "success",
                 )
 
@@ -677,7 +901,10 @@ def data_collection():
             except sqlite3.Error:
                 db.rollback()
                 app.logger.exception("CSV import failed")
-                flash("The CSV could not be saved. Please try again.", "error")
+                flash(
+                    "The CSV could not be saved. Please try again.",
+                    "error",
+                )
 
             return redirect(url_for("data_collection"))
         
@@ -744,20 +971,32 @@ def data_collection():
         flash("Comment saved successfully!", "success")
         return redirect(url_for("data_collection"))
 
+
     comments = db.execute(
         """
         SELECT
-            id,
-            platform,
-            competitor_name,
-            comment_text,
-            likes,
-            shares,
-            views,
-            collected_at
-        FROM social_media_data
-        WHERE user_id = ?
-        ORDER BY id DESC
+            sm.id,
+            sm.platform,
+            COALESCE(
+                NULLIF(TRIM(sm.business_name), ''),
+                sm.competitor_name
+            ) AS business_name,
+            sm.competitor_name,
+            sm.business_type,
+            sm.account_name,
+            sm.post_url,
+            sm.comment_text,
+            sm.source_type,
+            sm.likes,
+            sm.shares,
+            sm.views,
+            sm.collected_at,
+            sa.sentiment
+        FROM social_media_data AS sm
+        LEFT JOIN sentiment_analysis AS sa
+            ON sa.social_media_data_id = sm.id
+        WHERE sm.user_id = ?
+        ORDER BY sm.id DESC
         """,
         (session["user_id"],),
     ).fetchall()
@@ -1025,7 +1264,7 @@ def sentiment_analysis():
     # Calculate confidence scores when the model supports probabilities.
     confidence_by_id = {}
 
-    model_path = BASE_DIR / "sentiment_model.joblib"
+    model_path = BASE_DIR / "sentiment_model_cafe.joblib"
 
     if model_path.exists() and rows:
         try:
@@ -1109,7 +1348,7 @@ def analyze_sentiment():
 
     model_path = os.path.join(
         os.path.dirname(os.path.abspath(__file__)),
-        "sentiment_model.joblib",
+        "sentiment_model_cafe.joblib",
     )
 
     if not os.path.exists(model_path):
@@ -1183,13 +1422,123 @@ def analyze_sentiment():
     return redirect(url_for("sentiment_analysis"))
 
 
+
 @app.route("/competitor-benchmarking")
 @login_required
 def competitor_benchmarking():
+    db = get_db()
+    user_id = session["user_id"]
+
+    # Retrieve real engagement data from the database.
+    rows = db.execute(
+        """
+        SELECT
+            COALESCE(
+                NULLIF(TRIM(business_name), ''),
+                competitor_name
+            ) AS business_name,
+            LOWER(TRIM(platform)) AS platform,
+            COUNT(*) AS total_comments,
+            COALESCE(SUM(likes), 0) AS total_likes,
+            COALESCE(SUM(shares), 0) AS total_shares,
+            COALESCE(SUM(views), 0) AS total_views
+        FROM social_media_data
+        WHERE user_id = ?
+        GROUP BY
+            COALESCE(
+                NULLIF(TRIM(business_name), ''),
+                competitor_name
+            ),
+            LOWER(TRIM(platform))
+        ORDER BY business_name, platform
+        """,
+        (user_id,)
+    ).fetchall()
+
+    # Supported social media platforms.
+    platforms = ["instagram", "tiktok", "facebook"]
+
+    # Prepare business names.
+    business_names = sorted({
+        row["business_name"]
+        for row in rows
+        if row["business_name"]
+    })
+
+    # Prepare actual chart datasets.
+    colors = [
+        "#762633",
+        "#718b5d",
+        "#e5b66e",
+        "#8c6575",
+        "#657b8c"
+    ]
+
+    chart_datasets = []
+
+    for index, business in enumerate(business_names):
+        platform_values = {
+            platform: 0 for platform in platforms
+        }
+
+        for row in rows:
+            if row["business_name"] == business:
+                if row["platform"] in platform_values:
+                    platform_values[row["platform"]] = (
+                        row["total_likes"] + row["total_shares"]
+                    )
+
+        chart_datasets.append({
+            "label": business,
+            "data": [
+                platform_values[platform]
+                for platform in platforms
+            ],
+            "backgroundColor": colors[index % len(colors)]
+        })
+
+    # Calculate overall summary figures.
+    total_comments = sum(
+        row["total_comments"] for row in rows
+    )
+
+    total_likes = sum(
+        row["total_likes"] for row in rows
+    )
+
+    total_shares = sum(
+        row["total_shares"] for row in rows
+    )
+
+    total_views = sum(
+        row["total_views"] for row in rows
+    )
+
+    total_interactions = total_likes + total_shares
+
+    platforms_covered = len({
+        row["platform"] for row in rows
+    })
+
     return render_template(
         "dashboard.html",
         active_page="competitors",
-        page_title="Competitor Benchmarking"
+        page_title="Competitor Benchmarking",
+
+        competitor_rows=rows,
+        competitor_businesses=business_names,
+        competitor_platforms=platforms,
+
+        competitor_chart_datasets=chart_datasets,
+
+        competitor_total_comments=total_comments,
+        competitor_total_likes=total_likes,
+        competitor_total_shares=total_shares,
+        competitor_total_views=total_views,
+        competitor_total_interactions=total_interactions,
+
+        competitor_business_count=len(business_names),
+        competitor_platform_count=platforms_covered
     )
 
 
