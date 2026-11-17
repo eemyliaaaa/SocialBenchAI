@@ -1702,6 +1702,68 @@
             </div>
 
             <!-- ENGAGEMENT COMPARISON CHART -->
+            <!-- PLATFORM PERFORMANCE CARDS -->
+            <div class="platform-performance-grid">
+
+                {% for item in competitor_platform_summary %}
+                <article class="platform-performance-card">
+
+                    <!-- Platform Name and Icon -->
+                    <div class="platform-performance-heading">
+
+                        <span class="platform-performance-icon {{ item.platform }}">
+
+                            {% if item.platform == "instagram" %}
+                                <i class="fa-brands fa-instagram"></i>
+
+                            {% elif item.platform == "tiktok" %}
+                                <i class="fa-brands fa-tiktok"></i>
+
+                            {% elif item.platform == "facebook" %}
+                                <i class="fa-brands fa-facebook"></i>
+                            {% endif %}
+
+                        </span>
+
+                        <h3>{{ item.name }}</h3>
+
+                    </div>
+
+                    <!-- Total Interactions -->
+                    <div class="platform-performance-total">
+
+                        {{ "{:,}".format(item.interactions) }}
+
+                        <span>Total Interactions</span>
+
+                    </div>
+
+                    <!-- Engagement Details -->
+                    <div class="platform-performance-details">
+
+                        <div>
+                            <span>Comments</span>
+                            <strong>{{ "{:,}".format(item.comments) }}</strong>
+                        </div>
+
+                        <div>
+                            <span>Likes</span>
+                            <strong>{{ "{:,}".format(item.likes) }}</strong>
+                        </div>
+
+                        <div>
+                            <span>Shares</span>
+                            <strong>{{ "{:,}".format(item.shares) }}</strong>
+                        </div>
+
+                    </div>
+
+                </article>
+                {% endfor %}
+
+            </div>
+            <!-- END PLATFORM PERFORMANCE CARDS -->
+
             <article class="panel competitor-panel">
                 <div class="panel-heading">
                     <div>
@@ -1831,6 +1893,520 @@
         </section>
         {% endif %}
         <!-- ================= END COMPETITOR BENCHMARKING ================= -->
+   
+        <!-- ================= REPORTS ================= -->
+        {% if active_page == "reports" %}
+        <section class="dashboard-section lower-section" id="reports">
+
+            <div class="section-heading compact-heading">
+                <div>
+                    <p class="eyebrow">04 / REPORTS</p>
+                    <h1>Performance Reports</h1>
+                    <p class="section-description">
+                        Review and export your social media benchmarking results.
+                    </p>
+                </div>
+
+                <div class="report-export-actions">
+                    <button type="button" class="secondary-button"
+                            onclick="window.print()">
+                        <i class="fa-solid fa-file-pdf"></i>
+                        Export PDF
+                    </button>
+
+                    <a href="{{ url_for('export_report_csv') }}"
+                    class="primary-button">
+                        <i class="fa-solid fa-file-csv"></i>
+                        Export CSV
+                    </a>
+                </div>
+            </div>
+
+            <!-- REPORT FILTERS -->
+            <form class="report-filter-bar" method="GET" action="{{ url_for('reports') }}">
+
+                <div class="report-filter-title">
+                    <i class="fa-solid fa-sliders"></i>
+                    <span>Filter Reports</span>
+                </div>
+
+                <label>
+                    Date Range
+                    <select name="range" id="reportRange">
+                        <option value="all">All Time</option>
+                        <option value="7">Last 7 Days</option>
+                        <option value="30">Last 30 Days</option>
+                        <option value="90">Last 90 Days</option>
+                        <option value="custom">Custom Range</option>
+                    </select>
+                </label>
+
+                <!-- CUSTOM REPORT DATE RANGE PICKER -->
+                <div class="report-date-picker custom-date-wrap" id="reportDateWrap">
+
+                    <input type="hidden" name="start" id="reportDateFrom"
+                        value="{{ report_filters.start if report_filters else '' }}">
+
+                    <input type="hidden" name="end" id="reportDateTo"
+                        value="{{ report_filters.end if report_filters else '' }}">
+
+                    <span class="report-date-label">Reporting Period</span>
+
+                    <button type="button"
+                            class="custom-date-trigger"
+                            id="reportDateTrigger"
+                            aria-expanded="false"
+                            aria-controls="reportDatePopup">
+
+                        <span class="custom-date-icon">
+                            <i class="fa-regular fa-calendar-days"></i>
+                        </span>
+
+                        <span class="custom-date-summary">
+                            <span class="custom-date-caption">SELECT DATE RANGE</span>
+                            <strong id="reportDateSummary">Choose dates</strong>
+                        </span>
+
+                        <span class="custom-date-chevron">
+                            <i class="fa-solid fa-chevron-down"></i>
+                        </span>
+                    </button>
+
+                    <div class="custom-date-popup report-calendar-popup"
+                        id="reportDatePopup" hidden>
+
+                        <div class="custom-date-heading">
+                            <div>
+                                <span class="custom-date-eyebrow">SOCIALBENCH AI</span>
+                                <h3 id="reportCalendarMonthTitle">November 2026</h3>
+                                <p>Select a reporting period</p>
+                            </div>
+
+                            <div class="custom-month-navigation">
+                                <button type="button" id="reportCalendarPrev">
+                                    <i class="fa-solid fa-chevron-left"></i>
+                                </button>
+                                <button type="button" id="reportCalendarNext">
+                                    <i class="fa-solid fa-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="custom-date-presets">
+                            <button type="button" data-report-preset="7">Last 7 days</button>
+                            <button type="button" data-report-preset="30">Last 30 days</button>
+                            <button type="button" data-report-preset="month">This month</button>
+                        </div>
+
+                        <div class="custom-calendar-weekdays">
+                            <span>Sun</span>
+                            <span>Mon</span>
+                            <span>Tue</span>
+                            <span>Wed</span>
+                            <span>Thu</span>
+                            <span>Fri</span>
+                            <span>Sat</span>
+                        </div>
+
+                        <div class="custom-calendar-days" id="reportCalendarDays"></div>
+
+                        <div class="custom-date-footer">
+                            <span id="reportCalendarSelection">Select start and end dates</span>
+
+                            <div class="custom-date-buttons">
+                                <button type="button" class="custom-date-cancel"
+                                        id="reportCalendarCancel">Cancel</button>
+
+                                <button type="button" class="custom-date-apply"
+                                        id="reportCalendarApply">
+                                    Apply range <i class="fa-solid fa-arrow-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <label>
+                    Platform
+                    <select name="platform">
+                        <option value="">All Platforms</option>
+                        <option value="instagram">Instagram</option>
+                        <option value="tiktok">TikTok</option>
+                        <option value="facebook">Facebook</option>
+                    </select>
+                </label>
+
+                <label>
+                    Business
+                    <select name="business">
+                        <option value="">All Businesses</option>
+                        {% for business in business_options %}
+                        <option value="{{ business }}">{{ business }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <div class="report-filter-buttons">
+                    <button type="submit" class="primary-button">
+                        <i class="fa-solid fa-filter"></i>
+                        Apply
+                    </button>
+
+                    <a href="{{ url_for('reports') }}" class="secondary-button">
+                        Reset
+                    </a>
+                </div>
+
+            </form>
+
+            <!-- REPORT SUMMARY -->
+            <div class="kpi-grid report-kpi-grid">
+
+                <article class="kpi-card">
+                    <div class="kpi-top">
+                        <span class="kpi-icon wine-icon">
+                            <i class="fa-regular fa-comments"></i>
+                        </span>
+                        <span class="kpi-tag">ALL PLATFORMS</span>
+                    </div>
+                    <p class="kpi-label">Total Comments</p>
+                    <div class="kpi-value">
+                        {{ "{:,}".format(total_comments) }}
+                    </div>
+                    <div class="kpi-bottom">Collected records</div>
+                </article>
+
+                <article class="kpi-card">
+                    <div class="kpi-top">
+                        <span class="kpi-icon olive-icon">
+                            <i class="fa-solid fa-store"></i>
+                        </span>
+                        <span class="kpi-tag">BUSINESSES</span>
+                    </div>
+                    <p class="kpi-label">Businesses Analysed</p>
+                    <div class="kpi-value">{{ business_count }}</div>
+                    <div class="kpi-bottom">Unique businesses</div>
+                </article>
+
+                <article class="kpi-card">
+                    <div class="kpi-top">
+                        <span class="kpi-icon amber-icon">
+                            <i class="fa-solid fa-heart"></i>
+                        </span>
+                        <span class="kpi-tag">ENGAGEMENT</span>
+                    </div>
+                    <p class="kpi-label">Total Likes</p>
+                    <div class="kpi-value">
+                        {{ "{:,}".format(total_likes) }}
+                    </div>
+                    <div class="kpi-bottom">Across all platforms</div>
+                </article>
+
+                <article class="kpi-card">
+                    <div class="kpi-top">
+                        <span class="kpi-icon red-icon">
+                            <i class="fa-solid fa-share-nodes"></i>
+                        </span>
+                        <span class="kpi-tag">INTERACTIONS</span>
+                    </div>
+                    <p class="kpi-label">Total Interactions</p>
+                    <div class="kpi-value">
+                        {{ "{:,}".format(total_interactions) }}
+                    </div>
+                    <div class="kpi-bottom">Likes + shares</div>
+                </article>
+
+            </div>
+
+             <!-- SMART INSIGHTS -->
+            <article class="panel report-insights-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <h2>
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            Smart Insights
+                        </h2>
+
+                        <p>
+                            Important observations based on your social media data
+                        </p>
+                    </div>
+
+                    <span class="mini-badge">Data-driven</span>
+                </div>
+
+                <div class="report-insights-grid">
+
+                    {% for insight in insights %}
+
+                    <div class="report-insight-item {{ insight.kind }}">
+
+                        <span class="report-insight-icon">
+
+                            {% if insight.kind == 'positive' %}
+                                <i class="fa-solid fa-arrow-trend-up"></i>
+
+                            {% elif insight.kind == 'warning' or insight.kind == 'negative' %}
+                                <i class="fa-solid fa-circle-exclamation"></i>
+
+                            {% else %}
+                                <i class="fa-solid fa-lightbulb"></i>
+                            {% endif %}
+
+                        </span>
+
+                        <div>
+                            <strong>{{ insight.title }}</strong>
+                            <p>{{ insight.text }}</p>
+                        </div>
+
+                    </div>
+
+                    {% endfor %}
+
+                </div>
+
+            </article>
+
+            <!-- REPORT CHARTS -->
+            <div class="overview-grid report-chart-grid">
+
+                <article class="panel chart-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Sentiment Summary</h2>
+                            <p>Distribution of analysed customer comments</p>
+                        </div>
+                        <span class="mini-badge">
+                            {{ analyzed_comments }} analysed
+                        </span>
+                    </div>
+
+                    {% if analyzed_comments > 0 %}
+                    <div class="report-chart-container">
+                        <canvas
+                            id="reportSentimentChart"
+                            data-values='{{ [
+                                sentiment_totals.positive,
+                                sentiment_totals.negative,
+                                sentiment_totals.neutral
+                            ] | tojson }}'>
+                        </canvas>
+                    </div>
+                    {% else %}
+                    <div class="report-empty-chart">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <strong>No sentiment results yet</strong>
+                        <p>Analyse collected comments to generate this chart.</p>
+                    </div>
+                    {% endif %}
+                </article>
+
+                <article class="panel chart-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>Platform Performance</h2>
+                            <p>Likes and shares by social media platform</p>
+                        </div>
+                        <span class="mini-badge">All businesses</span>
+                    </div>
+
+                    <div class="report-chart-container">
+                        <canvas
+                            id="reportPlatformChart"
+                            data-likes='{{ platform_summary | map(attribute="likes") | list | tojson }}'
+                            data-shares='{{ platform_summary | map(attribute="shares") | list | tojson }}'>
+                        </canvas>
+                    </div>
+                </article>
+
+            </div>
+
+            <!-- PLATFORM SUMMARY -->
+            <article class="panel report-table-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Platform Performance Details</h2>
+                        <p>Combined engagement across all tracked businesses</p>
+                    </div>
+                    <span class="mini-badge">{{ platform_summary|length }} platforms</span>
+                </div>
+
+                <div class="collection-table-wrap">
+                    <table class="collection-table">
+                        <thead>
+                            <tr>
+                                <th>Platform</th>
+                                <th>Comments</th>
+                                <th>Likes</th>
+                                <th>Shares</th>
+                                <th>Views</th>
+                                <th>Total Interactions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in platform_summary %}
+                            <tr>
+                                <td><strong>{{ item.platform }}</strong></td>
+                                <td>{{ item.comments }}</td>
+                                <td>{{ item.likes }}</td>
+                                <td>{{ item.shares }}</td>
+                                <td>{{ item.views }}</td>
+                                <td>
+                                    <strong>{{ item.interactions }}</strong>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+
+            <!-- BUSINESS SUMMARY -->
+            <article class="panel report-table-panel">
+                <div class="panel-heading">
+                    <div>
+                        <h2>Business Performance Details</h2>
+                        <p>Compare engagement and sentiment by business and platform</p>
+                    </div>
+                    <span class="mini-badge">{{ report_rows|length }} records</span>
+                </div>
+
+                {% if report_rows %}
+                <div class="collection-table-wrap">
+                    <table class="collection-table">
+                        <thead>
+                            <tr>
+                                <th>Business Name</th>
+                                <th>Platform</th>
+                                <th>Comments</th>
+                                <th>Likes</th>
+                                <th>Shares</th>
+                                <th>Interactions</th>
+                                <th>Positive</th>
+                                <th>Negative</th>
+                                <th>Neutral</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in report_rows %}
+                            <tr>
+                                <td><strong>{{ row.business_name }}</strong></td>
+                                <td>{{ row.platform|title }}</td>
+                                <td>{{ row.total_comments }}</td>
+                                <td>{{ row.total_likes }}</td>
+                                <td>{{ row.total_shares }}</td>
+                                <td>
+                                    <strong>
+                                        {{ row.total_likes + row.total_shares }}
+                                    </strong>
+                                </td>
+                                <td>{{ row.positive }}</td>
+                                <td>{{ row.negative }}</td>
+                                <td>{{ row.neutral }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="empty-collection">
+                    <i class="fa-solid fa-file-circle-xmark"></i>
+                    <strong>No report data available</strong>
+                    <p>Collect social media comments to generate your first report.</p>
+                </div>
+                {% endif %}
+            </article>
+
+        </section>
+        
+        <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            // Sentiment Summary Chart
+            const sentimentCanvas = document.getElementById(
+                "reportSentimentChart"
+            );
+
+            if (sentimentCanvas) {
+                new Chart(sentimentCanvas, {
+                    type: "doughnut",
+                    data: {
+                        labels: ["Positive", "Negative", "Neutral"],
+                        datasets: [{
+                            data: JSON.parse(
+                                sentimentCanvas.dataset.values || "[0,0,0]"
+                            ),
+                            backgroundColor: [
+                                "#718b5d",
+                                "#d95757",
+                                "#e5b66e"
+                            ],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: "bottom"
+                            }
+                        }
+                    }
+                });
+            }
+
+            // Platform Performance Chart
+            const platformCanvas = document.getElementById(
+                "reportPlatformChart"
+            );
+
+            if (platformCanvas) {
+                new Chart(platformCanvas, {
+                    type: "bar",
+                    data: {
+                        labels: ["Instagram", "TikTok", "Facebook"],
+                        datasets: [
+                            {
+                                label: "Likes",
+                                data: JSON.parse(
+                                    platformCanvas.dataset.likes || "[0,0,0]"
+                                ),
+                                backgroundColor: "#762633"
+                            },
+                            {
+                                label: "Shares",
+                                data: JSON.parse(
+                                    platformCanvas.dataset.shares || "[0,0,0]"
+                                ),
+                                backgroundColor: "#718b5d"
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                position: "bottom"
+                            }
+                        }
+                    }
+                });
+            }
+
+        });
+        </script>
+
+        {% endif %}
+        <!-- ================= END REPORTS ================= -->
 
         <!-- ================= SETTINGS ================= -->
         {% if active_page == "settings" %}
@@ -3226,5 +3802,308 @@ document.querySelectorAll("#sentiment .feedback-comment-item").forEach((item) =>
 });
 
 </script>
+
+<script>
+/* ==========================================
+   SOCIALBENCH AI - REPORTS CUSTOM CALENDAR
+   Independent from Dashboard calendar
+========================================== */
+(() => {
+    const wrap = document.getElementById("reportDateWrap");
+    if (!wrap) return;
+
+    const trigger = document.getElementById("reportDateTrigger");
+    const popup = document.getElementById("reportDatePopup");
+    const monthTitle = document.getElementById("reportCalendarMonthTitle");
+    const daysContainer = document.getElementById("reportCalendarDays");
+    const selectionLabel = document.getElementById("reportCalendarSelection");
+    const summary = document.getElementById("reportDateSummary");
+
+    const startInput = document.getElementById("reportDateFrom");
+    const endInput = document.getElementById("reportDateTo");
+
+    const prevButton = document.getElementById("reportCalendarPrev");
+    const nextButton = document.getElementById("reportCalendarNext");
+    const applyButton = document.getElementById("reportCalendarApply");
+    const cancelButton = document.getElementById("reportCalendarCancel");
+    const rangeSelect = document.getElementById("reportRange");
+
+    const form = wrap.closest("form");
+
+    const monthNames = [
+        "January", "February", "March", "April",
+        "May", "June", "July", "August",
+        "September", "October", "November", "December"
+    ];
+
+    const shortMonths = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+    ];
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    function parseDate(value) {
+        if (!value) return null;
+
+        const parts = value.split("-").map(Number);
+        if (parts.length !== 3 || !parts.every(Number.isFinite)) {
+            return null;
+        }
+
+        const date = new Date(parts[0], parts[1] - 1, parts[2]);
+        date.setHours(0, 0, 0, 0);
+        return date;
+    }
+
+    function dateKey(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, "0");
+        const day = String(date.getDate()).padStart(2, "0");
+
+        return `${year}-${month}-${day}`;
+    }
+
+    function formatShort(date) {
+        return `${String(date.getDate()).padStart(2, "0")} ` +
+            `${shortMonths[date.getMonth()]} ${date.getFullYear()}`;
+    }
+
+    function orderedRange(start, end) {
+        return start <= end ? [start, end] : [end, start];
+    }
+
+    let savedStart = parseDate(startInput.value);
+    let savedEnd = parseDate(endInput.value);
+
+    let pendingStart = savedStart ? new Date(savedStart) : null;
+    let pendingEnd = savedEnd ? new Date(savedEnd) : null;
+
+    let visibleMonth = new Date(
+        (pendingStart || today).getFullYear(),
+        (pendingStart || today).getMonth(),
+        1
+    );
+
+    let selectingEnd = false;
+
+    function updateLabels() {
+        if (!pendingStart) {
+            selectionLabel.textContent = "Select start and end dates";
+            return;
+        }
+
+        if (!pendingEnd) {
+            selectionLabel.textContent =
+                `Start date: ${formatShort(pendingStart)} — Select end date`;
+            return;
+        }
+
+        const [start, end] = orderedRange(pendingStart, pendingEnd);
+
+        selectionLabel.textContent =
+            `${formatShort(start)} – ${formatShort(end)}`;
+    }
+
+    function updateSummary() {
+        if (savedStart && savedEnd) {
+            const [start, end] = orderedRange(savedStart, savedEnd);
+            summary.textContent =
+                `${formatShort(start)} – ${formatShort(end)}`;
+        } else {
+            summary.textContent = "Choose dates";
+        }
+    }
+
+    function renderCalendar() {
+        const year = visibleMonth.getFullYear();
+        const month = visibleMonth.getMonth();
+
+        monthTitle.textContent = `${monthNames[month]}, ${year}`;
+        daysContainer.replaceChildren();
+
+        const firstDay = new Date(year, month, 1);
+        const startDay = firstDay.getDay();
+
+        const [rangeStart, rangeEnd] = pendingStart && pendingEnd
+            ? orderedRange(pendingStart, pendingEnd)
+            : [pendingStart, pendingStart];
+
+        for (let i = 0; i < 42; i++) {
+            const date = new Date(year, month, 1 - startDay + i);
+            date.setHours(0, 0, 0, 0);
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "custom-calendar-day";
+            button.textContent = date.getDate();
+
+            if (date.getMonth() !== month) {
+                button.classList.add("outside-month");
+            }
+
+            if (rangeStart && rangeEnd &&
+                date >= rangeStart && date <= rangeEnd) {
+                button.classList.add("in-range");
+            }
+
+            if (pendingStart && dateKey(date) === dateKey(pendingStart)) {
+                button.classList.add("range-start");
+            }
+
+            if (pendingEnd && dateKey(date) === dateKey(pendingEnd)) {
+                button.classList.add("range-end");
+            }
+
+            button.addEventListener("click", () => {
+                if (!selectingEnd || !pendingStart || pendingEnd) {
+                    pendingStart = new Date(date);
+                    pendingEnd = null;
+                    selectingEnd = true;
+                } else {
+                    pendingEnd = new Date(date);
+
+                    if (pendingEnd < pendingStart) {
+                        [pendingStart, pendingEnd] =
+                            [pendingEnd, pendingStart];
+                    }
+
+                    selectingEnd = false;
+                }
+
+                clearPresetSelection();
+                updateLabels();
+                renderCalendar();
+            });
+
+            daysContainer.appendChild(button);
+        }
+    }
+
+    function clearPresetSelection() {
+        wrap.querySelectorAll("[data-report-preset]").forEach(button => {
+            button.classList.remove("selected");
+        });
+    }
+
+    function openCalendar() {
+        pendingStart = savedStart ? new Date(savedStart) : null;
+        pendingEnd = savedEnd ? new Date(savedEnd) : null;
+        selectingEnd = false;
+
+        visibleMonth = new Date(
+            (pendingStart || today).getFullYear(),
+            (pendingStart || today).getMonth(),
+            1
+        );
+
+        popup.hidden = false;
+        trigger.setAttribute("aria-expanded", "true");
+
+        updateLabels();
+        renderCalendar();
+    }
+
+    function closeCalendar() {
+        popup.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+    }
+
+    trigger.addEventListener("click", () => {
+        if (popup.hidden) {
+            openCalendar();
+        } else {
+            closeCalendar();
+        }
+    });
+
+    prevButton.addEventListener("click", () => {
+        visibleMonth.setMonth(visibleMonth.getMonth() - 1);
+        renderCalendar();
+    });
+
+    nextButton.addEventListener("click", () => {
+        visibleMonth.setMonth(visibleMonth.getMonth() + 1);
+        renderCalendar();
+    });
+
+    wrap.querySelectorAll("[data-report-preset]").forEach(button => {
+        button.addEventListener("click", () => {
+            const preset = button.dataset.reportPreset;
+            const end = new Date(today);
+            let start = new Date(today);
+
+            if (preset === "7") {
+                start.setDate(start.getDate() - 6);
+            } else if (preset === "30") {
+                start.setDate(start.getDate() - 29);
+            } else if (preset === "month") {
+                start = new Date(
+                    today.getFullYear(),
+                    today.getMonth(),
+                    1
+                );
+            }
+
+            pendingStart = start;
+            pendingEnd = end;
+            selectingEnd = false;
+
+            visibleMonth = new Date(
+                start.getFullYear(),
+                start.getMonth(),
+                1
+            );
+
+            clearPresetSelection();
+            button.classList.add("selected");
+
+            updateLabels();
+            renderCalendar();
+        });
+    });
+
+    cancelButton.addEventListener("click", () => {
+        closeCalendar();
+    });
+
+    applyButton.addEventListener("click", () => {
+        if (!pendingStart || !pendingEnd) {
+            selectionLabel.textContent =
+                "Please select both a start date and an end date.";
+            return;
+        }
+
+        const [start, end] = orderedRange(pendingStart, pendingEnd);
+
+        startInput.value = dateKey(start);
+        endInput.value = dateKey(end);
+
+        savedStart = new Date(start);
+        savedEnd = new Date(end);
+
+        if (rangeSelect) {
+            rangeSelect.value = "custom";
+        }
+
+        updateSummary();
+        closeCalendar();
+
+        if (form) {
+            form.requestSubmit();
+        }
+    });
+
+    document.addEventListener("click", event => {
+        if (!wrap.contains(event.target) && !popup.hidden) {
+            closeCalendar();
+        }
+    });
+
+    updateSummary();
+})();
+</script>
+
 </body>
 </html>

@@ -1484,7 +1484,7 @@ def competitor_benchmarking():
         for row in rows:
             if row["business_name"] == business:
                 if row["platform"] in platform_values:
-                    platform_values[row["platform"]] = (
+                    platform_values[row["platform"]] += (
                         row["total_likes"] + row["total_shares"]
                     )
 
@@ -1516,6 +1516,42 @@ def competitor_benchmarking():
 
     total_interactions = total_likes + total_shares
 
+    # Calculate engagement totals for each social media platform.
+    platform_summary = []
+
+    platform_names = {
+        "instagram": "Instagram",
+        "tiktok": "TikTok",
+        "facebook": "Facebook"
+    }
+
+    for platform, display_name in platform_names.items():
+        platform_rows = [
+            row for row in rows
+            if row["platform"] == platform
+        ]
+
+        comments = sum(
+            row["total_comments"] for row in platform_rows
+        )
+
+        likes = sum(
+            row["total_likes"] for row in platform_rows
+        )
+
+        shares = sum(
+            row["total_shares"] for row in platform_rows
+        )
+
+        platform_summary.append({
+            "platform": platform,
+            "name": display_name,
+            "comments": comments,
+            "likes": likes,
+            "shares": shares,
+            "interactions": likes + shares
+        })
+
     platforms_covered = len({
         row["platform"] for row in rows
     })
@@ -1528,6 +1564,7 @@ def competitor_benchmarking():
         competitor_rows=rows,
         competitor_businesses=business_names,
         competitor_platforms=platforms,
+        competitor_platform_summary=platform_summary,
 
         competitor_chart_datasets=chart_datasets,
 
@@ -1542,15 +1579,358 @@ def competitor_benchmarking():
     )
 
 
+def get_report_data(user_id):
+    """Return business and platform summaries for the current user."""
+    db = get_db()
+
+    # ==========================================
+    # REPORT FILTER SETTINGS
+    # ==========================================
+
+    selected_range = request.args.get("range", "all").strip()
+    selected_start = request.args.get("start", "").strip()
+    selected_end = request.args.get("end", "").strip()
+    selected_platform = request.args.get("platform", "").strip().lower()
+    selected_business = request.args.get("business", "").strip()
+
+    allowed_ranges = {"all", "7", "30", "90", "custom"}
+    allowed_platforms = {"", "instagram", "tiktok", "facebook"}
+
+    if selected_range not in allowed_ranges:
+        selected_range = "all"
+
+    if selected_platform not in allowed_platforms:
+        selected_platform = ""
+
+    today = datetime.now().date()
+
+    filter_conditions = ["sm.user_id = ?"]
+    filter_params = [user_id]
+
+    if selected_range in {"7", "30", "90"}:
+        days = int(selected_range)
+        start_date = (today - timedelta(days=days - 1)).isoformat()
+
+        filter_conditions.append("DATE(sm.collected_at) >= DATE(?)")
+        filter_conditions.append("DATE(sm.collected_at) <= DATE(?)")
+        filter_params.extend([start_date, today.isoformat()])
+
+    elif selected_range == "custom":
+        try:
+            if selected_start:
+                datetime.strptime(selected_start, "%Y-%m-%d")
+                filter_conditions.append(
+                    "DATE(sm.collected_at) >= DATE(?)"
+                )
+                filter_params.append(selected_start)
+
+            if selected_end:
+                datetime.strptime(selected_end, "%Y-%m-%d")
+                filter_conditions.append(
+                    "DATE(sm.collected_at) <= DATE(?)"
+                )
+                filter_params.append(selected_end)
+
+            if selected_start and selected_end and selected_start > selected_end:
+                selected_start = ""
+                selected_end = ""
+
+        except ValueError:
+            selected_start = ""
+            selected_end = ""
+
+    if selected_platform:
+        filter_conditions.append("LOWER(sm.platform) = ?")
+        filter_params.append(selected_platform)
+
+    if selected_business:
+        filter_conditions.append(
+            """LOWER(TRIM(COALESCE(
+                NULLIF(TRIM(sm.business_name), ''),
+                sm.competitor_name
+            ))) = LOWER(TRIM(?))"""
+        )
+        filter_params.append(selected_business)
+
+    report_filters = {
+        "range": selected_range,
+        "start": selected_start,
+        "end": selected_end,
+        "platform": selected_platform,
+        "business": selected_business,
+    }
+
+    rows = db.execute(
+        f"""
+        SELECT
+            COALESCE(
+                NULLIF(TRIM(sm.business_name), ''),
+                sm.competitor_name
+            ) AS business_name,
+            LOWER(sm.platform) AS platform,
+            COUNT(sm.id) AS total_comments,
+            SUM(COALESCE(sm.likes, 0)) AS total_likes,
+            SUM(COALESCE(sm.shares, 0)) AS total_shares,
+            SUM(COALESCE(sm.views, 0)) AS total_views,
+            SUM(
+                CASE WHEN LOWER(COALESCE(sa.sentiment, '')) = 'positive'
+                THEN 1 ELSE 0 END
+            ) AS positive,
+            SUM(
+                CASE WHEN LOWER(COALESCE(sa.sentiment, '')) = 'negative'
+                THEN 1 ELSE 0 END
+            ) AS negative,
+            SUM(
+                CASE WHEN LOWER(COALESCE(sa.sentiment, '')) = 'neutral'
+                THEN 1 ELSE 0 END
+            ) AS neutral
+        FROM social_media_data AS sm
+        LEFT JOIN sentiment_analysis AS sa
+            ON sa.social_media_data_id = sm.id
+        WHERE {" AND ".join(filter_conditions)}
+        GROUP BY
+            COALESCE(
+                NULLIF(TRIM(sm.business_name), ''),
+                sm.competitor_name
+            ),
+            LOWER(sm.platform)
+        ORDER BY business_name, platform
+        """,
+        filter_params
+    ).fetchall()
+
+    report_rows = [dict(row) for row in rows]
+
+    total_comments = sum(r["total_comments"] for r in report_rows)
+    total_likes = sum(r["total_likes"] for r in report_rows)
+    total_shares = sum(r["total_shares"] for r in report_rows)
+    total_views = sum(r["total_views"] for r in report_rows)
+
+    sentiment_totals = {
+        "positive": sum(r["positive"] for r in report_rows),
+        "negative": sum(r["negative"] for r in report_rows),
+        "neutral": sum(r["neutral"] for r in report_rows),
+    }
+
+    analyzed_comments = sum(sentiment_totals.values())
+
+    business_names = sorted({
+        r["business_name"] for r in report_rows
+        if r["business_name"]
+    })
+
+    platform_names = ["instagram", "tiktok", "facebook"]
+
+    platform_summary = []
+
+    for platform in platform_names:
+        platform_rows = [
+            r for r in report_rows if r["platform"] == platform
+        ]
+
+        comments = sum(r["total_comments"] for r in platform_rows)
+        likes = sum(r["total_likes"] for r in platform_rows)
+        shares = sum(r["total_shares"] for r in platform_rows)
+        views = sum(r["total_views"] for r in platform_rows)
+
+        platform_summary.append({
+            "platform": platform.title(),
+            "comments": comments,
+            "likes": likes,
+            "shares": shares,
+            "views": views,
+            "interactions": likes + shares,
+        })
+
+    # ==========================================
+    # SMART INSIGHTS
+    # ==========================================
+
+    insights = []
+
+    if total_comments == 0:
+        insights.append({
+            "kind": "info",
+            "title": "No data available yet",
+            "text": "Collect social media comments to generate performance insights."
+        })
+
+    else:
+        # Find the platform with the highest interactions.
+        active_platforms = [
+            item for item in platform_summary
+            if item["comments"] > 0
+        ]
+
+        if active_platforms:
+            top_platform = max(
+                active_platforms,
+                key=lambda item: item["interactions"]
+            )
+
+            insights.append({
+                "kind": "positive",
+                "title": "Top-performing platform",
+                "text": (
+                    f"{top_platform['platform']} has the highest "
+                    f"engagement with {top_platform['interactions']:,} "
+                    "total interactions."
+                )
+            })
+
+        # Analyse sentiment distribution.
+        if analyzed_comments > 0:
+            positive_percentage = (
+                sentiment_totals["positive"] / analyzed_comments
+            ) * 100
+
+            negative_percentage = (
+                sentiment_totals["negative"] / analyzed_comments
+            ) * 100
+
+            if positive_percentage >= 50:
+                insights.append({
+                    "kind": "positive",
+                    "title": "Positive customer feedback",
+                    "text": (
+                        f"{positive_percentage:.1f}% of analysed comments "
+                        "are positive, indicating generally favourable feedback."
+                    )
+                })
+
+            elif negative_percentage >= 30:
+                insights.append({
+                    "kind": "warning",
+                    "title": "Negative feedback needs attention",
+                    "text": (
+                        f"{negative_percentage:.1f}% of analysed comments "
+                        "are negative. Review customer concerns to identify "
+                        "areas for improvement."
+                    )
+                })
+
+            else:
+                insights.append({
+                    "kind": "info",
+                    "title": "Sentiment overview",
+                    "text": (
+                        f"{positive_percentage:.1f}% of analysed comments "
+                        "are positive. Continue monitoring customer feedback."
+                    )
+                })
+
+        else:
+            insights.append({
+                "kind": "info",
+                "title": "Sentiment analysis pending",
+                "text": "Analyse collected comments to generate sentiment insights."
+            })
+
+        # Find the business with the highest interactions.
+        business_totals = {}
+
+        for row in report_rows:
+            name = row["business_name"]
+
+            if name:
+                business_totals[name] = (
+                    business_totals.get(name, 0)
+                    + row["total_likes"]
+                    + row["total_shares"]
+                )
+
+        if business_totals:
+            top_business = max(
+                business_totals,
+                key=business_totals.get
+            )
+
+            insights.append({
+                "kind": "info",
+                "title": "Business engagement leader",
+                "text": (
+                    f"{top_business} has the highest recorded engagement "
+                    f"with {business_totals[top_business]:,} interactions."
+                )
+            })
+
+    return {
+        "report_rows": report_rows,
+        "total_comments": total_comments,
+        "total_likes": total_likes,
+        "total_shares": total_shares,
+        "total_views": total_views,
+        "total_interactions": total_likes + total_shares,
+        "business_count": len(business_names),
+        "platform_count": len({
+            r["platform"] for r in report_rows
+        }),
+        "business_names": business_names,
+        "business_options": business_names,
+        "report_filters": report_filters,
+        "platform_summary": platform_summary,
+        "sentiment_totals": sentiment_totals,
+        "analyzed_comments": analyzed_comments,
+        "insights": insights,
+    }
+
 @app.route("/reports")
 @login_required
 def reports():
+    report_data = get_report_data(session["user_id"])
+
     return render_template(
         "dashboard.html",
         active_page="reports",
-        page_title="Reports"
+        page_title="Reports",
+        **report_data
     )
 
+@app.route("/reports/export-csv")
+@login_required
+def export_report_csv():
+    report_data = get_report_data(session["user_id"])
+
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+
+    writer.writerow([
+        "Business Name",
+        "Platform",
+        "Comments",
+        "Likes",
+        "Shares",
+        "Views",
+        "Total Interactions",
+        "Positive",
+        "Negative",
+        "Neutral",
+    ])
+
+    for row in report_data["report_rows"]:
+        writer.writerow([
+            row["business_name"],
+            row["platform"].title(),
+            row["total_comments"],
+            row["total_likes"],
+            row["total_shares"],
+            row["total_views"],
+            row["total_likes"] + row["total_shares"],
+            row["positive"],
+            row["negative"],
+            row["neutral"],
+        ])
+
+    response = Response(
+        "\ufeff" + output.getvalue(),
+        mimetype="text/csv; charset=utf-8",
+    )
+
+    response.headers["Content-Disposition"] = (
+        'attachment; filename="socialbench_report.csv"'
+    )
+
+    return response
 
 @app.route("/settings")
 @login_required
