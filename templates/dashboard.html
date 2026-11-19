@@ -2445,26 +2445,285 @@
         <!-- ================= PROFILE ================= -->
         {% if active_page == "profile" %}
         <section class="dashboard-section profile-section">
+
             <div class="section-heading compact-heading">
                 <div>
                     <p class="eyebrow">ACCOUNT / PROFILE</p>
                     <h1>My Profile</h1>
                     <p class="section-description">
-                        View your SocialBench AI account details.
+                        Manage your personal information and account security.
                     </p>
                 </div>
             </div>
 
-            <article class="panel profile-card">
-                <div class="profile-card-avatar">
-                    {{ session.get('user_name', 'U')[0]|upper }}
+            <!-- PROFILE INFORMATION -->
+            <article class="panel profile-edit-card">
+                <div class="profile-edit-heading">
+                    {% set avatar_colour = profile_user['avatar_color'] or '#7A263A' %}
+                    {% set avatar_colour_classes = {
+                        '#7A263A': 'avatar-maroon',
+                        '#687344': 'avatar-olive',
+                        '#A65D45': 'avatar-terracotta',
+                        '#3F4852': 'avatar-charcoal',
+                        '#B58A45': 'avatar-gold'
+                    } %}
+
+                    <div
+                        class="profile-card-avatar {{ avatar_colour_classes.get(avatar_colour, 'avatar-maroon') }}"
+                    >
+                        {{ profile_user['name'][0]|upper }}
+                    </div>
+
+                    <div class="profile-card-details">
+                        <h2>{{ profile_user['name'] }}</h2>
+                        <p>{{ profile_user['email'] }}</p>
+                        <span class="profile-role">Workspace member</span>
+                    </div>
                 </div>
-                <div class="profile-card-details">
-                    <h2>{{ session.get('user_name', 'User') }}</h2>
-                    <p>{{ session.get('user_email', '') }}</p>
-                    <span class="profile-role">Workspace member</span>
+
+                <!-- CUSTOM AVATAR COLOUR -->
+                <div class="profile-avatar-settings">
+                    <div class="profile-form-heading">
+                        <h2>Customise Your Avatar</h2>
+                        <p>Choose a colour for your profile avatar.</p>
+                    </div>
+
+                    <form method="POST" action="{{ url_for('profile') }}">
+                        <input type="hidden" name="action" value="update_avatar">
+
+                        <div class="avatar-colour-options">
+                            {% set avatar_colours = [
+                                ('#7A263A', 'Maroon', 'maroon'),
+                                ('#687344', 'Olive Green', 'olive'),
+                                ('#A65D45', 'Terracotta', 'terracotta'),
+                                ('#3F4852', 'Charcoal', 'charcoal'),
+                                ('#B58A45', 'Muted Gold', 'gold')
+                            ] %}
+
+                            {% for colour, colour_name, colour_class in avatar_colours %}
+                            <label class="avatar-colour-option" title="{{ colour_name }}">
+                                <input
+                                    type="radio"
+                                    name="avatar_color"
+                                    value="{{ colour }}"
+                                    {% if profile_user['avatar_color'] == colour %}checked{% endif %}
+                                >
+                                <span class="avatar-swatch avatar-swatch-{{ colour_class }}"></span>
+                                <small>{{ colour_name }}</small>
+                            </label>
+                            {% endfor %}
+                        </div>
+
+                        <button type="submit" class="profile-save-btn">
+                            Save Avatar Colour
+                        </button>
+                    </form>
                 </div>
+
+                <div class="profile-form-heading">
+                    <h2>Personal Information</h2>
+                    <p>Update the details associated with your account.</p>
+                </div>
+
+                <form method="POST" action="{{ url_for('profile') }}" class="profile-form">
+
+                    <input type="hidden" name="action" value="update_profile">
+
+                    <div class="profile-form-grid">
+
+                        <div class="profile-field">
+                            <label for="profileName">Full Name</label>
+                            <input
+                                type="text"
+                                id="profileName"
+                                name="name"
+                                value="{{ profile_user['name'] }}"
+                                minlength="2"
+                                maxlength="100"
+                                required
+                            >
+                        </div>
+
+                        <div class="profile-field">
+                            <label for="profileEmail">Email Address</label>
+                            <input
+                                type="email"
+                                id="profileEmail"
+                                name="email"
+                                value="{{ profile_user['email'] }}"
+                                required
+                            >
+                        </div>
+
+                    </div>
+
+                    <div class="profile-form-actions">
+                        <button type="reset" class="profile-cancel-btn">
+                            Cancel
+                        </button>
+
+                        <button type="submit" class="profile-save-btn">
+                            Save Changes
+                        </button>
+                    </div>
+
+                </form>
             </article>
+
+            <!-- CHANGE PASSWORD -->
+            <article class="panel profile-password-card">
+
+                <div class="profile-form-heading">
+                    <h2>Change Password</h2>
+                    <p>Keep your account secure by using a strong password.</p>
+                </div>
+
+                <form method="POST" action="{{ url_for('profile') }}" class="profile-form">
+
+                    <input type="hidden" name="action" value="change_password">
+
+                    <div class="profile-form-grid profile-password-grid">
+
+                        <!-- CURRENT PASSWORD -->
+                        <div class="profile-field">
+                            <label for="currentPassword">Current Password</label>
+                            <input
+                                type="password"
+                                id="currentPassword"
+                                name="current_password"
+                                autocomplete="current-password"
+                                required
+                            >
+                        </div>
+
+                        <!-- NEW PASSWORD -->
+                        <div class="profile-field">
+                            <label for="newPassword">New Password</label>
+                            <input
+                                type="password"
+                                id="newPassword"
+                                name="new_password"
+                                minlength="8"
+                                autocomplete="new-password"
+                                required
+                            >
+                        </div>
+
+                        <!-- PASSWORD STRENGTH - FULL WIDTH -->
+                        <div class="password-strength" id="passwordStrength">
+
+                            <div class="password-strength-top">
+                                <span>Password Strength</span>
+                                <strong id="strengthLabel">Not entered</strong>
+                            </div>
+
+                            <div class="password-strength-track">
+                                <div
+                                    class="password-strength-fill"
+                                    id="strengthBar"
+                                ></div>
+                            </div>
+
+                            <p id="strengthSuggestion">
+                                Enter a password to check its strength.
+                            </p>
+
+                            <div class="password-requirements">
+                                <div class="requirement-item" id="reqLength">
+                                    <span class="requirement-icon">○</span>
+                                    At least 8 characters
+                                </div>
+
+                                <div class="requirement-item" id="reqUpperLower">
+                                    <span class="requirement-icon">○</span>
+                                    Uppercase and lowercase letters
+                                </div>
+
+                                <div class="requirement-item" id="reqNumber">
+                                    <span class="requirement-icon">○</span>
+                                    At least one number
+                                </div>
+
+                                <div class="requirement-item" id="reqSpecial">
+                                    <span class="requirement-icon">○</span>
+                                    At least one special character
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <!-- CONFIRM NEW PASSWORD - FULL WIDTH -->
+                        <div class="profile-field confirm-password-field">
+                            <label for="confirmPassword">Confirm New Password</label>
+                            <input
+                                type="password"
+                                id="confirmPassword"
+                                name="confirm_password"
+                                minlength="8"
+                                autocomplete="new-password"
+                                required
+                            >
+
+                            <small id="passwordMatchMessage" class="password-match-message"></small>
+
+                        </div>
+
+                    </div>
+
+                    <div class="profile-form-actions">
+                        <button type="submit" class="profile-save-btn">
+                            Update Password
+                        </button>
+                    </div>
+
+                </form>
+
+            </article>
+
+            <!-- RECENT LOGIN ACTIVITY -->
+            <article class="panel login-activity-card">
+
+                <div class="profile-form-heading">
+                    <h2>Recent Login Activity</h2>
+                    <p>Review the latest sign-ins to your SocialBench AI account.</p>
+                </div>
+
+                {% if login_activities %}
+                    <div class="login-activity-list">
+
+                        {% for activity in login_activities %}
+                        <div class="login-activity-item">
+
+                            <div class="login-activity-icon">
+                                <i class="fas fa-desktop"></i>
+                            </div>
+
+                            <div class="login-activity-details">
+                                <strong>{{ activity['browser'] or 'Unknown browser' }}</strong>
+
+                                <span>
+                                    Device: {{ activity['device'] or 'Unknown device' }}
+                                </span>
+
+                                <small>
+                                    {{ activity['logged_in_at'] }}
+                                </small>
+                            </div>
+
+                            <span class="login-activity-status">Successful</span>
+
+                        </div>
+                        {% endfor %}
+
+                    </div>
+                {% else %}
+                    <p class="login-activity-empty">
+                        No login activity recorded yet.
+                    </p>
+                {% endif %}
+
+            </article>
+
         </section>
         {% endif %}
 
@@ -4103,6 +4362,244 @@ document.querySelectorAll("#sentiment .feedback-comment-item").forEach((item) =>
 
     updateSummary();
 })();
+</script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    // =====================================
+    // LIVE PASSWORD STRENGTH METER
+    // =====================================
+
+    const passwordInput = document.getElementById("newPassword");
+    const strengthBar = document.getElementById("strengthBar");
+    const strengthLabel = document.getElementById("strengthLabel");
+    const strengthSuggestion = document.getElementById("strengthSuggestion");
+
+    const confirmPasswordInput = document.getElementById("confirmPassword");
+    const matchMessage = document.getElementById("passwordMatchMessage");
+
+    function checkPasswordMatch() {
+        if (!passwordInput || !confirmPasswordInput) return;
+
+        const confirmation = confirmPasswordInput.value;
+
+        if (!confirmation) {
+            if (matchMessage) {
+                matchMessage.textContent = "";
+                matchMessage.className = "password-match-message";
+            }
+            confirmPasswordInput.setCustomValidity("");
+        } else if (passwordInput.value === confirmation) {
+            if (matchMessage) {
+                matchMessage.textContent = "✓ Passwords match";
+                matchMessage.className = "password-match-message matched";
+            }
+            confirmPasswordInput.setCustomValidity("");
+        } else {
+            if (matchMessage) {
+                matchMessage.textContent = "✕ Passwords do not match";
+                matchMessage.className = "password-match-message not-matched";
+            }
+            confirmPasswordInput.setCustomValidity(
+                "New password and confirmation password do not match."
+            );
+        }
+    }
+
+    passwordInput?.addEventListener("input", checkPasswordMatch);
+    confirmPasswordInput?.addEventListener("input", checkPasswordMatch);
+
+    if (passwordInput && strengthBar && strengthLabel && strengthSuggestion) {
+
+        passwordInput.addEventListener("input", function () {
+
+            const password = passwordInput.value;
+
+            // Update password requirements checklist
+            const requirements = [
+                {
+                    id: "reqLength",
+                    passed: password.length >= 8
+                },
+                {
+                    id: "reqUpperLower",
+                    passed: /[a-z]/.test(password) && /[A-Z]/.test(password)
+                },
+                {
+                    id: "reqNumber",
+                    passed: /[0-9]/.test(password)
+                },
+                {
+                    id: "reqSpecial",
+                    passed: /[^A-Za-z0-9]/.test(password)
+                }
+            ];
+
+            requirements.forEach(function (requirement) {
+                const item = document.getElementById(requirement.id);
+
+                if (!item) return;
+
+                const icon = item.querySelector(".requirement-icon");
+
+                if (requirement.passed) {
+                    item.classList.add("completed");
+                    icon.textContent = "✓";
+                } else {
+                    item.classList.remove("completed");
+                    icon.textContent = "○";
+                }
+            });
+            let score = 0;
+            let suggestions = [];
+
+            if (password.length >= 8) {
+                score++;
+            } else {
+                suggestions.push("Use at least 8 characters.");
+            }
+
+            if (password.length >= 12) {
+                score++;
+            } else {
+                suggestions.push("Try using 12 or more characters.");
+            }
+
+            if (/[a-z]/.test(password) && /[A-Z]/.test(password)) {
+                score++;
+            } else {
+                suggestions.push("Include uppercase and lowercase letters.");
+            }
+
+            if (/[0-9]/.test(password)) {
+                score++;
+            } else {
+                suggestions.push("Include at least one number.");
+            }
+
+            if (/[^A-Za-z0-9]/.test(password)) {
+                score++;
+            } else {
+                suggestions.push("Include a special character.");
+            }
+
+            const levels = [
+                { label: "Very Weak", width: "10%" },
+                { label: "Weak", width: "25%" },
+                { label: "Fair", width: "45%" },
+                { label: "Medium", width: "65%" },
+                { label: "Strong", width: "85%" },
+                { label: "Very Strong", width: "100%" }
+            ];
+
+            if (password.length === 0) {
+                strengthLabel.textContent = "Not entered";
+                strengthBar.style.width = "0%";
+                strengthSuggestion.textContent =
+                    "Enter a password to check its strength.";
+                strengthBar.style.backgroundColor = "#cccccc";
+                return;
+            }
+
+            const level = levels[score];
+
+            strengthLabel.textContent = level.label;
+            strengthBar.style.width = level.width;
+
+            const colours = [
+                "#B94A48",
+                "#C65D45",
+                "#D49A45",
+                "#A7A044",
+                "#687344",
+                "#3F7950"
+            ];
+
+            strengthBar.style.backgroundColor = colours[score];
+
+            if (suggestions.length === 0) {
+                strengthSuggestion.textContent =
+                    "Excellent! Your password meets all strength checks.";
+            } else {
+                strengthSuggestion.textContent = suggestions.join(" ");
+            }
+        });
+    }
+
+    // =====================================
+// CONFIRM PASSWORD VALIDATION
+// =====================================
+
+    const passwordForm = document.querySelector(
+        ".profile-password-card form"
+    );
+
+    if (passwordForm && passwordInput && confirmPasswordInput) {
+        passwordForm.addEventListener("submit", function (event) {
+            checkPasswordMatch();
+
+            if (passwordInput.value !== confirmPasswordInput.value) {
+                event.preventDefault();
+                confirmPasswordInput.reportValidity();
+            }
+        });
+    }
+
+// =====================================
+// SHOW / HIDE PASSWORD
+// =====================================
+
+const passwordFields = [
+    'currentPassword',
+    'newPassword',
+    'confirmPassword'
+];
+
+passwordFields.forEach(function (fieldId) {
+
+    const passwordInput = document.getElementById(fieldId);
+
+    if (!passwordInput) return;
+
+    // Prevent duplicate buttons
+    if (passwordInput.parentElement.classList.contains('password-input-wrapper')) {
+        return;
+    }
+
+    // Create wrapper
+    const wrapper = document.createElement('div');
+    wrapper.className = 'password-input-wrapper';
+
+    passwordInput.parentNode.insertBefore(wrapper, passwordInput);
+    wrapper.appendChild(passwordInput);
+
+    // Create show/hide button
+    const toggleButton = document.createElement('button');
+    toggleButton.type = 'button';
+    toggleButton.className = 'password-toggle-btn';
+    toggleButton.textContent = 'Show';
+    toggleButton.setAttribute('aria-label', 'Show password');
+
+    wrapper.appendChild(toggleButton);
+
+    toggleButton.addEventListener('click', function () {
+
+        if (passwordInput.type === 'password') {
+            passwordInput.type = 'text';
+            toggleButton.textContent = 'Hide';
+            toggleButton.setAttribute('aria-label', 'Hide password');
+        } else {
+            passwordInput.type = 'password';
+            toggleButton.textContent = 'Show';
+            toggleButton.setAttribute('aria-label', 'Show password');
+        }
+
+    });
+
+});
+
+});
 </script>
 
 </body>

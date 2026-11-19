@@ -196,6 +196,32 @@ def init_db():
         """
     )
 
+    # Add avatar colour to existing users table
+    user_columns = {
+        row["name"]
+        for row in db.execute("PRAGMA table_info(users)").fetchall()
+    }
+
+    if "avatar_color" not in user_columns:
+        db.execute("""
+            ALTER TABLE users
+            ADD COLUMN avatar_color TEXT NOT NULL DEFAULT '#7A263A'
+        """)
+
+    # Store recent login activity
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS login_activity (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            logged_in_at TEXT NOT NULL,
+            device TEXT,
+            browser TEXT,
+            FOREIGN KEY (user_id)
+                REFERENCES users(id)
+                ON DELETE CASCADE
+        )
+    """)
+
     db.commit()
 
 
@@ -347,6 +373,28 @@ def login():
         session["user_name"] = user["name"]
         session["user_email"] = user["email"]
         session.permanent = remember
+
+        # Record successful login activity
+        user_agent = request.user_agent
+
+        device = user_agent.platform or "Unknown device"
+        browser = user_agent.browser or "Unknown browser"
+
+        db.execute(
+            """
+            INSERT INTO login_activity
+                (user_id, logged_in_at, device, browser)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                user["id"],
+                datetime.now().astimezone().isoformat(timespec="seconds"),
+                device,
+                browser,
+            ),
+        )
+
+        db.commit()
 
         flash("Welcome back!", "success")
 
@@ -1093,6 +1141,7 @@ def edit_collected_comment(comment_id):
         UPDATE social_media_data
         SET platform = ?,
             competitor_name = ?,
+            business_name = ?,
             comment_text = ?,
             likes = ?,
             shares = ?,
@@ -1101,6 +1150,7 @@ def edit_collected_comment(comment_id):
         """,
         (
             platform,
+            competitor_name,
             competitor_name,
             comment_text,
             likes,
@@ -1619,17 +1669,9 @@ def get_report_data(user_id):
         try:
             if selected_start:
                 datetime.strptime(selected_start, "%Y-%m-%d")
-                filter_conditions.append(
-                    "DATE(sm.collected_at) >= DATE(?)"
-                )
-                filter_params.append(selected_start)
 
             if selected_end:
                 datetime.strptime(selected_end, "%Y-%m-%d")
-                filter_conditions.append(
-                    "DATE(sm.collected_at) <= DATE(?)"
-                )
-                filter_params.append(selected_end)
 
             if selected_start and selected_end and selected_start > selected_end:
                 selected_start = ""
@@ -1638,6 +1680,18 @@ def get_report_data(user_id):
         except ValueError:
             selected_start = ""
             selected_end = ""
+
+        if selected_start:
+            filter_conditions.append(
+                "DATE(sm.collected_at) >= DATE(?)"
+            )
+            filter_params.append(selected_start)
+
+        if selected_end:
+            filter_conditions.append(
+                "DATE(sm.collected_at) <= DATE(?)"
+            )
+            filter_params.append(selected_end)
 
     if selected_platform:
         filter_conditions.append("LOWER(sm.platform) = ?")
@@ -1942,13 +1996,157 @@ def settings():
     )
 
 
-@app.route("/profile")
+@app.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
+    db = get_db()
+    user_id = session["user_id"]
+
+    if request.method == "POST":
+        action = request.form.get("action", "")
+
+                # Update profile avatar colour
+        if action == "update_avatar":
+            allowed_colours = [
+                "#7A263A",  # Maroon
+                "#687344",  # Olive green
+                "#A65D45",  # Terracotta
+                "#3F4852",  # Charcoal
+                "#B58A45",  # Muted gold
+            ]
+
+            avatar_color = request.form.get("avatar_color", "")
+
+            if avatar_color not in allowed_colours:
+                flash("Please select a valid avatar colour.", "error")
+            else:
+                db.execute(
+                    """
+                    UPDATE users
+                    SET avatar_color = ?
+                    WHERE id = ?
+                    """,
+                    (avatar_color, user_id),
+                )
+                db.commit()
+
+                flash("Profile avatar colour updated successfully.", "success")
+
+            return redirect(url_for("profile"))
+
+        # Update personal information
+        if action == "update_profile":
+            name = request.form.get("name", "").strip()
+            email = request.form.get("email", "").strip().lower()
+
+            if len(name) < 2 or len(name) > 100:
+                flash("Name must be between 2 and 100 characters.", "error")
+
+            elif not valid_email(email):
+                flash("Please enter a valid email address.", "error")
+
+            else:
+                try:
+                    db.execute(
+                        """
+                        UPDATE users
+                        SET name = ?, email = ?
+                        WHERE id = ?
+                        """,
+                        (name, email, user_id),
+                    )
+                    db.commit()
+
+                    session["user_name"] = name
+                    session["user_email"] = email
+
+                    flash("Your profile has been updated successfully.", "success")
+
+                except sqlite3.IntegrityError:
+                    db.rollback()
+                    flash("This email address is already in use.", "error")
+
+        # Change password
+        elif action == "change_password":
+            current_password = request.form.get("current_password", "")
+            new_password = request.form.get("new_password", "")
+            confirm_password = request.form.get("confirm_password", "")
+
+            user = db.execute(
+                "SELECT password_hash FROM users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+
+            if user is None:
+                flash("Account not found. Please sign in again.", "error")
+
+            elif not check_password_hash(
+                user["password_hash"], current_password
+            ):
+                flash("Your current password is incorrect.", "error")
+
+            elif len(new_password) < 8:
+                flash("Your new password must contain at least 8 characters.", "error")
+
+            elif not any(char.islower() for char in new_password):
+                flash("Your password must contain at least one lowercase letter.", "error")
+
+            elif not any(char.isupper() for char in new_password):
+                flash("Your password must contain at least one uppercase letter.", "error")
+
+            elif not any(char.isdigit() for char in new_password):
+                flash("Your password must contain at least one number.", "error")
+
+            elif not any(not char.isalnum() for char in new_password):
+                flash("Your password must contain at least one special character.", "error")
+
+            elif new_password == current_password:
+                flash("Your new password must be different from your current password.", "error")
+
+            elif new_password != confirm_password:
+                flash("The new passwords do not match.", "error")
+
+            else:
+                db.execute(
+                    """
+                    UPDATE users
+                    SET password_hash = ?
+                    WHERE id = ?
+                    """,
+                    (generate_password_hash(new_password), user_id),
+                )
+                db.commit()
+
+                flash("Your password has been changed successfully.", "success")
+
+        return redirect(url_for("profile"))
+
+    user = db.execute(
+        """
+        SELECT name, email, created_at, avatar_color
+        FROM users
+        WHERE id = ?
+        """,
+        (user_id,),
+    ).fetchone()
+
+    login_activities = db.execute(
+        """
+        SELECT logged_in_at, device, browser
+        FROM login_activity
+        WHERE user_id = ?
+        ORDER BY id DESC
+        LIMIT 10
+        """,
+        (user_id,),
+    ).fetchall()
+
     return render_template(
         "dashboard.html",
         active_page="profile",
-        page_title="My Profile"
+        page_title="My Profile",
+        profile_user=user,
+        login_activities=login_activities,
     )
 
 # ==========================================

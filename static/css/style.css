@@ -17134,3 +17134,897 @@ main a:not(.btn):not(.button) {
 main a:not(.btn):not(.button):hover {
     color: #586d42;
 }
+
+/* ==================================================
+   SOCIALBENCH AI — WARM TYPOGRAPHY REFINEMENT
+   Apply across Sign In, Sign Up and Forgot Password
+   ================================================== */
+
+:root {
+    --ink: #762B38;
+    --muted: #765F58;
+    --wine: #762B38;
+    --wine-dark: #541922;
+}
+
+/* Main authentication text */
+body {
+    color: #68434A;
+}
+
+/* Sign In and Sign Up headings */
+.form-heading h1 {
+    color: #762B38;
+}
+
+.form-heading h1 .heading-period {
+    color: #A45C61;
+}
+
+/* Supporting text */
+.form-heading p,
+.brand small {
+    color: #765F58;
+}
+
+/* Form labels */
+.auth-form > label:not(.remember-option):not(.terms-option) {
+    color: #68434A;
+}
+
+/* Input text */
+.input-wrap input {
+    color: #68434A;
+}
+
+.input-wrap input::placeholder {
+    color: #9A8177;
+}
+
+/* Remember me and terms */
+.remember-option,
+.terms-option {
+    color: #68434A;
+}
+
+/* Links */
+.form-options a,
+.text-toggle,
+.terms-option a {
+    color: #762B38;
+}
+
+/* Primary buttons — improve text contrast */
+.primary-btn {
+    color: #FFF8EE;
+}
+
+.primary-btn i {
+    color: #FFF8EE;
+}
+
+/* Maroon welcome panel headings */
+.welcome-content h2 {
+    color: #FFF4E8;
+}
+
+.welcome-content h2 em {
+    color: #E9C9C5;
+}
+
+/* Welcome panel supporting text */
+.welcome-content p,
+.platform-caption {
+    color: #F4E5DE;
+}
+
+/* Navigation on welcome panel */
+.panel-step {
+    color: #FFF4E8;
+}
+
+.panel-step.active,
+.panel-step[aria-current="step"] {
+    color: #762B38;
+}
+
+/* Forgot Password page */
+.recovery-body {
+    color: #68434A;
+}
+
+.recovery-form-content h1 {
+    color: #762B38;
+}
+
+.recovery-form-content h1 em {
+    color: #A45C61;
+}
+
+.recovery-description {
+    color: #765F58;
+}
+
+.recovery-form label {
+    color: #68434A;
+}
+
+.recovery-input-wrap input {
+    color: #68434A;
+}
+
+.recovery-back-link {
+    color: #68434A;
+}
+
+.recovery-back-link:hover {
+    color: #762B38;
+}
+
+.recovery-security-note {
+    color: #765F58;
+}
+
+/* Keep button text readable */
+.recovery-submit {
+    color: #FFF8EE;
+}
+
+/* Consistent readable text on cream backgrounds */
+.flash-message {
+    color: #68434A;
+}
+
+.form-switch-text {
+    color: #765F58;
+}
+
+/* ==========================================
+   SOCIALBENCH AI — AUTH BUTTON TEXT CONTRAST
+   Make button labels clearly visible
+   ========================================== */
+
+/* Main maroon buttons */
+.primary-btn,
+.recovery-submit {
+    color: #FFF8EE !important;
+    font-weight: 700;
+}
+
+/* Button icons */
+.primary-btn i,
+.recovery-submit i {
+    color: #FFF8EE !important;
+}
+
+/* Get Started and Sign In buttons on the maroon panel */
+.outline-btn {
+    color: #FFF8EE !important;
+    font-weight: 700;
+}
+
+.outline-btn span,
+.outline-btn i {
+    color: #FFF8EE !important;
+}
+
+/* Hover effect */
+.primary-btn:hover,
+.recovery-submit:hover {
+    color: #FFFFFF !important;
+}
+
+.outline-btn:hover {
+    background: #FFF8EE !important;
+    color: #762B38 !important;
+}
+
+.outline-btn:hover span,
+.outline-btn:hover i {
+    color: #762B38 !important;
+}
+
+/* Keep text links readable on cream backgrounds */
+.text-toggle,
+.form-options a,
+.terms-option a {
+    color: #762B38 !important;
+    font-weight: 700;
+}
+
+/* =====================================
+   AUTHENTICATION TABS — TEXT CONTRAST
+   ===================================== */
+
+/* Sign In / Join Us navigation tabs */
+.auth-tab,
+.auth-toggle button,
+.auth-switch button {
+    color: #FFF8EE !important;
+    font-weight: 700 !important;
+}
+
+/* Active tab */
+.auth-tab.active,
+.auth-toggle button.active,
+.auth-switch button.active {
+    color: #762B38 !important;
+    background-color: #FFF8EE !important;
+}
+
+/* Recover / Forgot Password links */
+.forgot-password,
+.recover-link,
+.auth-form a {
+    color: #762B38 !important;
+    font-weight: 700 !important;
+}
+
+/* Hover effect */
+.auth-tab:hover,
+.auth-toggle button:hover,
+.auth-switch button:hover {
+    color: #FFFFFF !important;
+}
+
+/* ==========================================
+   FIX: SIGN IN / JOIN US / RECOVER NAVIGATION
+   ========================================== */
+
+/* All three navigation items */
+.panel-navigation .panel-step,
+.panel-navigation .panel-step:link,
+.panel-navigation .panel-step:visited,
+.panel-navigation .panel-step span,
+.panel-navigation .panel-step .step-label {
+    color: #FFF8EE !important;
+    opacity: 1 !important;
+    text-decoration: none !important;
+}
+
+/* Inactive navigation items */
+.panel-navigation .panel-step:not(.active):not([aria-current="step"]) {
+    color: #FFF8EE !important;
+    background: transparent !important;
+}
+
+/* Active navigation item */
+.panel-navigation .panel-step.active,
+.panel-navigation .panel-step[aria-current="step"],
+.panel-navigation .panel-step.active span,
+.panel-navigation .panel-step[aria-current="step"] span {
+    color: #762B38 !important;
+    background-color: #FFF8EE !important;
+}
+
+/* Recover link — keep it clearly visible */
+.panel-navigation a.panel-step {
+    color: #FFF8EE !important;
+}
+
+.panel-navigation a.panel-step span,
+.panel-navigation a.panel-step .step-label {
+    color: #FFF8EE !important;
+}
+
+/* Hover */
+.panel-navigation .panel-step:not(.active):hover,
+.panel-navigation .panel-step:not([aria-current="step"]):hover {
+    color: #FFFFFF !important;
+    background: rgba(255, 255, 255, 0.13) !important;
+}
+
+/* Forgot Password link inside the Sign In form */
+.form-options > a {
+    color: #762B38 !important;
+    font-weight: 800 !important;
+    opacity: 1 !important;
+}
+/* ==========================================
+   EDITABLE PROFILE PAGE
+========================================== */
+
+.profile-edit-card,
+.profile-password-card {
+    padding: 26px;
+    margin-bottom: 22px;
+}
+
+.profile-edit-heading {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.profile-edit-heading h2 {
+    margin: 0 0 6px;
+    color: var(--dashboard-wine);
+    font-size: 19px;
+}
+
+.profile-edit-heading p {
+    margin: 0 0 7px;
+    color: var(--dashboard-muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.profile-divider {
+    height: 1px;
+    margin: 25px 0;
+    background: #e8ded1;
+}
+
+.profile-form-heading {
+    margin-bottom: 20px;
+}
+
+.profile-form-heading h2 {
+    margin: 0 0 6px;
+    color: var(--dashboard-wine);
+    font-size: 17px;
+}
+
+.profile-form-heading p {
+    margin: 0;
+    color: var(--dashboard-muted);
+    font-size: 12px;
+}
+
+.profile-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.profile-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.profile-field label {
+    color: var(--dashboard-wine);
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.profile-field input {
+    width: 100%;
+    min-height: 44px;
+    padding: 11px 13px;
+    border: 1px solid #d9cbbb;
+    border-radius: 9px;
+    outline: none;
+    background: #fffdf9;
+    color: #39312b;
+    font: inherit;
+    font-size: 13px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.profile-field input:focus {
+    border-color: var(--dashboard-olive);
+    box-shadow: 0 0 0 3px rgba(112, 119, 66, 0.13);
+}
+
+.profile-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 11px;
+    margin-top: 24px;
+}
+
+.profile-save-btn,
+.profile-cancel-btn {
+    min-height: 40px;
+    padding: 10px 19px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 750;
+    transition: 0.2s ease;
+}
+
+.profile-save-btn {
+    color: #ffffff;
+    background: var(--dashboard-wine);
+}
+
+.profile-save-btn:hover {
+    filter: brightness(1.12);
+    transform: translateY(-1px);
+}
+
+.profile-cancel-btn {
+    color: var(--dashboard-wine);
+    background: #f0e8dc;
+}
+
+.profile-cancel-btn:hover {
+    background: #e7dccd;
+}
+
+.profile-password-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 700px) {
+    .profile-form-grid,
+    .profile-password-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-edit-card,
+    .profile-password-card {
+        padding: 19px;
+    }
+
+    .profile-edit-heading {
+        align-items: flex-start;
+    }
+
+    .profile-form-actions {
+        flex-wrap: wrap;
+    }
+}
+.profile-save-btn,
+.profile-password-card .profile-save-btn {
+    color: #ffffff !important;
+    background: var(--dashboard-wine);
+}
+
+.profile-save-btn:hover {
+    color: #ffffff !important;
+}
+
+/* =========================================
+   SOCIALBENCH AI - PROFILE ENHANCEMENTS
+========================================= */
+
+/* Avatar customisation */
+
+.profile-avatar-settings {
+    margin-top: 22px;
+    margin-bottom: 25px;
+}
+
+.avatar-colour-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin: 18px 0;
+}
+
+.avatar-colour-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+}
+
+.avatar-colour-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.avatar-colour-option span {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 3px solid transparent;
+    outline: 2px solid transparent;
+    transition: 0.2s ease;
+}
+
+.avatar-colour-option input:checked + span {
+    outline-color: #687344;
+    border-color: #ffffff;
+    transform: scale(1.1);
+}
+
+.avatar-colour-option small {
+    font-size: 11px;
+    color: #555555;
+    font-weight: 600;
+}
+
+.profile-card-avatar {
+    color: #ffffff !important;
+}
+
+/* Password strength meter */
+
+.password-strength {
+    margin-top: 12px;
+    width: 100%;
+}
+
+.password-strength-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    margin-bottom: 8px;
+}
+
+.password-strength-top span {
+    color: #666666;
+}
+
+.password-strength-top strong {
+    color: #687344;
+}
+
+.password-strength-track {
+    width: 100%;
+    height: 7px;
+    background: #e8e8e8;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.password-strength-fill {
+    width: 0%;
+    height: 100%;
+    background: #cccccc;
+    border-radius: 20px;
+    transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+.password-strength p {
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #777777;
+}
+
+/* Recent login activity */
+
+.login-activity-card {
+    margin-top: 24px;
+    padding: 25px;
+}
+
+.login-activity-list {
+    display: flex;
+    flex-direction: column;
+    margin-top: 18px;
+}
+
+.login-activity-item {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    padding: 17px 0;
+    border-bottom: 1px solid #eeeeee;
+}
+
+.login-activity-item:last-child {
+    border-bottom: none;
+}
+
+.login-activity-icon {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f2eee9;
+    color: #7A263A;
+    border-radius: 12px;
+    font-size: 17px;
+}
+
+.login-activity-details {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+    min-width: 0;
+}
+
+.login-activity-details strong {
+    color: #333333;
+    font-size: 14px;
+}
+
+.login-activity-details span {
+    color: #666666;
+    font-size: 12px;
+}
+
+.login-activity-details small {
+    color: #999999;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+.login-activity-status {
+    background: #edf2e8;
+    color: #687344;
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.login-activity-empty {
+    margin-top: 18px;
+    padding: 20px;
+    background: #f8f6f2;
+    border-radius: 10px;
+    color: #777777;
+    text-align: center;
+    font-size: 13px;
+}
+
+/* Mobile layout */
+
+@media (max-width: 600px) {
+
+    .avatar-colour-options {
+        gap: 13px;
+    }
+
+    .login-activity-item {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .login-activity-status {
+        margin-left: 57px;
+    }
+
+    .password-strength-top {
+        font-size: 11px;
+    }
+
+}
+
+/* Profile avatar colours are classes so the Jinja template stays valid HTML/CSS. */
+.profile-card-avatar.avatar-maroon,
+.avatar-swatch-maroon {
+    background-color: #7A263A;
+}
+
+.profile-card-avatar.avatar-olive,
+.avatar-swatch-olive {
+    background-color: #687344;
+}
+
+.profile-card-avatar.avatar-terracotta,
+.avatar-swatch-terracotta {
+    background-color: #A65D45;
+}
+
+.profile-card-avatar.avatar-charcoal,
+.avatar-swatch-charcoal {
+    background-color: #3F4852;
+}
+
+.profile-card-avatar.avatar-gold,
+.avatar-swatch-gold {
+    background-color: #B58A45;
+}
+/* =========================================
+   PROFILE CARDS - BORDER DESIGN
+========================================= */
+
+.profile-edit-card,
+.login-activity-card {
+    border: 1px solid #d8cfc2 !important;
+    border-radius: 16px;
+    box-shadow: 0 3px 12px rgba(80, 55, 40, 0.05);
+}
+
+/* Border around profile avatar section */
+.profile-avatar-settings {
+    border: 1px solid #e3d9cc;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 22px;
+    margin-bottom: 25px;
+}
+
+/* Password strength box */
+.password-strength {
+    border: 1px solid #e3d9cc;
+    border-radius: 10px;
+    padding: 12px;
+    background: #fffdf9;
+}
+
+/* Login activity individual records */
+.login-activity-item {
+    border: 1px solid #e3d9cc;
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 10px;
+}
+
+/* Remove unnecessary bottom border */
+.login-activity-item:last-child {
+    border-bottom: 1px solid #e3d9cc;
+}
+/* =========================================
+   CHANGE PASSWORD - ALIGNMENT FIX
+========================================= */
+
+.profile-password-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+    row-gap: 20px;
+    align-items: start;
+}
+
+/* Password strength occupies both columns */
+.profile-password-grid .password-strength {
+    grid-column: 1 / -1;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 0;
+}
+
+/* Confirm password occupies both columns */
+.profile-password-grid .confirm-password-field {
+    grid-column: 1 / -1;
+}
+
+/* Responsive layout */
+@media (max-width: 650px) {
+    .profile-password-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .profile-password-grid .password-strength,
+    .profile-password-grid .confirm-password-field {
+        grid-column: 1;
+    }
+}
+/* =========================================
+   SHOW / HIDE PASSWORD BUTTON
+========================================= */
+
+.password-input-wrapper {
+    position: relative;
+    width: 100%;
+}
+
+.password-input-wrapper input {
+    width: 100%;
+    padding-right: 65px !important;
+    box-sizing: border-box;
+}
+
+.password-toggle-btn {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: #7A263A;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 5px;
+}
+
+.password-toggle-btn:hover {
+    color: #687344;
+}
+/* =========================================
+   PASSWORD REQUIREMENTS CHECKLIST
+========================================= */
+
+.password-requirements {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.requirement-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #888888;
+    transition: 0.2s ease;
+}
+
+.requirement-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1px solid #cccccc;
+    font-size: 11px;
+    flex-shrink: 0;
+}
+
+.requirement-item.completed {
+    color: #687344;
+    font-weight: 600;
+}
+
+.requirement-item.completed .requirement-icon {
+    background: #687344;
+    border-color: #687344;
+    color: #ffffff;
+}
+
+@media (max-width: 600px) {
+    .password-requirements {
+        grid-template-columns: 1fr;
+    }
+}
+/* PASSWORD REQUIREMENTS CHECKLIST */
+.password-requirements {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.requirement-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #888888;
+    transition: 0.2s ease;
+}
+
+.requirement-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1px solid #cccccc;
+    font-size: 11px;
+    flex-shrink: 0;
+}
+
+.requirement-item.completed {
+    color: #687344;
+    font-weight: 600;
+}
+
+.requirement-item.completed .requirement-icon {
+    background: #687344;
+    border-color: #687344;
+    color: #ffffff;
+}
+
+@media (max-width: 600px) {
+    .password-requirements {
+        grid-template-columns: 1fr;
+    }
+}
+.password-match-message {
+    display: block;
+    margin-top: 7px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.password-match-message.matched {
+    color: #687344;
+}
+
+.password-match-message.not-matched {
+    color: #c0392b;
+}
