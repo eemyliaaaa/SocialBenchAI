@@ -23,6 +23,7 @@ __pycache__/
 *.joblib
 
 # Local datasets and collected social media data
+socialbench_master_dataset.csv
 sentiment_dataset.csv
 sentiment_dataset_backup.csv
 sentiment_dataset_working.csv
