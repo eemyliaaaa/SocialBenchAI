@@ -1,0 +1,14 @@
+{% macro brand_mark() -%}
+    <img class="brand-mark-image" src="{{ url_for('static', filename='favicon.png', v='blue-benchmark') }}"
+         width="36" height="36" alt="" decoding="async">
+{%- endmacro %}
+
+{% macro brand_link(endpoint, extra_class='', subtitle='') -%}
+    <a class="brand-lockup {{ extra_class }}" href="{{ url_for(endpoint) }}">
+        {{ brand_mark() }}
+        <span class="brand-type">
+            <strong>SocialBench <span>AI</span></strong>
+            {% if subtitle %}<small>{{ subtitle }}</small>{% endif %}
+        </span>
+    </a>
+{%- endmacro %}

@@ -1,3 +1,34 @@
+const pendingSubmissions = new Map();
+
+document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (pendingSubmissions.has(form)) {
+        event.preventDefault();
+        return;
+    }
+
+    const button = event.submitter;
+    const pendingLabel = button?.dataset.submitLabel;
+    const label = button?.querySelector("[data-action-label]");
+    if (event.defaultPrevented || !pendingLabel || !label) return;
+
+    // Keep the submitter enabled so its name and value reach Flask.
+    pendingSubmissions.set(form, { button, label, idleLabel: label.textContent });
+    form.setAttribute("aria-busy", "true");
+    button.setAttribute("aria-busy", "true");
+    button.setAttribute("aria-disabled", "true");
+    label.textContent = pendingLabel;
+});
+
+window.addEventListener("pageshow", () => {
+    for (const [form, { button, label, idleLabel }] of pendingSubmissions) {
+        form.removeAttribute("aria-busy");
+        button.removeAttribute("aria-busy");
+        button.removeAttribute("aria-disabled");
+        label.textContent = idleLabel;
+    }
+    pendingSubmissions.clear();
+});
 
 document.addEventListener("DOMContentLoaded", () => {
     const authCard = document.getElementById("authCard");
@@ -9,7 +40,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const signinPanel = document.querySelector(".signin-panel");
     const signupPanel = document.querySelector(".signup-panel");
 
-    const stepButtons = document.querySelectorAll("[data-panel-step]");
     const modeButtons = document.querySelectorAll("[data-mode]");
 
     // ==========================================
@@ -21,35 +51,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
         authCard.classList.toggle("signup-active", isSignup);
 
-        // Update accessibility attributes.
-        if (signinForm) {
-            signinForm.setAttribute("aria-hidden", String(isSignup));
-        }
-
-        if (signupForm) {
-            signupForm.setAttribute("aria-hidden", String(!isSignup));
-        }
-
-        if (signinPanel) {
-            signinPanel.setAttribute("aria-hidden", String(isSignup));
-        }
-
-        if (signupPanel) {
-            signupPanel.setAttribute("aria-hidden", String(!isSignup));
-        }
-
-        // Update numbered navigation.
-        stepButtons.forEach((button) => {
-            const active = button.dataset.mode === mode;
-
-            button.classList.toggle("active", active);
-
-            if (active) {
-                button.setAttribute("aria-current", "step");
-            } else {
-                button.removeAttribute("aria-current");
-            }
+        [
+            [signinPanel, isSignup],
+            [signupPanel, !isSignup],
+        ].forEach(([panel, hidden]) => {
+            if (!panel) return;
+            panel.inert = hidden;
+            panel.setAttribute("aria-hidden", String(hidden));
         });
+        signinForm?.setAttribute("aria-hidden", String(isSignup));
+        signupForm?.setAttribute("aria-hidden", String(!isSignup));
 
         // Update the page title.
         document.title = isSignup
@@ -64,6 +75,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             if (mode === "signin" || mode === "signup") {
                 setMode(mode);
+                const activeForm = mode === "signup" ? signupForm : signinForm;
+                activeForm?.querySelector("input:not([type=hidden])")?.focus({ preventScroll: true });
             }
         });
     });
@@ -110,46 +123,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
 
-    // ==========================================
-    // 3. REAL FORM SUBMISSION
-    // ==========================================
-
-    // Important: Do NOT preventDefault here.
-    // Flask must receive the form submissions.
-    // Native browser validation remains enabled.
-
-    [signinForm, signupForm].forEach((form) => {
-        if (!form) return;
-
-        form.addEventListener("submit", () => {
-            const submitButton = form.querySelector(
-                'button[type="submit"]'
-            );
-
-            if (!submitButton) return;
-
-            // Prevent accidental double submissions.
-            submitButton.disabled = true;
-            submitButton.classList.add("is-loading");
-
-            const buttonText = submitButton.querySelector("span");
-
-            if (buttonText) {
-                buttonText.textContent =
-                    form.id === "signupForm"
-                        ? "Creating Account..."
-                        : "Signing In...";
-            }
-        });
-    });
-
-
-    // ==========================================
-    // 4. SUBTLE POINTER INTERACTION
-    // ==========================================
-
     const supportsPointer = window.matchMedia(
-        "(hover: hover) and (pointer: fine)"
+        "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)"
     ).matches;
 
     if (supportsPointer) {
@@ -175,23 +150,125 @@ document.addEventListener("DOMContentLoaded", () => {
             authCard.style.setProperty("--pointer-y", "50%");
         });
     }
+});
 
+document.addEventListener("DOMContentLoaded", () => {
+    const editor = document.getElementById("profileEditDialog");
+    const editLink = document.querySelector("[data-profile-edit]");
+    if (editor?.showModal && editLink) {
+        const form = editor.querySelector("form");
+        const standalone = editor.hasAttribute("data-open-on-load");
 
-    // ==========================================
-    // 5. TERMS LINK PLACEHOLDER
-    // ==========================================
+        if (standalone) {
+            editor.removeAttribute("open");
+            editor.showModal();
+        } else {
+            editLink.addEventListener("click", (event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                editor.showModal();
+            });
+            editor.querySelector("[data-profile-cancel]").addEventListener("click", (event) => {
+                event.preventDefault();
+                editor.close();
+            });
+        }
 
-    // Prevent the placeholder link from jumping to the top.
-    // Replace this with a real Terms page when one is created.
-    const termsLink = document.getElementById("termsLink");
-
-    if (termsLink) {
-        termsLink.addEventListener("click", (event) => {
-            event.preventDefault();
-
-            alert(
-                "The Terms and Conditions page has not been created yet."
-            );
+        editor.addEventListener("close", () => {
+            form.reset();
+            editLink.focus({ preventScroll: true });
         });
     }
+
+    const passwordForm = document.querySelector("[data-account-password]");
+    if (!passwordForm) return;
+
+    const newPassword = passwordForm.elements.new_password;
+    const confirmation = passwordForm.elements.confirm_password;
+    const progress = passwordForm.querySelector("[data-password-progress]");
+
+    function checkPassword() {
+        const value = newPassword.value;
+        const requirements = [
+            Array.from(value).length >= 8,
+            /\p{Ll}/u.test(value) && /\p{Lu}/u.test(value),
+            /\p{Nd}/u.test(value),
+            /[^\p{L}\p{N}]/u.test(value),
+        ];
+        const met = requirements.filter(Boolean).length;
+        progress.hidden = !value;
+        progress.querySelector("progress").value = met;
+        progress.querySelector("span").textContent = met === 4 ? "All requirements met" : `${met} of 4 requirements met`;
+        confirmation.setCustomValidity(
+            confirmation.value && confirmation.value !== value ? "The new passwords do not match." : ""
+        );
+    }
+
+    newPassword.addEventListener("input", checkPassword);
+    confirmation.addEventListener("input", checkPassword);
+
+    passwordForm.querySelectorAll("[data-password-toggle]").forEach((button) => {
+        const field = document.getElementById(button.dataset.passwordToggle);
+        const label = field.labels[0].textContent.toLowerCase();
+        button.hidden = false;
+        button.setAttribute("aria-controls", field.id);
+        button.addEventListener("click", () => {
+            const show = field.type === "password";
+            field.type = show ? "text" : "password";
+            button.textContent = show ? "Hide" : "Show";
+            button.setAttribute("aria-label", `${show ? "Hide" : "Show"} ${label}`);
+        });
+    });
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+    const shell = document.getElementById("workspaceShell");
+    const collapseButton = document.getElementById("workspaceCollapseButton");
+    const mobileNavToggle = document.getElementById("workspaceNavToggle");
+
+    if (shell && collapseButton) {
+        const compact = document.documentElement.dataset.sidebarCompact !== undefined;
+        shell.toggleAttribute("data-sidebar-compact", compact);
+        collapseButton.setAttribute("aria-expanded", String(!compact));
+        collapseButton.setAttribute("aria-label", compact ? "Expand sidebar" : "Collapse sidebar");
+
+        collapseButton.addEventListener("click", () => {
+            const nextCompact = !shell.hasAttribute("data-sidebar-compact");
+            shell.toggleAttribute("data-sidebar-compact", nextCompact);
+            document.documentElement.toggleAttribute("data-sidebar-compact", nextCompact);
+            collapseButton.setAttribute("aria-expanded", String(!nextCompact));
+            collapseButton.setAttribute("aria-label", nextCompact ? "Expand sidebar" : "Collapse sidebar");
+            try {
+                sessionStorage.setItem("socialbench-sidebar", nextCompact ? "compact" : "expanded");
+            } catch (_) {}
+        });
+    }
+
+    if (shell && mobileNavToggle) {
+        mobileNavToggle.addEventListener("click", () => {
+            const open = !shell.hasAttribute("data-navigation-open");
+            shell.toggleAttribute("data-navigation-open", open);
+            mobileNavToggle.setAttribute("aria-expanded", String(open));
+        });
+    }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+    const form = document.querySelector("[data-manual-collection]");
+    if (!form) return;
+
+    const kind = form.elements.kind;
+    const textLabel = form.querySelector("[data-manual-text-label]");
+    const commentFields = form.querySelectorAll("[data-manual-comment]");
+    function updateRecordType() {
+        const isComment = kind.value === "comment";
+        textLabel.textContent = isComment ? "Comment text" : "Post caption";
+        commentFields.forEach((field) => {
+            field.hidden = !isComment;
+            field.querySelector("input").disabled = !isComment;
+        });
+    }
+
+    kind.addEventListener("change", updateRecordType);
+    updateRecordType();
 });

@@ -1,59 +1,21 @@
+"""Inspect saved social media records without inserting a demonstration row."""
 
 import sqlite3
+from contextlib import closing
 from pathlib import Path
-from datetime import datetime, timezone
 
-db_path = Path(__file__).resolve().parent / "socialbench.db"
-connection = sqlite3.connect(db_path)
 
-try:
-    # Find an existing user to associate with the test record.
-    user = connection.execute(
-        "SELECT id FROM users LIMIT 1"
-    ).fetchone()
+def main():
+    database = Path(__file__).resolve().with_name("socialbench.db")
+    with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as connection:
+        total = connection.execute("SELECT COUNT(*) FROM social_media_data").fetchone()[0]
+        print(f"Saved social media records: {total:,}")
+        for platform, kind, count in connection.execute(
+            """SELECT platform, record_type, COUNT(*) FROM social_media_data
+               GROUP BY platform, record_type ORDER BY platform, record_type"""
+        ):
+            print(f"{platform} {kind}: {count:,}")
 
-    if user is None:
-        print("No user found. Register an account first.")
-    else:
-        cursor = connection.execute(
-            """
-            INSERT INTO social_media_data (
-                user_id, platform, competitor_name,
-                comment_text, likes, shares, views, collected_at
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                user[0],
-                "instagram",
-                "Suwarin Jinda Cafe",
-                "Test comment - database verification only",
-                5,
-                1,
-                100,
-                datetime.now(timezone.utc).isoformat(),
-            ),
-        )
 
-        record_id = cursor.lastrowid
-
-        connection.execute(
-            """
-            INSERT INTO sentiment_analysis (
-                social_media_data_id, sentiment
-            )
-            VALUES (?, ?)
-            """,
-            (record_id, "positive"),
-        )
-
-        connection.commit()
-        print("Test record inserted successfully.")
-        print("Record ID:", record_id)
-
-except sqlite3.Error as error:
-    connection.rollback()
-    print("Database test failed:", error)
-
-finally:
-    connection.close()
+if __name__ == "__main__":
+    main()

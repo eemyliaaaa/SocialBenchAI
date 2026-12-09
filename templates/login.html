@@ -1,24 +1,20 @@
 
 <!DOCTYPE html>
+{% from 'brand.html' import brand_link %}
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <meta name="theme-color" content="#762630">
     <meta name="description"
           content="Sign in to SocialBench AI for cross-platform competitor benchmarking.">
 
     <title>SocialBench AI | Sign In</title>
+    {% include 'ui_head.html' %}
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
-
-    <link rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
 
-<body>
+<body class="auth-body">
 
 <main class="auth-page">
 
@@ -35,16 +31,7 @@
                   action="{{ url_for('login') }}"
                   method="POST">
 
-                <a class="brand" href="{{ url_for('home') }}">
-                    <span class="brand-mark">
-                        <i class="fa-solid fa-chart-simple"></i>
-                    </span>
-
-                    <span>
-                        <strong>SocialBench <span>AI</span></strong>
-                        <small>Cross-Platform Competitor Benchmarking</small>
-                    </span>
-                </a>
+                {{ brand_link('home', 'auth-brand', 'Cross-platform competitor benchmarking') }}
 
                 <!-- Flask feedback messages -->
                 {% with messages = get_flashed_messages(with_categories=true) %}
@@ -52,8 +39,9 @@
                         <div class="flash-messages" role="status" aria-live="polite">
                             {% for category, message in messages %}
                                 {% if category != 'dev-reset' %}
-                                    <div class="flash-message flash-{{ category }}">
-                                        {{ message }}
+                                    <div class="ui-notice flash-message flash-{{ category }}" data-notice-tone="{{ category }}">
+                                        <i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else 'fa-circle-check' if category == 'success' else 'fa-circle-info' }}" aria-hidden="true"></i>
+                                        <span>{{ message }}</span>
                                     </div>
                                 {% endif %}
                             {% endfor %}
@@ -62,15 +50,15 @@
                 {% endwith %}
 
                 <div class="form-heading">
-                    <span class="eyebrow">WELCOME BACK</span>
-                    <h1>Sign In<span class="heading-period">.</span></h1>
-                    <p>Your social insights are waiting for you.</p>
+
+                    <h1>Sign in</h1>
+                    <p>Sign in to your SocialBench AI workspace.</p>
                 </div>
 
                 <label for="signinEmail">Email Address</label>
 
                 <div class="input-wrap">
-                    <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+                    <i class="fa-solid fa-envelope" aria-hidden="true"></i>
 
                     <input
                         id="signinEmail"
@@ -104,7 +92,7 @@
                         aria-label="Show password"
                         aria-pressed="false"
                     >
-                        <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        <i class="fa-solid fa-eye" aria-hidden="true"></i>
                     </button>
                 </div>
 
@@ -121,8 +109,8 @@
 
                 </div>
 
-                <button class="primary-btn" type="submit">
-                    <span>Sign In</span>
+                <button class="ui-action primary-btn" type="submit" data-submit-label="Signing in…">
+                    <span data-action-label>Sign In</span>
                     <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                 </button>
 
@@ -153,27 +141,32 @@
                   action="{{ url_for('register') }}"
                   method="POST">
 
-                <a class="brand" href="{{ url_for('home') }}">
-                    <span class="brand-mark">
-                        <i class="fa-solid fa-chart-simple"></i>
-                    </span>
-
-                    <span>
-                        <strong>SocialBench <span>AI</span></strong>
-                        <small>Cross-Platform Competitor Benchmarking</small>
-                    </span>
-                </a>
+                {{ brand_link('home', 'auth-brand', 'Cross-platform competitor benchmarking') }}
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="flash-messages" role="status" aria-live="polite">
+                            {% for category, message in messages %}
+                                {% if category != 'dev-reset' %}
+                                    <div class="ui-notice flash-message flash-{{ category }}" data-notice-tone="{{ category }}">
+                                        <i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else 'fa-circle-check' if category == 'success' else 'fa-circle-info' }}" aria-hidden="true"></i>
+                                        <span>{{ message }}</span>
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
 
                 <div class="form-heading">
-                    <span class="eyebrow">YOUR NEXT CHAPTER</span>
-                    <h1>Create Account<span class="heading-period">.</span></h1>
+
+                    <h1>Create an account</h1>
                     <p>Turn social conversations into meaningful insights.</p>
                 </div>
 
                 <label for="signupName">Full Name</label>
 
                 <div class="input-wrap">
-                    <i class="fa-regular fa-user" aria-hidden="true"></i>
+                    <i class="fa-solid fa-user" aria-hidden="true"></i>
 
                     <input
                         id="signupName"
@@ -190,7 +183,7 @@
                 <label for="signupEmail">Email Address</label>
 
                 <div class="input-wrap">
-                    <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+                    <i class="fa-solid fa-envelope" aria-hidden="true"></i>
 
                     <input
                         id="signupEmail"
@@ -225,21 +218,12 @@
                         aria-label="Show password"
                         aria-pressed="false"
                     >
-                        <i class="fa-regular fa-eye" aria-hidden="true"></i>
+                        <i class="fa-solid fa-eye" aria-hidden="true"></i>
                     </button>
                 </div>
 
-                <label class="terms-option">
-                    <input type="checkbox" name="terms" required>
-
-                    <span>
-                        I agree to the
-                        <a href="#" id="termsLink">Terms and Conditions</a>
-                    </span>
-                </label>
-
-                <button class="primary-btn" type="submit">
-                    <span>Create Account</span>
+                <button class="ui-action primary-btn" type="submit" data-submit-label="Creating account…">
+                    <span data-action-label>Create Account</span>
                     <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                 </button>
 
@@ -259,191 +243,17 @@
         </div>
 
 
-        <!-- ==================================
-             SLIDING BRAND PANEL
-        =================================== -->
-
-        <aside class="welcome-panel" aria-label="SocialBench AI introduction">
-
-            <!-- Decorative curved shapes -->
-            <div class="welcome-decoration decoration-one"></div>
-            <div class="welcome-decoration decoration-two"></div>
-
-            <!-- Abstract curved divider -->
-            <div class="curve-accent curve-accent-one"></div>
-            <div class="curve-accent curve-accent-two"></div>
-
-
-            <!-- SIGN IN WELCOME CONTENT -->
-
-            <div class="welcome-content welcome-signin">
-
-                <span class="welcome-label">
-                    SOCIALBENCH AI
-                </span>
-
-                <div class="welcome-symbol">
-                    <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
-                </div>
-
-                <h2>
-                    One View.<br>
-                    More <em>Insights.</em>
-                </h2>
-
-                <p>
-                    Collect, analyze and compare social media performance
-                    across multiple platforms.
-                </p>
-
-                <!-- Decorative platform icons, not login buttons -->
-                <div class="platform-orbit" aria-label="Supported social platforms">
-
-                    <span class="platform-icon platform-instagram"
-                          title="Instagram"
-                          aria-label="Instagram">
-                        <i class="fa-brands fa-instagram" aria-hidden="true"></i>
-                    </span>
-
-                    <span class="platform-icon platform-tiktok"
-                          title="TikTok"
-                          aria-label="TikTok">
-                        <i class="fa-brands fa-tiktok" aria-hidden="true"></i>
-                    </span>
-
-                    <span class="platform-icon platform-facebook"
-                          title="Facebook"
-                          aria-label="Facebook">
-                        <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
-                    </span>
-
-                </div>
-
-                <p class="platform-caption">
-                    THREE PLATFORMS. ONE CLEAR PICTURE.
-                </p>
-
-                <button
-                    type="button"
-                    class="outline-btn"
-                    data-mode="signup"
-                >
-                    <span>Get Started</span>
-                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                </button>
-
+        <aside class="welcome-panel" aria-labelledby="auth-overview-title">
+            <div class="welcome-content">
+                <div class="auth-analytics-mark" aria-hidden="true"><i class="fa-solid fa-chart-line"></i></div>
+                <h2 id="auth-overview-title">Social media benchmarking</h2>
+                <p>Compare engagement across businesses and see how customers respond to their content.</p>
+                <ul class="auth-platforms" aria-label="Supported social platforms">
+                    <li><i class="fa-brands fa-facebook-f" aria-hidden="true"></i> Facebook</li>
+                    <li><i class="fa-brands fa-instagram" aria-hidden="true"></i> Instagram</li>
+                    <li><i class="fa-brands fa-tiktok" aria-hidden="true"></i> TikTok</li>
+                </ul>
             </div>
-
-
-            <!-- SIGN UP WELCOME CONTENT -->
-
-            <div class="welcome-content welcome-signup">
-
-                <span class="welcome-label">
-                    YOUR INSIGHTS START HERE
-                </span>
-
-                <div class="welcome-symbol">
-                    <i class="fa-solid fa-seedling" aria-hidden="true"></i>
-                </div>
-
-                <h2>
-                    Nice to<br>
-                    Meet <em>You.</em>
-                </h2>
-
-                <p>
-                    Already part of SocialBench AI? Sign in and continue
-                    discovering what your audience thinks.
-                </p>
-
-                <!-- Decorative platform icons -->
-                <div class="platform-orbit" aria-label="Social media analytics">
-
-                    <span class="platform-icon platform-instagram"
-                          title="Instagram"
-                          aria-label="Instagram">
-                        <i class="fa-brands fa-instagram" aria-hidden="true"></i>
-                    </span>
-
-                    <span class="platform-icon platform-tiktok"
-                          title="TikTok"
-                          aria-label="TikTok">
-                        <i class="fa-brands fa-tiktok" aria-hidden="true"></i>
-                    </span>
-
-                    <span class="platform-icon platform-facebook"
-                          title="Facebook"
-                          aria-label="Facebook">
-                        <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
-                    </span>
-
-                </div>
-
-                <p class="platform-caption">
-                    INSIGHTFUL DATA. SMARTER DECISIONS.
-                </p>
-
-                <button
-                    type="button"
-                    class="outline-btn"
-                    data-mode="signin"
-                >
-                    <span>Sign In</span>
-                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                </button>
-
-            </div>
-
-
-            <!-- ==================================
-                 NUMBERED NAVIGATION
-            =================================== -->
-
-            <nav class="panel-navigation" aria-label="Account navigation">
-
-                <button
-                    type="button"
-                    class="panel-step active"
-                    data-panel-step="01"
-                    data-mode="signin"
-                    aria-label="01, Sign In"
-                    aria-current="step"
-                >
-                    <span>01</span>
-                    <span class="step-label">Sign In</span>
-                </button>
-
-                <button
-                    type="button"
-                    class="panel-step"
-                    data-panel-step="02"
-                    data-mode="signup"
-                    aria-label="02, Create Account"
-                >
-                    <span>02</span>
-                    <span class="step-label">Join Us</span>
-                </button>
-
-                <a
-                    class="panel-step"
-                    href="{{ url_for('forgot_password') }}"
-                    aria-label="03, Forgot Password"
-                >
-                    <span>03</span>
-                    <span class="step-label">Recover</span>
-                </a>
-
-            </nav>
-
-
-            <!-- Panel footer -->
-
-            <div class="panel-footer">
-                <span>INSIGHTFUL DATA. SMARTER DECISIONS.</span>
-                <span class="footer-dot"></span>
-            </div>
-
         </aside>
 
     </section>
@@ -453,8 +263,6 @@
     </p>
 
 </main>
-
-<script src="{{ url_for('static', filename='js/script.js') }}"></script>
 
 </body>
 </html>
