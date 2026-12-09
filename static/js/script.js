@@ -31,125 +31,36 @@ window.addEventListener("pageshow", () => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-    const authCard = document.getElementById("authCard");
-
-    if (!authCard) return;
-
-    const signinForm = document.getElementById("signinForm");
-    const signupForm = document.getElementById("signupForm");
-    const signinPanel = document.querySelector(".signin-panel");
-    const signupPanel = document.querySelector(".signup-panel");
-
-    const modeButtons = document.querySelectorAll("[data-mode]");
-
-    // ==========================================
-    // 1. SLIDING SIGN IN / SIGN UP PANEL
-    // ==========================================
-
-    function setMode(mode) {
-        const isSignup = mode === "signup";
-
-        authCard.classList.toggle("signup-active", isSignup);
-
-        [
-            [signinPanel, isSignup],
-            [signupPanel, !isSignup],
-        ].forEach(([panel, hidden]) => {
-            if (!panel) return;
-            panel.inert = hidden;
-            panel.setAttribute("aria-hidden", String(hidden));
-        });
-        signinForm?.setAttribute("aria-hidden", String(isSignup));
-        signupForm?.setAttribute("aria-hidden", String(!isSignup));
-
-        // Update the page title.
-        document.title = isSignup
-            ? "Create Account | SocialBench AI"
-            : "Sign In | SocialBench AI";
-    }
-
-    // Attach all Sign In / Sign Up controls.
-    modeButtons.forEach((button) => {
+    document.querySelectorAll("[data-auth-password-toggle]").forEach((button) => {
+        const field = document.getElementById(button.dataset.authPasswordToggle);
+        if (!field) return;
+        const label = field.labels[0].textContent.toLowerCase();
+        button.hidden = false;
         button.addEventListener("click", () => {
-            const mode = button.dataset.mode;
-
-            if (mode === "signin" || mode === "signup") {
-                setMode(mode);
-                const activeForm = mode === "signup" ? signupForm : signinForm;
-                activeForm?.querySelector("input:not([type=hidden])")?.focus({ preventScroll: true });
-            }
+            const show = field.type === "password";
+            field.type = show ? "text" : "password";
+            button.textContent = show ? "Hide" : "Show";
+            button.setAttribute("aria-label", (show ? "Hide " : "Show ") + label);
         });
     });
 
-    // Initial state, including Flask redirects with ?mode=signup.
-    const initialMode = new URLSearchParams(
-        window.location.search
-    ).get("mode");
-
-    setMode(initialMode === "signup" ? "signup" : "signin");
-
-
-    // ==========================================
-    // 2. SHOW / HIDE PASSWORD
-    // ==========================================
-
-    document.querySelectorAll(".password-toggle").forEach((button) => {
-        button.addEventListener("click", () => {
-            const input = document.getElementById(
-                button.dataset.target
-            );
-
-            const icon = button.querySelector("i");
-
-            if (!input || !icon) return;
-
-            const isPassword = input.type === "password";
-
-            input.type = isPassword ? "text" : "password";
-
-            icon.classList.toggle("fa-eye", !isPassword);
-            icon.classList.toggle("fa-eye-slash", isPassword);
-
-            button.setAttribute(
-                "aria-label",
-                isPassword ? "Hide password" : "Show password"
-            );
-
-            button.setAttribute(
-                "aria-pressed",
-                String(isPassword)
-            );
-        });
-    });
-
-
-    const supportsPointer = window.matchMedia(
-        "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)"
-    ).matches;
-
-    if (supportsPointer) {
-        authCard.addEventListener("pointermove", (event) => {
-            const bounds = authCard.getBoundingClientRect();
-
-            const x = (event.clientX - bounds.left) / bounds.width;
-            const y = (event.clientY - bounds.top) / bounds.height;
-
-            authCard.style.setProperty(
-                "--pointer-x",
-                `${x * 100}%`
-            );
-
-            authCard.style.setProperty(
-                "--pointer-y",
-                `${y * 100}%`
-            );
-        });
-
-        authCard.addEventListener("pointerleave", () => {
-            authCard.style.setProperty("--pointer-x", "50%");
-            authCard.style.setProperty("--pointer-y", "50%");
-        });
+    const resetPasswordForm = document.getElementById("resetPasswordForm");
+    if (resetPasswordForm) {
+        const newPass = resetPasswordForm.elements.password;
+        const confirmPass = resetPasswordForm.elements.confirm_password;
+        if (newPass && confirmPass) {
+            const syncValidity = () => {
+                confirmPass.setCustomValidity(
+                    confirmPass.value && confirmPass.value !== newPass.value
+                        ? "The passwords do not match."
+                        : ""
+                );
+            };
+            newPass.addEventListener("input", syncValidity);
+            confirmPass.addEventListener("input", syncValidity);
+        }
     }
+
 });
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -243,32 +154,246 @@ document.addEventListener("DOMContentLoaded", () => {
             } catch (_) {}
         });
     }
+});
 
-    if (shell && mobileNavToggle) {
-        mobileNavToggle.addEventListener("click", () => {
-            const open = !shell.hasAttribute("data-navigation-open");
-            shell.toggleAttribute("data-navigation-open", open);
-            mobileNavToggle.setAttribute("aria-expanded", String(open));
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("[data-manual-collection]").forEach((form) => {
+        const kind = form.elements.kind;
+        const textLabel = form.querySelector("[data-manual-text-label]");
+        const commentFields = form.querySelectorAll("[data-manual-comment]");
+        function updateRecordType() {
+            const isComment = kind.value === "comment";
+            textLabel.textContent = isComment ? "Comment text" : "Post caption";
+            commentFields.forEach((field) => {
+                field.hidden = !isComment;
+                field.querySelector("input").disabled = !isComment;
+            });
+        }
+
+        function updatePlatformHint() {
+            const platform = { facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok" }[form.elements.platform.value];
+            form.elements.post_url.placeholder = platform ? "Link to the " + platform + " post or video" : "Link to the post or video";
+        }
+
+        kind.addEventListener("change", updateRecordType);
+        form.querySelectorAll("[name=platform]").forEach((option) => option.addEventListener("change", updatePlatformHint));
+        form.addEventListener("reset", () => requestAnimationFrame(() => {
+            updateRecordType();
+            updatePlatformHint();
+        }));
+        updateRecordType();
+        updatePlatformHint();
+    });
+
+    const detailDialog = document.getElementById("workspaceRecordDialog");
+    if (detailDialog) {
+        const content = detailDialog.querySelector("[data-record-detail-content]");
+        document.querySelectorAll("[data-record-detail]").forEach((button) => {
+            button.addEventListener("click", () => {
+                const template = document.getElementById(button.dataset.recordDetail);
+                content.replaceChildren(template.content.cloneNode(true));
+                detailDialog.showModal();
+            });
         });
     }
 });
 
+
 document.addEventListener("DOMContentLoaded", () => {
-    const form = document.querySelector("[data-manual-collection]");
+    const form = document.getElementById("dashboardFilterForm");
     if (!form) return;
 
-    const kind = form.elements.kind;
-    const textLabel = form.querySelector("[data-manual-text-label]");
-    const commentFields = form.querySelectorAll("[data-manual-comment]");
-    function updateRecordType() {
-        const isComment = kind.value === "comment";
-        textLabel.textContent = isComment ? "Comment text" : "Post caption";
-        commentFields.forEach((field) => {
-            field.hidden = !isComment;
-            field.querySelector("input").disabled = !isComment;
-        });
+    const range = form.elements.range;
+    const start = form.elements.start;
+    const end = form.elements.end;
+    const zone = form.elements.tz;
+    const dialog = document.getElementById("customDatePopup");
+    const trigger = document.getElementById("customDateTrigger");
+    const previous = document.getElementById("calendarPrevMonth");
+    const next = document.getElementById("calendarNextMonth");
+    const heading = document.getElementById("calendarMonthTitle");
+    const days = document.getElementById("calendarDays");
+    const selection = document.getElementById("calendarSelectionLabel");
+    const apply = document.getElementById("calendarApply");
+    const presets = [...dialog.querySelectorAll("[data-preset]")];
+    const error = document.getElementById("dashboardDateFilterError");
+    const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (localZone) zone.value = localZone;
+
+    // UTC is used only to represent civil dates for safe day and month arithmetic.
+    // The current date starts from the user's local calendar.
+    const civilDay = (year, month, day) => {
+        const value = new Date(0);
+        value.setUTCFullYear(year, month, day);
+        return value;
+    };
+    const civilToday = () => {
+        const now = new Date();
+        return civilDay(now.getFullYear(), now.getMonth(), now.getDate());
+    };
+    const key = (date) => date.toISOString().slice(0, 10);
+    function parseDay(value) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+        const [year, month, day] = value.split("-").map(Number);
+        if (!year) return null;
+        const date = civilDay(year, month - 1, day);
+        return key(date) === value ? date : null;
+    }
+    const firstOfMonth = (date, offset = 0) => civilDay(date.getUTCFullYear(), date.getUTCMonth() + offset, 1);
+    const moveDay = (date, offset) => civilDay(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + offset);
+    const monthLabel = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+    const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+    function formatDate(value) {
+        const [year, month, day] = key(value).split("-");
+        if (document.body.dataset.dateFormat === "YYYY-MM-DD") return `${year}-${month}-${day}`;
+        if (document.body.dataset.dateFormat === "MM/DD/YYYY") return `${month}/${day}/${year}`;
+        return `${day}/${month}/${year}`;
     }
 
-    kind.addEventListener("change", updateRecordType);
-    updateRecordType();
+    let draftStart;
+    let draftEnd;
+    let draftPreset;
+    let month;
+
+    function renderCalendar(focusDay) {
+        const today = key(civilToday());
+        const low = draftStart && key(draftStart);
+        const high = draftEnd && key(draftEnd);
+        const prefix = key(month).slice(0, 7);
+        const tabDay = focusDay || [low, today].find((value) => value?.startsWith(prefix)) || key(month);
+        const firstCell = moveDay(month, -month.getUTCDay());
+        const monthLength = moveDay(firstOfMonth(month, 1), -1).getUTCDate();
+        const cells = Math.ceil((month.getUTCDay() + monthLength) / 7) * 7;
+        heading.textContent = monthLabel.format(month);
+        days.replaceChildren();
+        for (let offset = 0; offset < cells; offset++) {
+            const date = moveDay(firstCell, offset);
+            const value = key(date);
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "custom-calendar-day";
+            button.dataset.date = value;
+            button.textContent = date.getUTCDate();
+            button.tabIndex = value === tabDay ? 0 : -1;
+            button.setAttribute("aria-label", dayLabel.format(date));
+            button.setAttribute("aria-pressed", String(Boolean(low && (value === low || (high && value >= low && value <= high)))));
+            button.classList.toggle("outside-month", date.getUTCMonth() !== month.getUTCMonth());
+            button.classList.toggle("range-start", value === low);
+            button.classList.toggle("range-end", value === high);
+            button.classList.toggle("in-range", Boolean(low && high && value > low && value < high));
+            if (value === today) {
+                button.classList.add("today");
+                button.setAttribute("aria-current", "date");
+            }
+            days.append(button);
+            if (focusDay === value) button.focus();
+        }
+        presets.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.preset === draftPreset)));
+        selection.textContent = draftEnd
+            ? `${formatDate(draftStart)} – ${formatDate(draftEnd)}`
+            : draftStart ? "From " + formatDate(draftStart) + " · choose an end date"
+                : "Choose a start and end date";
+        apply.disabled = !draftEnd;
+        previous.disabled = month.getUTCFullYear() === 1 && month.getUTCMonth() === 0;
+        next.disabled = month.getUTCFullYear() === 9999 && month.getUTCMonth() === 11;
+    }
+
+    function presetDates(preset) {
+        const today = civilToday();
+        if (preset === "month") return [firstOfMonth(today), today];
+        return [moveDay(today, preset === "today" ? 0 : 1 - Number(preset)), today];
+    }
+
+    function openCalendar() {
+        if (dialog.open) return;
+        draftPreset = presets.some((button) => button.dataset.preset === range.value) ? range.value : "";
+        [draftStart, draftEnd] = draftPreset
+            ? presetDates(draftPreset)
+            : range.value === "custom" ? [parseDay(start.value), parseDay(end.value)] : [null, null];
+        month = firstOfMonth(draftStart || civilToday());
+        renderCalendar();
+        dialog.showModal();
+        trigger.setAttribute("aria-expanded", "true");
+    }
+
+    trigger.addEventListener("click", openCalendar);
+    dialog.addEventListener("close", () => trigger.setAttribute("aria-expanded", "false"));
+    document.getElementById("calendarCancel").addEventListener("click", () => dialog.close());
+    previous.addEventListener("click", () => {
+        month = firstOfMonth(month, -1);
+        renderCalendar();
+    });
+    next.addEventListener("click", () => {
+        month = firstOfMonth(month, 1);
+        renderCalendar();
+    });
+    presets.forEach((button) => button.addEventListener("click", () => {
+        draftPreset = button.dataset.preset;
+        [draftStart, draftEnd] = presetDates(draftPreset);
+        month = firstOfMonth(draftEnd);
+        renderCalendar();
+    }));
+
+    days.addEventListener("click", (event) => {
+        const date = parseDay(event.target.closest("[data-date]")?.dataset.date || "");
+        if (!date) return;
+        if (!draftStart || draftEnd) {
+            draftStart = date;
+            draftEnd = null;
+        } else {
+            [draftStart, draftEnd] = date < draftStart ? [date, draftStart] : [draftStart, date];
+        }
+        draftPreset = "";
+        month = firstOfMonth(date);
+        renderCalendar(key(date));
+    });
+
+    days.addEventListener("keydown", (event) => {
+        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+        if (!step) return;
+        const previousDay = parseDay(event.target.dataset.date || "");
+        if (!previousDay) return;
+        const date = moveDay(previousDay, step);
+        if (date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) return;
+        event.preventDefault();
+        month = firstOfMonth(date);
+        renderCalendar(key(date));
+    });
+
+    apply.addEventListener("click", () => {
+        if (!draftStart || !draftEnd || draftStart > draftEnd) return;
+        start.value = key(draftStart);
+        end.value = key(draftEnd);
+        // Presets in the calendar commit the exact highlighted dates.
+        range.value = "custom";
+        dialog.close();
+        form.requestSubmit();
+    });
+
+    let committedRange = range.value;
+    range.addEventListener("change", () => {
+        error.hidden = true;
+        if (range.value === "custom") {
+            range.value = committedRange;
+            openCalendar();
+        } else {
+            committedRange = range.value;
+        }
+    });
+
+    form.addEventListener("submit", (event) => {
+        if (range.value === "custom" && (!parseDay(start.value) || !parseDay(end.value) || start.value > end.value)) {
+            event.preventDefault();
+            error.hidden = false;
+            error.textContent = "Choose a valid start and end date.";
+            openCalendar();
+        }
+    });
+
+    // A saved relative default needs the viewer's timezone even on the first visit.
+    if (localZone && !form.dataset.timeZone && ["today", "7", "30", "month"].includes(range.value)) {
+        const url = new URL(location.href);
+        url.searchParams.set("tz", localZone);
+        location.replace(url);
+    }
 });

@@ -1,0 +1,314 @@
+{% macro record_date(value) -%}
+    {% if value %}<time datetime="{{ value }}" data-user-date="{{ value[:10] }}">{{ value[:10] }}</time>{% else %}—{% endif %}
+{%- endmacro %}
+{% set group = 'competitors' if manage_competitors else 'main' %}
+{% set upload_title = 'Upload Competitor Dataset' if manage_competitors else 'Upload Main Business Dataset' %}
+{% set overview_title = 'Competitor Data Coverage' if manage_competitors else 'Main Business Collection Overview' %}
+{% set records_title = 'Saved Competitor Records' if manage_competitors else 'Saved Social Media Records' %}
+{% set business_label = collection_business|business_label if collection_business else 'All competitors' %}
+{% set records_url = url_for(collection_endpoint, _anchor='saved-records', **collection_analytics_args) %}
+
+<div class="collection-workspace">
+    <div id="collection-feedback" class="collection-notices" aria-live="polite">
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+        <p class="ui-notice" data-notice-tone="{{ category }}" {% if category == 'error' %}role="alert"{% endif %}>
+            <i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else 'fa-circle-check' if category == 'success' else 'fa-circle-info' }}" aria-hidden="true"></i>{{ message }}
+        </p>
+        {% endfor %}
+    </div>
+
+    {% if manage_competitors %}
+    <form class="panel workspace-competitor-picker" method="get" action="{{ url_for(collection_endpoint, _anchor='competitor-data') }}">
+        {% for key, value in collection_analytics_args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <label class="manual-field"><span>Competitor</span>
+            <select name="record_business">
+                <option value="">All competitors</option>
+                {% for name in collection_businesses %}
+                <option value="{{ name }}"{% if name == collection_business %} selected{% endif %}>{{ name|business_label }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button class="ui-action secondary-button" type="submit">View records</button>
+    </form>
+    {% endif %}
+
+    <section class="panel workspace-panel workspace-upload" id="dataset-upload" aria-labelledby="csvUploadTitle">
+        <div class="panel-heading workspace-panel-heading">
+            <div class="workspace-heading-lockup">
+                <span class="workspace-panel-icon" aria-hidden="true"><i class="fa-solid fa-file-csv"></i></span>
+                <div>
+                    <h2 id="csvUploadTitle">{{ upload_title }}</h2>
+                    <p>{{ 'Associate each row with its competitor using the business_name column.' if manage_competitors else main_business ~ ' · Facebook, Instagram and TikTok' }}</p>
+                </div>
+            </div>
+            <a class="ui-action secondary-button" href="{{ url_for('download_csv_template') }}">
+                <i class="fa-solid fa-download" aria-hidden="true"></i> CSV template
+            </a>
+        </div>
+
+        <form action="{{ url_for(collection_endpoint, **collection_mutation_args) }}" method="post" enctype="multipart/form-data"
+              id="csvImportForm-{{ group }}" data-import-form class="workspace-upload-form"
+              data-preview-url="{{ url_for('preview_competitor_import' if manage_competitors else 'preview_collection_import') }}">
+            <input type="hidden" name="dataset_group" value="{{ group }}">
+            <input type="hidden" name="action" value="import_file">
+            {% if manage_competitors %}
+            <label class="manual-field upload-business-field"><span>CSV business</span>
+                <select name="upload_business" data-upload-business>
+                    <option value="">Read competitor name from CSV</option>
+                    {% for name in collection_businesses %}
+                    <option value="{{ name }}"{% if name == collection_business %} selected{% endif %}>{{ name|business_label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            {% endif %}
+            <div class="workspace-upload-layout">
+                <label class="workspace-drop" data-csv-drop for="workspace-csv">
+                    <input class="sr-only" type="file" id="workspace-csv" name="data_file" accept=".csv,text/csv"
+                           data-import-file aria-describedby="csv-file-hint" required>
+                    <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+                    <strong data-file-name>Drop a CSV here</strong>
+                    <span>Browse files</span>
+                </label>
+                <div class="workspace-upload-controls">
+                    <p id="csv-file-hint">UTF-8 CSV · up to 5 MB. Keep the template headings and leave unavailable values blank.</p>
+                    <div class="workspace-action-row">
+                        <button class="ui-action secondary-button" type="button" data-preview-import disabled>Preview file</button>
+                        <button class="ui-action primary-button" type="submit" data-import-submit data-submit-label="Importing…" disabled>
+                            <i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i> <span data-action-label>Import CSV</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <progress class="csv-import-progress" data-import-progress hidden aria-label="Import in progress"></progress>
+            <div class="collection-import-preview" data-import-preview aria-live="polite" hidden></div>
+        </form>
+    </section>
+
+    <section class="panel workspace-panel" id="manual-collection" aria-labelledby="manual-entry-title">
+        <div class="panel-heading workspace-panel-heading">
+            <div class="workspace-heading-lockup">
+                <span class="workspace-panel-icon" aria-hidden="true"><i class="fa-solid fa-pen-to-square"></i></span>
+                <div><h2 id="manual-entry-title">{{ 'Edit Social Media Record' if editable else 'Manual Social Media Collection' }}</h2>
+                    <p>{{ 'Changes apply to this saved record.' if editable else 'Choose a platform and enter the details available to you.' }}</p></div>
+            </div>
+        </div>
+
+        <form data-manual-collection action="{{ collection_form_action }}" method="post" class="manual-entry-form workspace-manual-form">
+            <input type="hidden" name="action" value="save_manual">
+            <input type="hidden" name="csrf_token" value="{{ collection_csrf_token }}">
+            {% if editable or not manage_competitors %}
+            <input type="hidden" name="business_name" value="{{ editable.business_name if editable else main_business }}">
+            {% else %}
+            <label class="manual-field upload-business-field"><span>Business</span>
+                <select name="business_name" required>
+                    <option value="">Choose a competitor</option>
+                    {% for name in collection_businesses %}
+                    <option value="{{ name }}"{% if name == form_values.get('business_name') %} selected{% endif %}>{{ name|business_label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            {% endif %}
+            <fieldset class="workspace-platform-picker">
+                <legend>Platform</legend>
+                <div class="workspace-platform-grid">
+                    {% for key, name in platform_labels.items() %}
+                    <label>
+                        <input type="radio" name="platform" value="{{ key }}" required
+                               {% if key == (form_values.get('platform') or 'facebook') %}checked{% endif %}>
+                        <i class="fa-brands fa-{{ key }}" aria-hidden="true"></i>{{ name }}
+                    </label>
+                    {% endfor %}
+                </div>
+            </fieldset>
+
+            {% set is_comment = form_values.get('kind') == 'comment' %}
+            {% set field_value = form_values.get %}
+            <div class="workspace-form-grid">
+                <label class="manual-field"><span>Data type</span>
+                    <select name="kind">
+                        <option value="post"{% if not is_comment %} selected{% endif %}>Post</option>
+                        <option value="comment"{% if is_comment %} selected{% endif %}>Comment</option>
+                    </select>
+                </label>
+                <label class="manual-field"><span>Account name</span>
+                    <input name="account_name" maxlength="150" value="{{ field_value('account_name') or '' }}" placeholder="Business profile name">
+                </label>
+                <label class="manual-field workspace-field-wide"><span>Post URL</span>
+                    <input name="post_url" type="url" maxlength="1000" value="{{ field_value('post_url') or '' }}" placeholder="Link to the post or video">
+                </label>
+                <label class="manual-field workspace-field-wide">
+                    <span data-manual-text-label>{{ 'Comment text' if is_comment else 'Post caption' }}</span>
+                    <textarea name="text" rows="3" maxlength="5000" placeholder="Enter the content as published">{{ field_value('text') or '' }}</textarea>
+                </label>
+            </div>
+            <details class="manual-optional"{% if editable or request.method == 'POST' %} open{% endif %}>
+                <summary>Publication dates, IDs and engagement <span>Optional</span></summary>
+                <div class="workspace-form-grid">
+                    <label class="manual-field"><span>Post publication date</span><input name="post_published_at" type="date" value="{{ field_value('post_published_at') or '' }}"></label>
+                    <label class="manual-field" data-manual-comment{% if not is_comment %} hidden{% endif %}><span>Comment publication date</span><input name="comment_published_at" type="date" value="{{ field_value('comment_published_at') or '' }}"></label>
+                    <label class="manual-field"><span>Post ID</span><input name="post_id" maxlength="512" value="{{ field_value('post_id') or '' }}"></label>
+                    <label class="manual-field" data-manual-comment{% if not is_comment %} hidden{% endif %}><span>Comment ID</span><input name="comment_id" maxlength="512" value="{{ field_value('comment_id') or '' }}"></label>
+                    {% for metric in ('likes', 'shares', 'views') %}
+                    <label class="manual-field"><span>{{ metric|title }}</span>
+                        <input name="{{ metric }}" type="number" min="0" step="1" value="{{ field_value(metric) if field_value(metric) is not none else '' }}">
+                    </label>
+                    {% endfor %}
+                </div>
+            </details>
+            <div class="manual-entry-actions">
+                <span>{% if editable %}Collected {{ record_date(editable.collected_at) }}{% else %}Collection time is recorded when you save.{% endif %}</span>
+                {% if editable %}
+                <a class="ui-action secondary-button" href="{{ url_for(collection_endpoint, _anchor='saved-records', **collection_mutation_args) }}">Cancel</a>
+                {% else %}<button class="ui-action secondary-button" type="reset">Reset</button>{% endif %}
+                <button class="ui-action primary-button" type="submit" data-submit-label="Saving…">
+                    <i class="fa-solid fa-check" aria-hidden="true"></i><span data-action-label>{{ 'Save changes' if editable else 'Save record' }}</span>
+                </button>
+            </div>
+        </form>
+    </section>
+
+    <section class="panel workspace-panel" id="collection-overview" aria-labelledby="collection-overview-title">
+        <div class="panel-heading workspace-panel-heading">
+            <div><h2 id="collection-overview-title">{{ overview_title }}</h2><p>{{ business_label }} · all saved records in this business scope</p></div>
+        </div>
+        <dl class="workspace-overview-grid">
+            {% for key, label, icon in [
+                ('posts', 'Total Posts', 'fa-layer-group'), ('comments', 'Total Comments', 'fa-comments'),
+                ('facebook', 'Facebook Records', 'fa-globe'), ('instagram', 'Instagram Records', 'fa-camera'),
+                ('tiktok', 'TikTok Records', 'fa-video'), ('likes', 'Total Likes', 'fa-heart'),
+                ('shares', 'Total Shares', 'fa-share-nodes'), ('views', 'Total Views', 'fa-eye')] %}
+            <div><dt><i class="fa-solid {{ icon }}" aria-hidden="true"></i> {{ label }}</dt>
+                <dd>{{ '{:,}'.format(collection_overview[key]) if collection_overview[key] is not none else '—' }}</dd></div>
+            {% endfor %}
+        </dl>
+        <div class="workspace-coverage-grid">
+            <div>
+                <h3>Records by platform</h3>
+                {% if collection_overview.records %}
+                <div class="workspace-coverage-chart">
+                    <canvas id="collectionCoverageChart" role="img" aria-label="Saved records by platform"
+                        data-labels='{{ platform_labels.values()|list|tojson }}'
+                        data-values='{{ [collection_overview.facebook, collection_overview.instagram, collection_overview.tiktok]|tojson }}'></canvas>
+                </div>
+                {% else %}<p class="overview-inline-empty">Platform distribution appears after records are saved.</p>{% endif %}
+            </div>
+            <div>
+                <h3>Data quality</h3>
+                <dl class="workspace-quality">
+                    <div><dt>Total records</dt><dd>{{ '{:,}'.format(collection_overview.records) }}</dd></div>
+                    <div><dt>Missing publication date</dt><dd>{{ '{:,}'.format(collection_overview.missing_dates) }}</dd></div>
+                    <div><dt>Latest saved data</dt>
+                        <dd>{% if collection_overview.last_saved %}<time data-user-datetime="{{ collection_overview.last_saved }}">{{ collection_overview.last_saved }}</time>{% else %}—{% endif %}</dd></div>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <section class="panel workspace-panel" id="saved-records" aria-labelledby="saved-records-title">
+        <div class="panel-heading workspace-panel-heading">
+            <div><h2 id="saved-records-title">{{ records_title }}</h2>
+                <p>{{ '{:,}'.format(collection_record_total) }} matching {{ 'record' if collection_record_total == 1 else 'records' }} · {{ business_label }}</p></div>
+        </div>
+
+        <form method="get" action="{{ records_url }}" class="workspace-record-filters">
+            {% for key, value in collection_analytics_args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+            {% if manage_competitors %}<input type="hidden" name="record_business" value="{{ collection_business }}">{% endif %}
+            <div class="workspace-record-filter-grid">
+                <label class="manual-field workspace-record-search"><span>Search records</span>
+                    <input name="{{ record_prefix }}q" type="search" maxlength="200" value="{{ collection_filters.q }}" placeholder="Caption, comment or account"></label>
+                <label class="manual-field"><span>Platform</span><select name="{{ record_prefix }}platform">
+                    <option value="">All platforms</option>
+                    {% for key, name in platform_labels.items() %}
+                    <option value="{{ key }}"{% if key == collection_filters.platform %} selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                </select></label>
+                <label class="manual-field"><span>Data type</span><select name="{{ record_prefix }}kind">
+                    <option value="">Posts and comments</option>
+                    {% for kind in ('post', 'comment') %}<option value="{{ kind }}"{% if kind == collection_filters.kind %} selected{% endif %}>{{ kind|title }}s</option>{% endfor %}
+                </select></label>
+                <label class="manual-field"><span>Sentiment</span><select name="{{ record_prefix }}sentiment">
+                    <option value="">All sentiment</option>
+                    {% for label in ('positive', 'negative', 'neutral', 'unanalysed') %}
+                    <option value="{{ label }}"{% if label == collection_filters.sentiment %} selected{% endif %}>{{ label|title }}</option>
+                    {% endfor %}
+                </select></label>
+                {% for key, name in [('published_from', 'Published from'), ('published_to', 'Published through'), ('from_date', 'Collected from'), ('to_date', 'Collected through')] %}
+                <label class="manual-field"><span>{{ name }}</span><input type="date" name="{{ record_prefix }}{{ key }}" value="{{ collection_filters[key] }}"></label>
+                {% endfor %}
+            </div>
+            <div class="manual-entry-actions">
+                <label class="manual-page-size">Records per page <select name="{{ record_prefix }}page_size">
+                    {% for size in (10, 25, 50) %}<option value="{{ size }}"{% if collection_page_size == size %} selected{% endif %}>{{ size }}</option>{% endfor %}
+                </select></label>
+                {% set reset_args = dict(collection_analytics_args, record_business=collection_business) if manage_competitors else collection_analytics_args %}
+                <a class="ui-action secondary-button" href="{{ url_for(collection_endpoint, _anchor='saved-records', **reset_args) }}">Clear filters</a>
+                <button class="ui-action primary-button" type="submit">Apply filters</button>
+            </div>
+        </form>
+
+        {% if collection_records %}
+        <div class="collection-table-wrap" tabindex="0" role="region" aria-label="Saved social media records">
+            <table class="ui-data-table collection-table workspace-record-table">
+                <thead><tr><th scope="col">Platform / type</th><th scope="col">{{ 'Competitor / account' if manage_competitors else 'Account' }}</th><th scope="col">Content</th><th scope="col">Engagement</th><th scope="col">Published / collected</th><th scope="col">Actions</th></tr></thead>
+                <tbody>
+                    {% for record in collection_records %}
+                    {% set content = (record.post_caption or record.comment_text) if record.record_type == 'post' else record.comment_text %}
+                    <tr class="collection-comment-row">
+                        <td><strong>{{ platform_labels[record.platform] }}</strong>
+                            <small>{{ record.record_type|title }} · {{ 'Manual' if record.source_type == 'manual' else 'CSV import' if record.source_type == 'csv_import' else 'Collected' }}</small></td>
+                        <td>{% if manage_competitors %}<strong>{{ record.business_name|business_label }}</strong>{% endif %}
+                            <small>{{ record.account_name or '—' }}</small></td>
+                        <td class="workspace-record-content">{{ (content|truncate(115, true)) if content else '—' }}
+                            {% if record.post_link %}<small><a href="{{ record.post_link }}" target="_blank" rel="noopener noreferrer">Open post</a></small>{% endif %}
+                            {% if record.sentiment %}<small><span class="sentiment-label sentiment-{{ record.sentiment }}">{{ record.sentiment|title }}</span></small>
+                            {% elif content %}<small>Sentiment pending</small>{% endif %}
+                        </td>
+                        <td>{% for metric in ('likes', 'shares', 'views') %}
+                            <small>{{ metric|title }} {{ '{:,}'.format(record[metric]) if record[metric] is not none else '—' }}</small>
+                            {% endfor %}</td>
+                        <td><small>Published {{ record_date(record.published_at) }}</small><small>Collected {{ record_date(record.collected_at) }}</small></td>
+                        <td>
+                            <div class="manual-record-actions">
+                                <button class="collection-action-btn" type="button" data-record-detail="record-content-{{ record.id }}" aria-label="View {{ record.record_type }} details" title="View details"><i class="fa-solid fa-eye" aria-hidden="true"></i></button>
+                                <a class="collection-action-btn edit-comment-btn" href="{{ url_for('edit_competitor_record' if manage_competitors else 'edit_collected_comment', record_id=record.id, _anchor='manual-collection', **collection_mutation_args) }}" aria-label="Edit {{ record.record_type }}" title="Edit"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
+                                <form method="post" action="{{ url_for('delete_competitor_record' if manage_competitors else 'delete_collected_comment', comment_id=record.id, **collection_mutation_args) }}" onsubmit="return confirm('Permanently delete this social media record?');">
+                                    <input type="hidden" name="csrf_token" value="{{ collection_csrf_token }}">
+                                    <button class="collection-action-btn delete-comment-btn" type="submit" aria-label="Delete {{ record.record_type }}" title="Delete"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+                                </form>
+                            </div>
+                            <template id="record-content-{{ record.id }}">
+                                <p class="record-detail-meta">{{ record.business_name|business_label }} · {{ platform_labels[record.platform] }} · {{ record.record_type|title }}</p>
+                                <p class="record-detail-copy">{{ content or 'No published text was saved for this record.' }}</p>
+                                {% if record.post_link %}<a href="{{ record.post_link }}" target="_blank" rel="noopener noreferrer">Open original post</a>{% endif %}
+                            </template>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <nav class="manual-pagination" aria-label="Saved record pages">
+            <span>Page {{ collection_page }} of {{ collection_total_pages }}</span>
+            {% if collection_page > 1 %}
+            <a class="ui-action secondary-button" href="{{ url_for(collection_endpoint, _anchor='saved-records', **dict(collection_mutation_args, **{(record_prefix ~ 'page'): collection_page - 1})) }}">Previous</a>
+            {% endif %}
+            {% if collection_page < collection_total_pages %}
+            <a class="ui-action secondary-button" href="{{ url_for(collection_endpoint, _anchor='saved-records', **dict(collection_mutation_args, **{(record_prefix ~ 'page'): collection_page + 1})) }}">Next</a>
+            {% endif %}
+        </nav>
+        <dialog class="workspace-record-dialog" id="workspaceRecordDialog" aria-labelledby="workspace-record-dialog-title">
+            <div class="workspace-panel-heading">
+                <h2 id="workspace-record-dialog-title">Record details</h2>
+                <form method="dialog"><button type="submit" class="ui-action secondary-button" autofocus>Close</button></form>
+            </div>
+            <div data-record-detail-content></div>
+        </dialog>
+        {% else %}
+        <div class="empty-collection workspace-record-empty">
+            <i class="fa-solid fa-inbox" aria-hidden="true"></i>
+            <strong>{{ 'No records match these filters.' if collection_overview.records else 'No social media records yet.' }}</strong>
+            <p>{{ 'Try a wider date range or clear a filter.' if collection_overview.records else 'Upload a CSV or add a social media record above.' }}</p>
+        </div>
+        {% endif %}
+    </section>
+</div>

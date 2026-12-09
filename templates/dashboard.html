@@ -18,7 +18,7 @@
         // The navigation still works when browser storage is unavailable.
     }
     </script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
     <script>
     const chartTheme = (() => {
         const styles = getComputedStyle(document.documentElement);
@@ -30,6 +30,8 @@
             Chart.defaults.color = palette.text;
             Chart.defaults.borderColor = palette.border;
         }
+        palette.sentiment = { positive: palette.blue, neutral: palette.purple, negative: palette.pink };
+        palette.business = [palette.blue, palette.pink, palette.purple];
         return palette;
     })();
     </script>
@@ -47,6 +49,84 @@
     <div class="workspace-content">
         {{ workspace_header() }}
     <main class="dashboard-main" id="main-content">
+
+        {% macro publication_filters(endpoint, filters, businesses, platforms, error, sentiment=false, preserve=none) %}
+        <form class="panel analytics-filters" method="get" action="{{ url_for(endpoint) }}">
+            {% if preserve %}{% for key, value in preserve.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{% endif %}
+            <label class="manual-field"><span>Business</span>
+                <select name="business">
+                    <option value="">All businesses</option>
+                    {% for name in businesses %}
+                    <option value="{{ name }}"{% if name == filters.business %} selected{% endif %}>{{ name|business_label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label class="manual-field"><span>Platform</span>
+                <select name="platform"><option value="">All platforms</option>
+                    {% for key, label in platforms.items() %}
+                    <option value="{{ key }}"{% if key == filters.platform %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            {% if sentiment %}
+            <label class="manual-field"><span>Content type</span>
+                <select name="kind"><option value="comment">Customer comments</option>
+                    <option value="post"{% if filters.kind == 'post' %} selected{% endif %}>Post captions</option>
+                </select>
+            </label>
+            {% endif %}
+            <label class="manual-field"><span>Published from</span><input type="date" name="start" value="{{ filters.start }}"></label>
+            <label class="manual-field"><span>Published through</span><input type="date" name="end" value="{{ filters.end }}"></label>
+            <div class="analytics-filter-actions">
+                <button class="ui-action primary-button" type="submit">Apply filters</button>
+                <a class="ui-action secondary-button" href="{{ url_for(endpoint, **(preserve or {})) }}">Reset</a>
+            </div>
+            {% if error %}<p class="ui-notice csv-feedback-error" role="alert">{{ error }}</p>{% endif %}
+        </form>
+        {% endmacro %}
+
+        {% macro sentiment_history(timeline) %}
+        <article class="panel shared-analytics-panel">
+            <div class="panel-heading"><div><h2>Sentiment trend</h2><p>Analysed items by publication date</p></div></div>
+            {% if timeline %}
+            <div class="shared-chart-frame">
+                <canvas data-sentiment-history='{{ timeline|tojson }}' role="img" aria-label="Sentiment trend by publication date"></canvas>
+            </div>
+            <details class="analytics-chart-details">
+                <summary>View trend data</summary>
+                <div class="collection-table-wrap">
+                    <table class="ui-data-table collection-table">
+                        <thead><tr><th scope="col">Publication date</th><th scope="col">Positive</th><th scope="col">Negative</th><th scope="col">Neutral</th></tr></thead>
+                        <tbody>{% for row in timeline %}
+                        <tr><th scope="row">{{ row.date }}</th><td>{{ row.positive }}</td><td>{{ row.negative }}</td><td>{{ row.neutral }}</td></tr>
+                        {% endfor %}</tbody>
+                    </table>
+                </div>
+            </details>
+            {% else %}<p class="overview-inline-empty">No analysed items with publication dates in this view.</p>{% endif %}
+        </article>
+        {% endmacro %}
+
+        {% macro sentiment_business_comparison(rows) %}
+        <article class="panel shared-analytics-panel">
+            <div class="panel-heading"><div><h2>Sentiment comparison</h2><p>Share of analysed items for each business</p></div></div>
+            {% if rows|selectattr('total')|list %}
+            <div class="shared-chart-frame">
+                <canvas data-sentiment-comparison='{{ rows|tojson }}' role="img" aria-label="Sentiment percentages by business"></canvas>
+            </div>
+            {% else %}<p class="overview-inline-empty">No analysed items in this view.</p>{% endif %}
+            <div class="collection-table-wrap">
+                <table class="ui-data-table collection-table">
+                    <thead><tr><th scope="col">Business</th><th scope="col">Analysed</th><th scope="col">Positive</th><th scope="col">Negative</th><th scope="col">Neutral</th></tr></thead>
+                    <tbody>{% for row in rows %}
+                    <tr><th scope="row">{{ row.label }}</th><td>{{ '{:,}'.format(row.total) }}</td>{% for key in ('positive', 'negative', 'neutral') %}
+                    <td>{{ '%.1f%%'|format(row.percentages[key]) if row.total else '—' }}</td>
+                    {% endfor %}</tr>
+                    {% endfor %}</tbody>
+                </table>
+            </div>
+        </article>
+        {% endmacro %}
 
         <p class="dashboard-search-status" id="dashboardSearchStatus"
            role="status" aria-live="polite" hidden></p>
@@ -72,29 +152,35 @@
             <div class="section-heading dashboard-heading overview-heading">
                 <div>
                     <h1>Dashboard</h1>
-                    <p class="section-description">Social media performance, customer sentiment and competitor benchmarks.</p>
+                    <p class="section-description">Monitor social media performance, customer sentiment, and competitor benchmarking across platforms.</p>
                 </div>
                 <div class="overview-heading-actions">
-                    <div class="overview-record-count" aria-label="Total records in this view"><span>Total records</span><strong>{{ "{:,}".format(total_records) }}</strong></div>
+                    <div class="overview-record-count" title="Latest collection or saved timestamp in this filter scope">
+                        <span>Latest saved data</span>
+                        {% if latest_update %}<time datetime="{{ latest_update }}" data-user-datetime="{{ latest_update }}">{{ latest_update }}</time>
+                        {% else %}<strong>No timestamp</strong>{% endif %}
+                    </div>
+                    <div class="overview-record-count"><span>Total records</span><strong>{{ "{:,}".format(total_records) }}</strong></div>
                     <a class="ui-action primary-button overview-add-records" href="{{ url_for('data_collection', _anchor='manual-collection') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add records</a>
                 </div>
             </div>
 
-            <form class="dashboard-filter-bar" id="dashboardFilterForm" method="get" action="{{ url_for('dashboard') }}">
-                <div class="dashboard-filter-grid">
-                    <label class="dashboard-filter-field" for="dashboardRange">
-                        <span>Date range</span>
+            <form class="overview-filter-toolbar" id="dashboardFilterForm" method="get" action="{{ url_for('dashboard') }}" data-time-zone="{{ dashboard_filters.tz }}" aria-label="Dashboard filters">
+                <input type="hidden" name="tz" value="{{ dashboard_filters.tz }}">
+                    <label class="overview-filter-control" for="dashboardRange" title="Date range">
+                        <span class="sr-only">Date range</span><i class="fa-solid fa-calendar" aria-hidden="true"></i>
                         <select id="dashboardRange" name="range">
                             <option value="all" {% if dashboard_filters.range == 'all' %}selected{% endif %}>All time</option>
                             <option value="today" {% if dashboard_filters.range == 'today' %}selected{% endif %}>Today</option>
                             <option value="7" {% if dashboard_filters.range == '7' %}selected{% endif %}>Last 7 days</option>
                             <option value="30" {% if dashboard_filters.range == '30' %}selected{% endif %}>Last 30 days</option>
+                            <option value="month" {% if dashboard_filters.range == 'month' %}selected{% endif %}>This month</option>
                             <option value="custom" {% if dashboard_filters.range == 'custom' %}selected{% endif %}>Custom range</option>
                         </select>
                     </label>
 
-                    <label class="dashboard-filter-field" for="dashboardPlatform">
-                        <span>Platform</span>
+                    <label class="overview-filter-control" for="dashboardPlatform" title="Platform">
+                        <span class="sr-only">Platform</span><i class="fa-solid fa-globe" aria-hidden="true"></i>
                         <select id="dashboardPlatform" name="platform">
                             <option value="">All platforms</option>
                             {% for platform in dashboard_platforms %}
@@ -103,8 +189,8 @@
                         </select>
                     </label>
 
-                    <label class="dashboard-filter-field" for="dashboardBusiness">
-                        <span>Business</span>
+                    <label class="overview-filter-control" for="dashboardBusiness" title="Business">
+                        <span class="sr-only">Business</span><i class="fa-solid fa-store" aria-hidden="true"></i>
                         <select id="dashboardBusiness" name="business">
                             <option value="">All businesses</option>
                             {% for business in business_options %}
@@ -113,8 +199,8 @@
                         </select>
                     </label>
 
-                    <label class="dashboard-filter-field" for="dashboardSentiment">
-                        <span>Sentiment</span>
+                    <label class="overview-filter-control" for="dashboardSentiment" title="Sentiment">
+                        <span class="sr-only">Sentiment</span><i class="fa-solid fa-face-smile" aria-hidden="true"></i>
                         <select id="dashboardSentiment" name="sentiment">
                             <option value="">All sentiment</option>
                             <option value="positive" {% if dashboard_filters.sentiment == 'positive' %}selected{% endif %}>Positive</option>
@@ -124,8 +210,8 @@
                         </select>
                     </label>
 
-                    <label class="dashboard-filter-field" for="dashboardPeriod">
-                        <span>Trend grouping</span>
+                    <label class="overview-filter-control" for="dashboardPeriod" title="Trend grouping">
+                        <span class="sr-only">Trend grouping</span><i class="fa-solid fa-chart-line" aria-hidden="true"></i>
                         <select id="dashboardPeriod" name="period">
                             <option value="day" {% if dashboard_filters.period == 'day' %}selected{% endif %}>Daily</option>
                             <option value="week" {% if dashboard_filters.period == 'week' %}selected{% endif %}>Weekly</option>
@@ -133,77 +219,97 @@
                         </select>
                     </label>
 
-                    <div class="date-control-wrap custom-date-wrap dashboard-date-picker" id="customDateWrap">
-                        <input type="date" id="dateFrom" name="start" class="date-value-hidden"
-                            value="{{ dashboard_filters.start }}" aria-hidden="true" tabindex="-1">
-                        <input type="date" id="dateTo" name="end" class="date-value-hidden"
-                            value="{{ dashboard_filters.end }}" aria-hidden="true" tabindex="-1">
-                        <button type="button" class="custom-date-trigger" id="customDateTrigger"
-                                aria-expanded="false" aria-controls="customDatePopup">
-                            <span class="custom-date-icon"><i class="fa-solid fa-calendar-days" aria-hidden="true"></i></span>
-                            <span class="custom-date-summary">
-                                <span class="custom-date-caption">CUSTOM DATES</span>
-                                <strong id="dateRangeSummary">Choose dates</strong>
-                            </span>
-                            <span class="custom-date-chevron"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></span>
-                        </button>
-
-                        <div class="custom-date-popup" id="customDatePopup" hidden>
-                            <div class="custom-date-heading">
-                                <div>
-                                    <span class="custom-date-eyebrow">SOCIALBENCH AI</span>
-                                    <h3 id="calendarMonthTitle">Choose dates</h3>
-                                    <p>Select a reporting period</p>
-                                </div>
-                                <div class="custom-month-navigation">
-                                    <button type="button" id="calendarPrevMonth" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button>
-                                    <button type="button" id="calendarNextMonth" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button>
-                                </div>
-                            </div>
-                            <div class="custom-date-presets">
-                                <button type="button" data-preset="today">Today</button>
-                                <button type="button" data-preset="7">Last 7 days</button>
-                                <button type="button" data-preset="30">Last 30 days</button>
-                                <button type="button" data-preset="month">This month</button>
-                            </div>
-                            <div class="custom-calendar-weekdays">
-                                <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
-                            </div>
-                            <div class="custom-calendar-days" id="calendarDays"></div>
-                            <div class="custom-date-footer">
-                                <span id="calendarSelectionLabel">Select start and end dates</span>
-                                <div class="custom-date-buttons">
-                                    <button type="button" id="calendarCancel" class="ui-action custom-date-cancel"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Cancel</button>
-                                    <button type="button" id="calendarApply" class="ui-action custom-date-apply">Apply range <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <p class="dashboard-filter-error" id="dashboardDateFilterError" role="alert" hidden></p>
-
-                <div class="dashboard-filter-actions">
-                    <a href="{{ url_for('dashboard') }}" class="dashboard-reset-filters">Reset filters</a>
-                    <button type="submit" class="ui-action dashboard-apply-filters" data-submit-label="Applying filters…"><i class="fa-solid fa-filter" aria-hidden="true"></i> <span data-action-label>Apply filters</span></button>
-                </div>
+                <input type="hidden" id="dateFrom" name="start" value="{{ dashboard_filters.start }}">
+                <input type="hidden" id="dateTo" name="end" value="{{ dashboard_filters.end }}">
+                <button type="button" class="ui-action overview-date-button" id="customDateTrigger"
+                        aria-label="Custom dates" aria-haspopup="dialog" aria-expanded="false" aria-controls="customDatePopup"
+                        title="{{ (dashboard_filters.start ~ ' to ' ~ dashboard_filters.end) if dashboard_filters.range == 'custom' else 'Choose a custom date range' }}">
+                    <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
+                    <span>{{ 'Edit dates' if dashboard_filters.range == 'custom' else 'Custom dates' }}</span>
+                </button>
+                <a href="{{ url_for('dashboard', range='all', tz=dashboard_filters.tz) }}" class="overview-filter-reset">Reset filters</a>
+                <button type="submit" class="ui-action primary-button overview-filter-apply" data-submit-label="Applying filters…">
+                    <i class="fa-solid fa-filter" aria-hidden="true"></i><span data-action-label>Apply filters</span>
+                </button>
+                <p class="dashboard-filter-error" id="dashboardDateFilterError" role="alert" {% if not dashboard_date_error %}hidden{% endif %}>{{ dashboard_date_error }}</p>
+                {% if dashboard_filters.start and dashboard_filters.end %}
+                <p class="overview-date-context">Publication dates <time datetime="{{ dashboard_filters.start }}" data-user-date="{{ dashboard_filters.start }}">{{ dashboard_filters.start }}</time>
+                    – <time datetime="{{ dashboard_filters.end }}" data-user-date="{{ dashboard_filters.end }}">{{ dashboard_filters.end }}</time></p>
+                {% endif %}
             </form>
 
-            {% macro overview_kpi(label, value, icon, tone='brand', description='') %}
+            <dialog class="overview-calendar" id="customDatePopup" aria-labelledby="calendarMonthTitle">
+                <header class="overview-calendar-header">
+                    <h2 id="calendarMonthTitle" aria-live="polite">Choose dates</h2>
+                    <div class="overview-month-nav">
+                        <button type="button" id="calendarPrevMonth" aria-label="Previous month" autofocus>‹</button>
+                        <button type="button" id="calendarNextMonth" aria-label="Next month">›</button>
+                    </div>
+                </header>
+                <div class="overview-calendar-body">
+                    <div class="overview-calendar-presets" aria-label="Quick date ranges">
+                        <button type="button" data-preset="today" aria-pressed="false">Today</button>
+                        <button type="button" data-preset="7" aria-pressed="false">Last 7 days</button>
+                        <button type="button" data-preset="30" aria-pressed="false">Last 30 days</button>
+                        <button type="button" data-preset="month" aria-pressed="false">This month</button>
+                    </div>
+                    <div class="custom-calendar-weekdays" aria-hidden="true">
+                        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+                    </div>
+                    <div class="custom-calendar-days" id="calendarDays" aria-label="Calendar days"></div>
+                </div>
+                <footer class="overview-calendar-footer">
+                    <p id="calendarSelectionLabel" aria-live="polite">Choose a start and end date</p>
+                    <div>
+                        <button type="button" id="calendarCancel" class="ui-action secondary-button">Cancel</button>
+                        <button type="button" id="calendarApply" class="ui-action primary-button" disabled>Apply range</button>
+                    </div>
+                </footer>
+            </dialog>
+
+            {% macro overview_kpi(label, value, icon, tone='brand', description='', change_key='', link='', record_links=none) %}
             <article class="dashboard-kpi overview-kpi" data-tone="{{ tone }}">
                 <span class="overview-kpi-icon" aria-hidden="true"><i class="fa-solid {{ icon }}"></i></span>
                 <span class="dashboard-kpi-label">{{ label }}</span>
                 <strong>{{ "{:,}".format(value) }}</strong>
+                {% if link %}<a class="overview-kpi-link" href="{{ link }}" aria-label="Open {{ label|lower }}"></a>{% endif %}
                 {% if description %}<small>{{ description }}</small>{% endif %}
+                {% if record_links %}
+                <div class="overview-record-links">{% for text, href in record_links %}<a href="{{ href }}">{{ text }}</a>{% endfor %}</div>
+                {% endif %}
+                {% if change_key in kpi_changes %}
+                {% set change = kpi_changes[change_key] %}
+                <small class="overview-kpi-change" title="{{ 'Change in ' ~ change.unit ~ ' compared with ' if change.unit else 'Compared with ' }}{{ prior_period }}" data-direction="{{ 'up' if change.value > 0 else 'down' if change.value < 0 else 'flat' }}">
+                    {{ change.label }} vs prior period
+                </small>
+                {% endif %}
             </article>
             {% endmacro %}
             <div class="dashboard-kpi-grid overview-kpis" aria-label="Filtered dashboard metrics">
-                {{ overview_kpi('Total posts collected', total_posts_collected, 'fa-layer-group') }}
-                {{ overview_kpi('Total comments', total_comments, 'fa-comments') }}
-                {{ overview_kpi('Total competitors', total_competitors, 'fa-store') }}
+                {% macro record_kpi(label, value, icon, description, key, kind) %}
+                    {% set main_url = url_for('data_collection', kind=kind, platform=dashboard_filters.platform,
+                        published_from=dashboard_filters.start, published_to=dashboard_filters.end,
+                        sentiment=dashboard_filters.sentiment, _anchor='saved-records') %}
+                    {% set competitor_url = url_for('competitor_benchmarking', record_kind=kind, record_platform=dashboard_filters.platform,
+                        record_business=dashboard_filters.business, record_published_from=dashboard_filters.start,
+                        record_published_to=dashboard_filters.end, record_sentiment=dashboard_filters.sentiment, _anchor='saved-records') %}
+                    {% if dashboard_filters.business %}
+                        {{ overview_kpi(label, value, icon, 'brand', description, key,
+                            main_url if dashboard_filters.business == main_business else competitor_url) }}
+                    {% else %}
+                        {{ overview_kpi(label, value, icon, 'brand', description, key,
+                            record_links=[('Main business', main_url), ('Competitors', competitor_url)]) }}
+                    {% endif %}
+                {% endmacro %}
+                {{ record_kpi('Total posts collected', total_posts_collected, 'fa-layer-group', 'Posts in the current view', 'posts', 'post') }}
+                {{ record_kpi('Total comments', total_comments, 'fa-comments', 'Saved customer comments', 'comments', 'comment') }}
+                {{ overview_kpi('Total competitors', total_competitors, 'fa-store', 'brand', 'Competitors with matching records', 'competitors') }}
                 {% for key, label, icon in [('positive', 'Positive sentiment', 'fa-face-smile'), ('negative', 'Negative sentiment', 'fa-face-frown'), ('neutral', 'Neutral sentiment', 'fa-face-meh')] %}
-                    {% set description = ('%.1f'|format(sentiment_percentages[key])) ~ '% of results' if sentiment_total else 'No analysed items' %}
-                    {{ overview_kpi(label, sentiment_counts[key], icon, key, description) }}
+                    {% set description = ('%.1f'|format(sentiment_percentages[key])) ~ '% of analysed items' if sentiment_total else 'No analysed items' %}
+                    {% set negative_link = url_for('sentiment_analysis', business=dashboard_filters.business, platform=dashboard_filters.platform,
+                        start=dashboard_filters.start, end=dashboard_filters.end, kind='comment', sentiment='negative', _anchor='sentimentResultTable')
+                        if key == 'negative' and sentiment_counts[key] else '' %}
+                    {{ overview_kpi(label, sentiment_counts[key], icon, key, description, key, negative_link) }}
                 {% endfor %}
             </div>
 
@@ -215,22 +321,15 @@
                             <h2 id="overview-trend-title">Sentiment over time</h2>
                             <p>Analysed items by publication date</p>
                         </div>
-                        <label class="dashboard-chart-select" for="trendPlatformFilter">
-                            <span class="sr-only">Sentiment trend platform</span>
-                            <select id="trendPlatformFilter">
-                                <option value="all">All platforms in view</option>
-                                {% for platform in sentiment_by_platform %}
-                                <option value="{{ platform }}">{{ platform_labels[platform] }}</option>
-                                {% endfor %}
-                            </select>
-                        </label>
                     </div>
                     <div class="dashboard-chart-frame overview-chart-frame overview-chart-tall">
+                        {% if sentiment_trend_points %}
                         <canvas id="sentimentTrendChart" role="img" aria-label="Trend of positive, negative and neutral sentiment"
                             data-labels='{{ trend_labels|tojson }}'
                             data-values='{{ sentiment_trend|tojson }}'
-                            data-platform-values='{{ sentiment_trend_by_platform|tojson }}'
+                            data-period="{{ dashboard_filters.period }}"
                             data-trend-points="{{ sentiment_trend_points }}"></canvas>
+                        {% endif %}
                         <p id="overviewTrendEmpty" class="dashboard-chart-empty" role="status" {% if sentiment_trend_points %}hidden{% endif %}>No dated sentiment results for this selection.</p>
                     </div>
                 </article>
@@ -238,19 +337,10 @@
                 <article class="dashboard-panel overview-distribution-panel" aria-labelledby="overview-distribution-title">
                     <div class="dashboard-panel-heading">
                         <div><h2 id="overview-distribution-title">Sentiment distribution</h2><p>Share of analysed items</p></div>
-                        <label class="dashboard-chart-select" for="sentimentPlatformFilter">
-                            <span class="sr-only">Sentiment distribution platform</span>
-                            <select id="sentimentPlatformFilter">
-                                <option value="all">All platforms in view</option>
-                                {% for platform in sentiment_by_platform %}
-                                <option value="{{ platform }}">{{ platform_labels[platform] }}</option>
-                                {% endfor %}
-                            </select>
-                        </label>
                     </div>
                     <div class="dashboard-chart-frame overview-chart-frame overview-donut-frame">
-                        <canvas id="sentimentDistributionChart" role="img" aria-label="Distribution of sentiment"
-                            data-values='{{ sentiment_counts|tojson }}' data-platform-values='{{ sentiment_by_platform|tojson }}'></canvas>
+                        <canvas id="sentimentDistributionChart" {% if not sentiment_total %}hidden{% endif %} role="img" aria-label="Distribution of sentiment"
+                            data-values='{{ sentiment_counts|tojson }}'></canvas>
                         <div class="dashboard-donut-center" id="overviewDonutCenter" {% if not sentiment_total %}hidden{% endif %}>
                             <strong id="sentiment-total-count">{{ sentiment_total }}</strong><span>Analysed</span>
                         </div>
@@ -303,23 +393,31 @@
                     </div>
                 </article>
 
+                {% if platform_sentiment|selectattr('total')|list|length > 1 %}
+                <article class="dashboard-panel overview-platform-sentiment" aria-labelledby="overview-platform-sentiment-title">
+                    <div class="dashboard-panel-heading"><div><h2 id="overview-platform-sentiment-title">Sentiment by platform</h2><p>Share of analysed items on each platform</p></div></div>
+                    <div class="dashboard-chart-frame overview-chart-frame">
+                        <canvas id="platformSentimentChart" role="img" aria-label="Stacked sentiment proportions by platform" data-values='{{ platform_sentiment|tojson }}'></canvas>
+                    </div>
+                </article>
+                {% endif %}
                 <article class="dashboard-panel overview-engagement-panel" aria-labelledby="overview-engagement-title">
                     <div class="dashboard-panel-heading">
-                        <div><h2 id="overview-engagement-title">Engagement performance</h2><p>Likes, shares and saved comments by publication date</p></div>
+                        <div><h2 id="overview-engagement-title">Engagement performance</h2><p>Recorded likes and shares by business</p></div>
                     </div>
                     <div class="dashboard-chart-frame overview-chart-frame">
-                        {% if trend_labels %}
-                        <canvas id="engagementTrendChart" role="img" aria-label="Recorded interactions over time"
-                            data-labels='{{ trend_labels|tojson }}' data-values='{{ engagement_trend|tojson }}'></canvas>
+                        {% if business_engagement %}
+                        <canvas id="businessEngagementChart" role="img" aria-label="Recorded likes and shares by business"
+                            data-values='{{ business_engagement|tojson }}'></canvas>
                         {% else %}
-                        <p class="dashboard-chart-empty">No records with publication dates match these filters.</p>
+                        <p class="dashboard-chart-empty">No records with likes or shares match these filters.</p>
                         {% endif %}
                     </div>
                 </article>
 
                 <article class="dashboard-panel overview-content-panel" aria-labelledby="overview-content-title">
                     <div class="dashboard-panel-heading">
-                        <div><h2 id="overview-content-title">Top performing posts</h2><p>Ranked by recorded likes, shares and comments</p></div>
+                        <div><h2 id="overview-content-title">Top performing posts</h2><p>Ranked by recorded likes and shares</p></div>
                     </div>
                     {% if top_content %}
                     <div class="dashboard-table-wrap overview-content-wrap" tabindex="0" role="region" aria-label="Top performing posts table">
@@ -350,10 +448,44 @@
                 </article>
             </div>
 
+            <section class="overview-coverage dashboard-panel" aria-labelledby="overview-coverage-title">
+                <div class="dashboard-panel-heading"><div><h2 id="overview-coverage-title">Platform data coverage</h2><p>Saved records in the current filter scope</p></div></div>
+                <div class="overview-coverage-grid">
+                    {% for row in coverage %}
+                    <div class="overview-coverage-item"><span>{{ row.label }}</span><strong>{{ '{:,}'.format(row.posts + row.comments) }}</strong>
+                        <small>{{ '{:,}'.format(row.posts) }} posts · {{ '{:,}'.format(row.comments) }} comments</small></div>
+                    {% endfor %}
+                </div>
+                {% if dashboard_sources %}
+                <p class="overview-coverage-note">Sources {% for source, count in dashboard_sources %}· {{ source }} {{ '{:,}'.format(count) }} {% endfor %}</p>
+                {% endif %}
+            </section>
+
             <section class="overview-insights" aria-labelledby="overview-insights-title">
-                <h2 id="overview-insights-title">Insights and collection activity</h2>
-                {% if dashboard_insights %}
+                <div class="dashboard-panel-heading">
+                    <div><h2 id="overview-insights-title">AI-Powered Insights</h2><p>Sentiment model results and feedback themes from the current view</p></div>
+                    {% if provider_ready %}
+                    <form method="post" action="{{ url_for('dashboard', **dashboard_filters) }}#overview-insights-title">
+                        <input type="hidden" name="insights_token" value="{{ insights_token }}">
+                        <button type="submit" class="ui-action secondary-button" data-submit-label="Generating insights…"><span data-action-label>Generate insights</span></button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% if provider_error %}<p class="overview-inline-empty" role="alert">{{ provider_error }}</p>{% endif %}
+                {% if generated_insight %}
+                <article class="dashboard-panel overview-generated-insight"><h3>Provider summary</h3><p>{{ generated_insight }}</p></article>
+                {% elif not provider_ready %}
+                <p class="overview-inline-empty">Local insights are available. An external summary provider has not been configured.</p>
+                {% endif %}
                 <div class="overview-insight-grid">
+                    <article class="dashboard-panel overview-insight">
+                        <span class="overview-kpi-icon" aria-hidden="true"><i class="fa-solid fa-chart-pie"></i></span>
+                        <div><h3>Sentiment mix</h3><strong>{{ '{:,}'.format(sentiment_total) }} analysed items</strong>
+                            {% if sentiment_total %}
+                            <p>{% for key in ('positive', 'negative', 'neutral') %}{{ '%.1f'|format(sentiment_percentages[key]) }}% {{ key }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+                            {% endif %}
+                        </div>
+                    </article>
                     {% for insight in dashboard_insights %}
                     <article class="dashboard-panel overview-insight">
                         <span class="overview-kpi-icon" aria-hidden="true"><i class="fa-solid {{ insight.icon }}"></i></span>
@@ -361,36 +493,16 @@
                     </article>
                     {% endfor %}
                 </div>
-                {% endif %}
-
-                <div class="overview-activity-grid">
-                    <article class="dashboard-panel overview-activity-panel" aria-labelledby="overview-activity-title">
-                        <div class="dashboard-panel-heading">
-                            <div><h2 id="overview-activity-title">Recent collections</h2><p>Latest records in this view</p></div>
-                            <a class="overview-panel-link" href="{{ url_for('data_collection', _anchor='saved-records') }}">Saved records <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-                        </div>
-                        <ul class="overview-activity-list">
-                            {% for activity in recent_activity %}
-                            <li>
-                                <span class="overview-activity-icon" aria-hidden="true"><i class="fa-solid {{ 'fa-image' if activity.type == 'Post' else 'fa-comment' }}"></i></span>
-                                <div><strong>{{ activity.detail|truncate(95, true) }}</strong><small>{{ activity.type }} · {{ activity.platform }} · {{ activity.business }}</small></div>
-                                {% if activity.collected_at %}<time datetime="{{ activity.collected_at }}" data-user-date="{{ activity.collected_at[:10] }}">{{ activity.collected_at[:10] }}</time>{% else %}<small>Date unavailable</small>{% endif %}
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </article>
-                    <article class="dashboard-panel overview-sources-panel" aria-labelledby="overview-sources-title">
-                        <div class="dashboard-panel-heading"><div><h2 id="overview-sources-title">Data sources</h2><p>Records by collection method</p></div></div>
-                        <ul class="overview-source-list">
-                            {% for source, count in dashboard_sources %}
-                            <li>
-                                <div><span>{{ source }}</span><strong>{{ "{:,}".format(count) }}</strong></div>
-                                <progress value="{{ count }}" max="{{ total_records }}" aria-label="{{ source }} records">{{ count }} of {{ total_records }}</progress>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                    </article>
-                </div>
+                <article class="dashboard-panel">
+                    <div class="dashboard-panel-heading"><div><h2>Recurring feedback themes</h2><p>Keyword matches in comments. A comment can mention several themes.</p></div></div>
+                    {% if feedback_themes %}
+                    <ul class="overview-evidence-list">
+                        {% for item in feedback_themes %}
+                        <li><strong>{{ item.label }}</strong><span>{{ '{:,}'.format(item.count) }} comments · {{ item.positive }} positive · {{ item.negative }} negative · {{ item.neutral }} neutral</span></li>
+                        {% endfor %}
+                    </ul>
+                    {% else %}<p class="overview-inline-empty">No theme matched at least two comments in this view.</p>{% endif %}
+                </article>
             </section>
 
             {% if sentiment_model_metrics %}
@@ -469,435 +581,14 @@
         <!-- ================= DATA COLLECTION ================= -->
         {% if active_page == "collection" %}
         <section class="dashboard-section lower-section" id="data-collection">
-
-            <div class="section-heading compact-heading">
+            <header class="section-heading compact-heading">
                 <div>
-                    <h1>Data collection</h1>
-                    <p class="section-description">Collect and manage posts and comments in one place.</p>
+                    <h1>Data Collection</h1>
+                    <p class="section-description">Collect, upload and manage social media posts and customer feedback for Suwarin Jinda Cafe.</p>
                 </div>
-                <div class="manual-page-links">
-                    <a class="ui-action secondary-button" href="#saved-records"><i class="fa-solid fa-table" aria-hidden="true"></i> Saved records</a>
-                    <a class="ui-action secondary-button" href="#dataset-upload"><i class="fa-solid fa-file-csv" aria-hidden="true"></i> CSV tools</a>
-                </div>
-            </div>
-
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                    <div class="csv-feedback-list" id="collection-feedback" aria-live="polite">
-                        {% for category, message in messages %}
-                        <div class="ui-notice csv-feedback {{ 'csv-feedback-error' if category == 'error' else 'csv-feedback-success' if category == 'success' else 'csv-feedback-info' }}" data-notice-tone="{{ category }}">
-                            <i class="fa-solid {{ 'fa-circle-xmark' if category == 'error' else 'fa-circle-check' if category == 'success' else 'fa-circle-info' }}" aria-hidden="true"></i>
-                            <span>{{ message }}</span>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                {% endwith %}
-
-            {% macro manual_value(name) %}{{ '' if form_values.get(name) is none else form_values.get(name) }}{% endmacro %}
-            {% set strict_entry = not editable or editable.source_type == 'manual' %}
-            <article class="panel manual-entry-panel" id="manual-collection" aria-labelledby="manual-entry-title">
-                <div class="panel-heading">
-                    <div>
-                        <h2 id="manual-entry-title">{{ 'Edit social media record' if editable else 'Manual Social Media Data Collection' }}</h2>
-                        <p>{{ 'Update the saved details for this record.' if editable else 'Save a public post or customer comment from Facebook, Instagram, or TikTok.' }}</p>
-                    </div>
-                </div>
-
-                {% if editable %}
-                {% set record_action = url_for('edit_collected_comment', record_id=record_id, _anchor='manual-collection', **collection_filter_args) %}
-                {% else %}
-                {% set record_action = url_for('data_collection', _anchor='manual-collection') %}
-                {% endif %}
-                <form data-manual-collection action="{{ record_action }}" method="post" class="manual-entry-form">
-                    <input type="hidden" name="action" value="save_manual">
-                    <input type="hidden" name="csrf_token" value="{{ collection_history_csrf_token }}">
-                    <div class="manual-field-grid">
-                        <label class="manual-field">
-                            <span>Business name <span aria-hidden="true">*</span></span>
-                            <select name="business_name" required>
-                                <option value="">Choose a business</option>
-                                {% for business, role in manual_businesses.items() %}
-                                <option value="{{ business }}"{% if form_values.get('business_name') == business %} selected{% endif %}>{{ business|business_label }}{{ ' — ' ~ role if role else '' }}</option>
-                                {% endfor %}
-                            </select>
-                        </label>
-                        <label class="manual-field">
-                            <span>Platform <span aria-hidden="true">*</span></span>
-                            <select name="platform" required>
-                                <option value="">Choose a platform</option>
-                                {% for platform, label in platform_labels.items() %}
-                                <option value="{{ platform }}"{% if form_values.get('platform') == platform %} selected{% endif %}>{{ label }}</option>
-                                {% endfor %}
-                            </select>
-                        </label>
-                        <label class="manual-field">
-                            <span>Data type <span aria-hidden="true">*</span></span>
-                            <select name="kind" required>
-                                <option value="post"{% if form_values.get('kind') != 'comment' %} selected{% endif %}>Post</option>
-                                <option value="comment"{% if form_values.get('kind') == 'comment' %} selected{% endif %}>Comment</option>
-                            </select>
-                        </label>
-                        <label class="manual-field">
-                            <span>Account name{% if strict_entry %} <span aria-hidden="true">*</span>{% endif %}</span>
-                            <input name="account_name" maxlength="150" value="{{ manual_value('account_name') }}" {% if strict_entry or editable.account_name %}required{% endif %}>
-                        </label>
-                        <label class="manual-field manual-field-link">
-                            <span>Post URL{% if strict_entry %} <span aria-hidden="true">*</span>{% endif %}</span>
-                            <input name="post_url" type="url" maxlength="1000" value="{{ manual_value('post_url') }}" {% if strict_entry or editable.post_url %}required{% endif %}>
-                        </label>
-                        <label class="manual-field manual-field-wide">
-                            <span><span data-manual-text-label>{{ 'Comment text' if form_values.get('kind') == 'comment' else 'Post caption' }}</span>{% if strict_entry %} <span aria-hidden="true">*</span>{% endif %}</span>
-                            <textarea name="text" rows="3" maxlength="5000" {% if strict_entry or form_values.get('text') %}required{% endif %}>{{ manual_value('text') }}</textarea>
-                        </label>
-                    </div>
-
-                    <details class="manual-optional" {% if editable or request.method == 'POST' %}open{% endif %}>
-                        <summary>IDs, engagement and publication dates <span>Optional</span></summary>
-                        <div class="manual-field-grid">
-                            <label class="manual-field">
-                                <span>Post ID</span>
-                                <input name="post_id" maxlength="512" value="{{ manual_value('post_id') }}">
-                            </label>
-                            <label class="manual-field" data-manual-comment>
-                                <span>Comment ID</span>
-                                <input name="comment_id" maxlength="512" value="{{ manual_value('comment_id') }}">
-                            </label>
-                            <label class="manual-field">
-                                <span>Post publication date</span>
-                                <input name="post_published_at" type="date" value="{{ manual_value('post_published_at') }}">
-                            </label>
-                            <label class="manual-field" data-manual-comment>
-                                <span>Comment publication date</span>
-                                <input name="comment_published_at" type="date" value="{{ manual_value('comment_published_at') }}">
-                            </label>
-                            {% for metric, label in [('likes', 'Likes'), ('shares', 'Shares'), ('views', 'Views')] %}
-                            <label class="manual-field">
-                                <span>{{ label }}</span>
-                                <input name="{{ metric }}" type="number" min="0" step="1" value="{{ manual_value(metric) }}">
-                            </label>
-                            {% endfor %}
-                        </div>
-                    </details>
-
-                    <div class="manual-entry-actions">
-                        <span>{{ 'Collection and creation dates are kept on edits.' if editable else 'Collection date is recorded when you save.' }}</span>
-                        {% if editable %}
-                        <a href="{{ url_for('data_collection', _anchor='saved-records', **collection_filter_args) }}" class="ui-action secondary-button">Cancel</a>
-                        {% endif %}
-                        <button type="submit" class="ui-action primary-button" data-submit-label="Saving record…"><i class="fa-solid fa-check" aria-hidden="true"></i> <span data-action-label>{{ 'Save changes' if editable else 'Save record' }}</span></button>
-                    </div>
-                </form>
-            </article>
-
-            {% macro record_date(value) -%}
-                {% if value %}<time datetime="{{ value }}" data-user-date="{{ value[:10] }}">{{ value[:10] }}</time>{% else %}—{% endif %}
-            {%- endmacro %}
-            <article class="panel manual-records-panel" id="saved-records" aria-labelledby="saved-records-title">
-                <div class="panel-heading">
-                    <div>
-                        <h2 id="saved-records-title">Saved social media records</h2>
-                        <p>Search, review, or correct posts and comments from every source.</p>
-                    </div>
-                    <a class="ui-action secondary-button" href="{{ url_for('export_collected_comments', scope='all', **collection_filter_args) }}">
-                        <i class="fa-solid fa-download" aria-hidden="true"></i> Export records
-                    </a>
-                </div>
-
-                <dl class="manual-record-summary" aria-label="Counts for the current filters">
-                    {% for label, value, icon in [('Records', collection_total, 'fa-database'), ('Posts', collection_post_total, 'fa-layer-group'), ('Comments', collection_comment_total, 'fa-comments')] %}
-                    <div><dt><i class="fa-solid {{ icon }}" aria-hidden="true"></i> {{ label }}</dt><dd>{{ '{:,}'.format(value) }}</dd></div>
-                    {% endfor %}
-                    {% set platform_icons = {'facebook': 'fa-facebook-f', 'instagram': 'fa-instagram', 'tiktok': 'fa-tiktok'} %}
-                    {% for platform, label in platform_labels.items() %}
-                    <div><dt><i class="fa-brands {{ platform_icons[platform] }}" aria-hidden="true"></i> {{ label }}</dt><dd>{{ '{:,}'.format(collection_platform_totals.get(platform, 0)) }}</dd></div>
-                    {% endfor %}
-                </dl>
-
-                <form method="get" action="{{ url_for('data_collection', _anchor='saved-records') }}" class="manual-record-filters">
-                    <div class="manual-field-grid">
-                        <label class="manual-field manual-search-field">
-                            <span>Search records</span>
-                            <input name="q" type="search" maxlength="200" value="{{ collection_filters.q }}" placeholder="Caption, comment or account">
-                        </label>
-                        <label class="manual-field">
-                            <span>Platform</span>
-                            <select name="platform">
-                                <option value="">All platforms</option>
-                                {% for platform, label in platform_labels.items() %}
-                                <option value="{{ platform }}"{% if collection_filters.platform == platform %} selected{% endif %}>{{ label }}</option>
-                                {% endfor %}
-                            </select>
-                        </label>
-                        <label class="manual-field">
-                            <span>Business</span>
-                            <select name="business">
-                                <option value="">All businesses</option>
-                                {% for business in business_options %}
-                                <option value="{{ business }}"{% if collection_filters.business == business %} selected{% endif %}>{{ business|business_label }}</option>
-                                {% endfor %}
-                            </select>
-                        </label>
-                        <label class="manual-field">
-                            <span>Data type</span>
-                            <select name="kind">
-                                <option value="">Posts and comments</option>
-                                <option value="post"{% if collection_filters.kind == 'post' %} selected{% endif %}>Posts</option>
-                                <option value="comment"{% if collection_filters.kind == 'comment' %} selected{% endif %}>Comments</option>
-                            </select>
-                        </label>
-                        <label class="manual-field">
-                            <span>Collected from</span>
-                            <input type="date" name="from_date" value="{{ collection_filters.from_date }}">
-                        </label>
-                        <label class="manual-field">
-                            <span>Collected through</span>
-                            <input type="date" name="to_date" value="{{ collection_filters.to_date }}">
-                        </label>
-                    </div>
-                    <div class="manual-entry-actions">
-                        <label class="manual-page-size">Records per page
-                            <select name="page_size">
-                                {% for size in (10, 25, 50) %}
-                                <option value="{{ size }}"{% if collection_page_size == size %} selected{% endif %}>{{ size }}</option>
-                                {% endfor %}
-                            </select>
-                        </label>
-                        <a class="ui-action secondary-button" href="{{ url_for('data_collection', _anchor='saved-records') }}"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Clear filters</a>
-                        <button class="ui-action primary-button" type="submit" data-submit-label="Applying filters…"><i class="fa-solid fa-filter" aria-hidden="true"></i> <span data-action-label>Apply filters</span></button>
-                    </div>
-                </form>
-
-                {% if collection_records %}
-                <div class="collection-table-wrap manual-record-table-wrap" tabindex="0" role="region" aria-label="Saved posts and comments">
-                    <table class="ui-data-table collection-table manual-record-table">
-                        <thead>
-                            <tr><th scope="col">Platform / type</th><th scope="col">Business / account</th><th scope="col">Caption or comment</th><th scope="col">Engagement</th><th scope="col">Publication dates</th><th scope="col">Collected</th><th scope="col">Actions</th></tr>
-                        </thead>
-                        <tbody>
-                            {% for record in collection_records %}
-                            {% set is_post = record.record_type == 'post' %}
-                            <tr class="collection-comment-row">
-                                <td>
-                                    <strong>{{ platform_labels[record.platform] }}</strong>
-                                    <small>{{ record.record_type|title }} · {{ 'Manual' if record.source_type == 'manual' else 'CSV import' if record.source_type == 'csv_import' else 'Collected' }}</small>
-                                </td>
-                                <td><strong>{{ record.business_name|business_label }}</strong><small>{{ record.account_name or '—' }}</small></td>
-                                <td class="manual-record-text">
-                                    <span class="manual-record-copy">{{ (record.post_caption or record.comment_text if is_post else record.comment_text) or '—' }}</span>
-                                    {% if record.post_link %}<small><a href="{{ record.post_link }}" target="_blank" rel="noopener noreferrer">Open post <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></small>{% endif %}
-                                    {% if record.sentiment %}<small><span class="sentiment-label sentiment-{{ record.sentiment }}">{{ record.sentiment|title }}</span></small>{% elif not is_post and record.comment_text %}<small>Sentiment pending</small>{% endif %}
-                                </td>
-                                <td>
-                                    {% for metric in ('likes', 'shares', 'views') %}
-                                    <small>{{ metric|title }} {{ '{:,}'.format(record[metric]) if record[metric] is not none else '—' }}</small>
-                                    {% endfor %}
-                                </td>
-                                <td>
-                                    <small>Post {{ record_date(record.published_at if is_post else record.post_published_at) }}</small>
-                                    {% if not is_post %}<small>Comment {{ record_date(record.published_at) }}</small>{% endif %}
-                                </td>
-                                <td>{{ record_date(record.collected_at) }}</td>
-                                <td>
-                                    <div class="manual-record-actions">
-                                        <a href="{{ url_for('edit_collected_comment', record_id=record.id, _anchor='manual-collection', **collection_filter_args) }}" class="collection-action-btn edit-comment-btn" aria-label="Edit {{ record.record_type }}" title="Edit {{ record.record_type }}"><i class="fa-solid fa-pen" aria-hidden="true"></i></a>
-                                        <form method="post" action="{{ url_for('delete_collected_comment', comment_id=record.id, **collection_filter_args) }}" onsubmit="return confirm('Permanently delete this social media record?');">
-                                            <input type="hidden" name="csrf_token" value="{{ collection_history_csrf_token }}">
-                                            <button type="submit" class="collection-action-btn delete-comment-btn" aria-label="Delete {{ record.record_type }}" title="Delete {{ record.record_type }}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-
-                <nav class="manual-pagination" aria-label="Saved record pages">
-                    <span>Page {{ collection_page }} of {{ collection_total_pages }}</span>
-                    {% if collection_page > 1 %}
-                    <a class="ui-action secondary-button" href="{{ url_for('data_collection', page=collection_page - 1, page_size=collection_page_size, _anchor='saved-records', **collection_filter_args) }}">Previous</a>
-                    {% endif %}
-                    {% if collection_page < collection_total_pages %}
-                    <a class="ui-action secondary-button" href="{{ url_for('data_collection', page=collection_page + 1, page_size=collection_page_size, _anchor='saved-records', **collection_filter_args) }}">Next</a>
-                    {% endif %}
-                </nav>
-                {% else %}
-                <div class="empty-collection">
-                    <strong>{{ 'No records match these filters.' if collection_filter_args else 'No social media records yet.' }}</strong>
-                    <p>{{ 'Clear or adjust the filters to widen your search.' if collection_filter_args else 'Use manual entry or import a CSV dataset to get started.' }}</p>
-                    {% if not collection_filter_args %}<a class="ui-action secondary-button" href="#manual-collection">Add a record</a>{% endif %}
-                </div>
-                {% endif %}
-            </article>
-
-            <article class="panel csv-tools-panel" id="dataset-upload" aria-labelledby="csvUploadTitle">
-                <div class="panel-heading">
-                    <div>
-                        <h2 id="csvUploadTitle">Upload CSV datasets</h2>
-                        <p>Choose the appropriate file, preview the records, then import. Each file can be up to 5 MB.</p>
-                    </div>
-                    <a class="ui-action secondary-button" href="{{ url_for('download_csv_template') }}">
-                        <i class="fa-solid fa-download" aria-hidden="true"></i> CSV template
-                    </a>
-                </div>
-
-                <div class="csv-tools-grid csv-upload-only csv-multi-upload-layout">
-                    {% macro dataset_upload_form(dataset_group, title, business_names) %}
-                    <form
-                        action="{{ url_for('data_collection') }}"
-                        method="post"
-                        enctype="multipart/form-data"
-                        class="csv-import-form"
-                        id="csvImportForm-{{ dataset_group }}"
-                        data-import-form>
-
-                        <div class="csv-import-card-heading">
-                            <div class="csv-import-icon"><i class="fa-solid {{ 'fa-store' if dataset_group == 'main' else 'fa-people-group' }}" aria-hidden="true"></i></div>
-                            <div><h3>{{ title }}</h3><p>{{ business_names }}</p></div>
-                        </div>
-
-                        <label for="data_file-{{ dataset_group }}">Choose CSV file</label>
-                        <input
-                            type="file"
-                            id="data_file-{{ dataset_group }}"
-                            name="data_file"
-                            data-import-file
-                            accept=".csv,text/csv"
-                            required>
-
-                        <p class="csv-help-text">Keep the template’s 16 column names. Leave unavailable IDs, dates, or metrics blank.</p>
-
-                        <input type="hidden" name="dataset_group" value="{{ dataset_group }}">
-                        <input type="hidden" name="action" value="import_file">
-                        <div class="collection-import-actions">
-                            <button type="button" class="ui-action secondary-button preview-import-button" data-preview-import>
-                                <i class="fa-solid fa-eye" aria-hidden="true"></i> Preview file
-                            </button>
-                            <button type="submit" class="ui-action primary-button import-preview-submit" data-import-submit data-submit-label="Importing dataset…" disabled>
-                                <i class="fa-solid fa-file-arrow-up" aria-hidden="true"></i> <span data-action-label>Import dataset</span>
-                            </button>
-                        </div>
-                        <div class="collection-import-preview" data-import-preview aria-live="polite" hidden></div>
-                    </form>
-                    {% endmacro %}
-
-                    <div class="csv-import-datasets">
-                        {{ dataset_upload_form('main', 'Main business dataset', 'Suwarin Jinda Cafe') }}
-                        {{ dataset_upload_form('competitors', 'Competitor dataset', 'Lepark Thai Street Food and historical SIAM data') }}
-                    </div>
-
-                    <div class="csv-export-box">
-                        <span class="csv-export-icon"><i class="fa-solid fa-file-arrow-down" aria-hidden="true"></i></span>
-                        <div>
-                        <strong>Export Suwarin Jinda Cafe records</strong>
-                        <p>Download this business’s saved social-media records as CSV.</p>
-                        </div>
-                        <a href="{{ url_for('export_collected_comments') }}" class="ui-action secondary-button csv-export-button">
-                            <i class="fa-solid fa-download" aria-hidden="true"></i> Export CSV
-                        </a>
-                    </div>
-                </div>
-            </article>
-
-            <article class="panel master-dataset-panel" aria-labelledby="masterDatasetTitle">
-                <div class="panel-heading master-dataset-heading">
-                    <div>
-                        <p class="eyebrow">CONSOLIDATED DATA</p>
-                        <h2 id="masterDatasetTitle">Master CSV dataset</h2>
-                        <p>One server-side dataset, maintained from SQLite. This page shows Suwarin Jinda Cafe records only.</p>
-                        <code class="master-dataset-filename">{{ master_dataset_filename }}</code>
-                    </div>
-                    <span class="master-integrity-status {{ 'integrity-good' if master_integrity else 'integrity-warning' }}">
-                        <i class="fa-solid {{ 'fa-circle-check' if master_integrity else 'fa-triangle-exclamation' }}" aria-hidden="true"></i>
-                        {{ 'In sync' if master_integrity else 'Needs refresh' }}
-                    </span>
-                </div>
-                <p class="master-integrity-message" role="status">{{ master_integrity_message }}</p>
-                <div class="master-dataset-stats" aria-label="Your master dataset statistics">
-                    <div><span>Total records</span><strong>{{ master_stats.total_records }}</strong></div>
-                    <div><span>Facebook</span><strong>{{ master_stats.facebook_records }}</strong></div>
-                    <div><span>Instagram</span><strong>{{ master_stats.instagram_records }}</strong></div>
-                    <div><span>TikTok</span><strong>{{ master_stats.tiktok_records }}</strong></div>
-                    <div><span>Posts</span><strong>{{ master_stats.total_posts }}</strong></div>
-                    <div><span>Comments</span><strong>{{ master_stats.total_comments }}</strong></div>
-                    <div><span>Last updated</span><strong class="master-updated-value" {% if master_stats.last_updated %}data-user-datetime="{{ master_stats.last_updated }}"{% endif %}>{{ master_stats.last_updated or 'Never' }}</strong></div>
-                </div>
-                <div class="master-dataset-actions">
-                    <a class="ui-action primary-button" href="{{ url_for('download_master_dataset') }}">
-                        <i class="fa-solid fa-download" aria-hidden="true"></i> Download Master CSV
-                    </a>
-                    <form action="{{ url_for('data_collection') }}" method="post">
-                        <input type="hidden" name="action" value="refresh_master">
-                        <button type="submit" class="ui-action secondary-button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh Dataset</button>
-                    </form>
-                    <a class="ui-action secondary-button" href="#masterDatasetPreview" onclick="document.getElementById('masterDatasetPreview').open = true"><i class="fa-solid fa-table" aria-hidden="true"></i> View Dataset</a>
-                </div>
-                <details class="master-dataset-preview" id="masterDatasetPreview">
-                    <summary>Preview your latest {{ master_preview|length }} records</summary>
-                    {% if master_preview %}
-                    <div class="collection-table-wrap">
-                            <table class="ui-data-table master-dataset-table">
-                            <thead><tr>
-                                {% for column in master_dataset_preview_columns %}
-                                <th scope="col">{{ column|replace('_', ' ')|title }}</th>
-                                {% endfor %}
-                            </tr></thead>
-                            <tbody>
-                                {% for row in master_preview %}
-                                <tr>
-                                    {% for column in master_dataset_preview_columns %}
-                                    <td>{{ row[column] or '—' }}</td>
-                                    {% endfor %}
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% else %}
-                    <p class="master-dataset-empty">Your dataset is empty. Imported or collected records will appear here.</p>
-                    {% endif %}
-                </details>
-            </article>
-
-            <article class="panel collection-history-panel">
-                <div class="panel-heading">
-                    <div>
-                        <h2>CSV import history</h2>
-                        <p>Recent CSV uploads and their import results.</p>
-                    </div>
-                    <span class="mini-badge">{{ collection_history|length }} recent imports</span>
-                </div>
-                {% if collection_history %}
-                <div class="collection-table-wrap">
-                    <table class="ui-data-table collection-history-table">
-                        <thead><tr><th>Date</th><th>Platform</th><th>Business</th><th>Valid rows</th><th>Records imported</th><th>Skipped / issues</th><th>Status / details</th><th>Actions</th></tr></thead>
-                        <tbody>
-                            {% for run in collection_history %}
-                            <tr>
-                                <td><span data-user-datetime="{{ run.started_at }}">{{ run.started_at }}</span></td>
-                                <td>{{ run.platform|title }}</td>
-                                <td>{{ run.business_name or '—' }}</td>
-                                <td>{{ run.records_returned if run.records_returned is not none else '—' }}</td>
-                                <td>{{ run.successful_records }}</td>
-                                <td>{{ run.failed_records }}</td>
-                                <td><span class="collection-run-status status-{{ run.status }}">{{ run.status|title }}</span>{% if run.error_summary %}<small class="collection-run-detail">{{ run.error_summary }}</small>{% endif %}</td>
-                                <td>
-                                    <form action="{{ url_for('delete_collection_history', run_id=run.id) }}" method="post" class="collection-actions" onsubmit="return confirm('Delete this import history entry? Saved records will remain.');">
-                                        <input type="hidden" name="csrf_token" value="{{ collection_history_csrf_token }}">
-                                        <button type="submit" class="collection-action-btn delete-comment-btn" title="Delete history entry" aria-label="Delete CSV import history entry"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
-                                    </form>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <div class="collection-history-empty">Your CSV import results will appear here.</div>
-                {% endif %}
-            </article>
-
+                <span class="workspace-business-tag"><i class="fa-solid fa-store" aria-hidden="true"></i> Suwarin Jinda Cafe</span>
+            </header>
+            {% include 'collection_workspace.html' %}
         </section>
         {% endif %}
 
@@ -914,6 +605,7 @@
                 </div>
 
                 <form action="{{ url_for('analyze_sentiment') }}" method="POST">
+                    {% for name, value in sentiment_filters.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
                     <button type="submit" class="ui-action primary-btn">
                         <i class="fa-solid fa-wand-magic-sparkles"></i>
                         Analyze Text
@@ -922,7 +614,8 @@
             </div>
 
             
-            <!-- SUMMARY CARDS -->
+            {{ publication_filters('sentiment_analysis', sentiment_filters, sentiment_businesses, platform_labels, sentiment_filter_error, true) }}
+            <div class="panel-heading"><h2>{{ sentiment_filters.business|business_label if sentiment_filters.business else "All businesses" }} sentiment</h2></div>
             <div class="kpi-grid sentiment-kpi-grid">
 
                 <article class="kpi-card sentiment-kpi-total">
@@ -932,8 +625,8 @@
                         </span>
                     <span class="kpi-tag">ALL TEXT ITEMS</span>
                     </div>
-                    <p class="kpi-label">Total Text Items</p>
-                    <div class="kpi-value">{{ total }}</div>
+                    <p class="kpi-label">{{ 'Total Analysed Comments' if sentiment_filters.kind == 'comment' else 'Total Analysed Captions' }}</p>
+                    <div class="kpi-value">{{ '{:,}'.format(analyzed) }}</div>
                     <div class="kpi-bottom">
                         <span>Saved in your database</span>
                     </div>
@@ -947,7 +640,7 @@
                         <span class="kpi-tag">POSITIVE</span>
                     </div>
                     <p class="kpi-label">Positive Text Items</p>
-                    <div class="kpi-value">{{ positive }}</div>
+                    <div class="kpi-value">{{ '{:,}'.format(positive) }}</div>
                     <div class="kpi-bottom">
                         <span>{{ sentiment_percentages["positive"] }}% of analyzed text</span>
                     </div>
@@ -961,7 +654,7 @@
                         <span class="kpi-tag">NEUTRAL</span>
                     </div>
                     <p class="kpi-label">Neutral Text Items</p>
-                    <div class="kpi-value">{{ neutral }}</div>
+                    <div class="kpi-value">{{ '{:,}'.format(neutral) }}</div>
                     <div class="kpi-bottom">
                         <span>{{ sentiment_percentages["neutral"] }}% of analyzed text</span>
                     </div>
@@ -975,7 +668,7 @@
                         <span class="kpi-tag">NEGATIVE</span>
                     </div>
                     <p class="kpi-label">Negative Text Items</p>
-                    <div class="kpi-value">{{ negative }}</div>
+                    <div class="kpi-value">{{ '{:,}'.format(negative) }}</div>
                     <div class="kpi-bottom">
                         <span>{{ sentiment_percentages["negative"] }}% of analyzed text</span>
                     </div>
@@ -1007,7 +700,7 @@
                     <div class="panel-heading">
                         <div>
                             <h2>Sentiment Distribution</h2>
-                            <p>Breakdown of analyzed comments and website excerpts</p>
+                            <p>Analysed items for the selected business</p>
                         </div>
                         <span class="sentiment-live-label">
                             <i class="fa-solid fa-circle"></i>
@@ -1152,6 +845,8 @@
             </div>  
      
             
+            {{ sentiment_history(sentiment_timeline) }}
+
             <!-- CUSTOMER FEEDBACK HIGHLIGHTS -->
             <section class="feedback-highlights">
                 <div class="feedback-highlights-heading">
@@ -1302,7 +997,7 @@
             </section>
 
             <!-- COMMENT RESULTS -->
-            <article class="panel sentiment-results-panel" style="margin-top: 14px;">
+            <article class="panel sentiment-results-panel" id="sentimentResultTable" style="margin-top: 14px;">
                 <div class="panel-heading">
                     <div>
                         <h2>Text Analysis Results</h2>
@@ -1332,9 +1027,9 @@
                     <select id="sentimentLabelFilter"
                             aria-label="Filter by sentiment">
                         <option value="all">All Sentiments</option>
-                        <option value="positive">Positive</option>
-                        <option value="neutral">Neutral</option>
-                        <option value="negative">Negative</option>
+                        <option value="positive"{% if initial_sentiment == 'positive' %} selected{% endif %}>Positive</option>
+                        <option value="neutral"{% if initial_sentiment == 'neutral' %} selected{% endif %}>Neutral</option>
+                        <option value="negative"{% if initial_sentiment == 'negative' %} selected{% endif %}>Negative</option>
                         <option value="pending">Pending</option>
                     </select>
 
@@ -1519,6 +1214,7 @@
                 {% endif %}
             </article>
 
+            {{ sentiment_business_comparison(sentiment_comparison) }}
         </section>
         {% endif %}
 
@@ -1528,24 +1224,26 @@
 
             <div class="section-heading compact-heading">
                 <div>
-                    <h1>Competitor benchmarking</h1>
+                    <h1>Competitor Benchmarking</h1>
                     <p class="section-description">
-                        Compare Suwarin Jinda Cafe and Lepark Thai Street Food across social platforms.{% if 'SIAM' in competitor_businesses %} This view also includes your saved SIAM records.{% endif %}
+                        Compare Suwarin Jinda Cafe and your competitors across Facebook, Instagram and TikTok.
                     </p>
                 </div>
+                <a class="ui-action primary-button" href="#competitor-data"><i class="fa-solid fa-database" aria-hidden="true"></i> Manage competitor data</a>
             </div>
 
+            {{ publication_filters('competitor_benchmarking', competitor_filters, competitor_businesses, platform_labels, competitor_filter_error, preserve=collection_record_args) }}
             {% if competitor_rows %}
-
+            <div class="panel-heading"><h2>Benchmarking Overview</h2></div>
             <!-- COMPETITOR SUMMARY CARDS -->
-            <div class="collection-summary-grid">
+            <div class="collection-summary-grid benchmark-kpis">
 
                 <article class="collection-summary-card">
                     <span class="collection-summary-icon primary-icon">
                         <i class="fa-solid fa-layer-group"></i>
                     </span>
                     <p>Total Posts</p>
-                    <strong>{{ competitor_total_posts }}</strong>
+                    <strong>{{ '{:,}'.format(competitor_total_posts) }}</strong>
                     <small>Across businesses with records</small>
                 </article>
 
@@ -1554,7 +1252,7 @@
                         <i class="fa-solid fa-comments"></i>
                     </span>
                     <p>Total Comments</p>
-                    <strong>{{ competitor_total_comments }}</strong>
+                    <strong>{{ '{:,}'.format(competitor_total_comments) }}</strong>
                     <small>Distinct customer comments</small>
                 </article>
 
@@ -1563,8 +1261,8 @@
                         <i class="fa-solid fa-store"></i>
                     </span>
                     <p>Businesses in Scope</p>
-                    <strong>{{ competitor_business_count }}</strong>
-                    <small>Main business + 2 competitors</small>
+                    <strong>{{ '{:,}'.format(competitor_business_count) }}</strong>
+                    <small>Businesses with matching records</small>
                 </article>
 
                 <article class="collection-summary-card">
@@ -1577,6 +1275,17 @@
                 </article>
 
             </div>
+
+            <div class="benchmark-scope-grid" aria-label="Main business and competitor totals">
+                {% for item in competitor_scope_totals %}
+                <article class="panel benchmark-scope-card">
+                    <h3>{{ item.label }}</h3>
+                    <p><strong>{{ '{:,}'.format(item.posts) }}</strong> posts · <strong>{{ '{:,}'.format(item.comments) }}</strong> comments</p>
+                    <small>{{ item.metrics|map('title')|join(', ') if item.metrics else 'Engagement metrics unavailable' }}</small>
+                </article>
+                {% endfor %}
+            </div>
+            <div class="panel-heading"><h2>Platform Comparison</h2></div>
 
             <!-- ENGAGEMENT COMPARISON CHART -->
             <!-- PLATFORM PERFORMANCE CARDS -->
@@ -1661,7 +1370,7 @@
                 <div class="panel-heading">
                     <div>
                         <h2>Engagement comparison</h2>
-                        <p>Likes and shares collected from each platform</p>
+                        <p>Recorded likes plus recorded shares. Blank bars indicate neither metric was supplied for that business and platform.</p>
                     </div>
                 </div>
 
@@ -1669,6 +1378,7 @@
                     {% if competitor_chart_datasets %}
                         <canvas
                             id="competitorChart"
+                            data-labels='{{ competitor_platform_summary|map(attribute="name")|list|tojson }}'
                             data-datasets='{{ competitor_chart_datasets|tojson }}'>
                         </canvas>
                     {% else %}
@@ -1683,7 +1393,7 @@
             <article class="panel competitor-panel">
                 <div class="panel-heading">
                     <div>
-                        <h2>Business sentiment and performance</h2>
+                        <h2>Business Performance Comparison</h2>
                         <p>Posts, comments, available engagement metrics and sentiment percentages for each business.</p>
                     </div>
                     <span class="mini-badge">{{ competitor_business_count }} with records</span>
@@ -1708,9 +1418,9 @@
                                 <td>{{ "{:,}".format(row.total_likes) if row.likes_available else '—' }}</td>
                                 <td>{{ "{:,}".format(row.total_shares) if row.shares_available else '—' }}</td>
                                 <td>{{ "{:,}".format(row.total_views) if row.views_available else '—' }}</td>
-                                <td>{{ "%.1f"|format(row.positive_percentage) }}% <small>({{ row.positive }})</small></td>
-                                <td>{{ "%.1f"|format(row.negative_percentage) }}% <small>({{ row.negative }})</small></td>
-                                <td>{{ "%.1f"|format(row.neutral_percentage) }}% <small>({{ row.neutral }})</small></td>
+                                <td>{% if row.analyzed_count %}{{ "%.1f"|format(row.positive_percentage) }}% <small>({{ row.positive }})</small>{% else %}—{% endif %}</td>
+                                <td>{% if row.analyzed_count %}{{ "%.1f"|format(row.negative_percentage) }}% <small>({{ row.negative }})</small>{% else %}—{% endif %}</td>
+                                <td>{% if row.analyzed_count %}{{ "%.1f"|format(row.neutral_percentage) }}% <small>({{ row.neutral }})</small>{% else %}—{% endif %}</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -1719,37 +1429,20 @@
                 {% if not competitor_has_views %}<p class="master-integrity-message">Views were not available in the benchmark records.</p>{% endif %}
             </article>
 
+            {{ sentiment_business_comparison(competitor_sentiment_comparison) }}
+
+            <section class="panel workspace-panel benchmark-insights" aria-labelledby="benchmark-insights-title">
+                <div class="panel-heading"><div><h2 id="benchmark-insights-title">Competitor Insights</h2>
+                    <p>Observations from the businesses, platforms and publication dates in scope.</p></div></div>
+                {% if competitor_insights %}
+                <dl class="workspace-quality">
+                    {% for title, detail in competitor_insights %}<div><dt>{{ title }}</dt><dd>{{ detail }}</dd></div>{% endfor %}
+                </dl>
+                {% else %}<p class="overview-inline-empty">This scope has too little comparable engagement or sentiment data for a leader.</p>{% endif %}
+            </section>
+
             <!-- BUSINESS AND PLATFORM COMPARISON TABLE -->
 
-<!-- COMPETITOR FILTERS -->
-<div class="collection-filter-toolbar">
-
-    <select id="competitorBusinessFilter"
-            aria-label="Filter by business">
-        <option value="all">All Businesses</option>
-        {% for business in competitor_businesses %}
-        <option value="{{ business|lower }}">
-            {{ business }}
-        </option>
-        {% endfor %}
-    </select>
-
-    <select id="competitorPlatformFilter"
-            aria-label="Filter by platform">
-        <option value="all">All Platforms</option>
-        {% for platform in competitor_platforms %}
-        <option value="{{ platform }}">{{ competitor_platform_labels[platform] }}</option>
-        {% endfor %}
-    </select>
-
-    <button type="button"
-            id="resetCompetitorFilters"
-            class="ui-action secondary-button">
-        <i class="fa-solid fa-rotate-left"></i>
-        Reset Filters
-    </button>
-
-</div>
             <article class="panel collection-table-panel">
                 <div class="panel-heading">
                     <div>
@@ -1794,7 +1487,7 @@
                                 data-business="{{ row['business_name']|lower }}"
                                 data-platform="{{ row['platform']|lower }}">
                                 <td>
-                                    <strong>{{ row["business_name"] }}</strong>
+                                    <strong>{{ row["business_name"]|business_label }}</strong>
                                 </td>
                                 <td>{{ row["business_type"] or ('Main Business' if row["business_name"] == 'Suwarin Jinda Cafe' else 'Competitor') }}</td>
                                 <td>
@@ -1804,8 +1497,8 @@
                                         {{ row["platform"]|title }}
                                     {% endif %}
                                 </td>
-                                <td>{{ row["total_posts"] }}</td>
-                                <td>{{ row["total_comments"] }}</td>
+                                <td>{{ "{:,}".format(row["total_posts"]) }}</td>
+                                <td>{{ "{:,}".format(row["total_comments"]) }}</td>
                             <td>{{ "{:,}".format(row["total_likes"]) if row["likes_metric_count"] else '—' }}</td>
                             <td>{{ "{:,}".format(row["total_shares"]) if row["shares_metric_count"] else '—' }}</td>
                             <td>{{ "{:,}".format(row["total_views"]) if row["views_metric_count"] else '—' }}</td>
@@ -1833,17 +1526,24 @@
                 <i class="fa-solid fa-chart-column" aria-hidden="true"></i>
                 <strong>No benchmarking data yet</strong>
                 <p>Add records for Suwarin Jinda Cafe and Lepark Thai Street Food to start comparing performance.</p>
-                <a class="ui-action secondary-button" href="{{ url_for('data_collection') }}">Open Dataset Upload</a>
+                <a class="ui-action secondary-button" href="#competitor-data">Manage competitor data</a>
             </div>
             {% endif %}
 
+            <section class="competitor-management" id="competitor-data" aria-labelledby="competitor-data-title">
+                <header class="section-heading compact-heading">
+                    <div><h2 id="competitor-data-title">Competitor Data Management</h2>
+                    <p class="section-description">Collect and manage competitor records. The analysis above has its own filters.</p></div>
+                </header>
+                {% include 'collection_workspace.html' %}
+            </section>
         </section>
         {% endif %}
         <!-- ================= END COMPETITOR BENCHMARKING ================= -->
    
         <!-- ================= REPORTS ================= -->
         {% if active_page == "reports" %}
-        <section class="dashboard-section lower-section{% if total_comments > 0 %} has-report-data{% endif %}" id="reports">
+        <section class="dashboard-section lower-section{% if total_records > 0 %} has-report-data{% endif %}" id="reports">
 
             <div class="section-heading compact-heading report-workspace-heading">
                 <div>
@@ -1885,9 +1585,16 @@
                     <span>Filter Reports</span>
                 </div>
 
+                <label>Report type
+                    <select name="report_type">
+                        <option value="main"{% if report_filters.report_type == 'main' %} selected{% endif %}>Main Business Performance</option>
+                        <option value="benchmark"{% if report_filters.report_type == 'benchmark' %} selected{% endif %}>Competitor Benchmarking</option>
+                    </select>
+                </label>
                 <label>
                     Date Range
                     <select name="range" id="reportRange">
+                        <option value="today"{% if report_filters.range == 'today' %} selected{% endif %}>Today</option>
                         <option value="all" {% if report_filters.range == 'all' %}selected{% endif %}>All Time</option>
                         <option value="7" {% if report_filters.range == '7' %}selected{% endif %}>Last 7 Days</option>
                         <option value="30" {% if report_filters.range == '30' %}selected{% endif %}>Last 30 Days</option>
@@ -1994,13 +1701,20 @@
                 <label>
                     Business
                     <select name="business">
-                        <option value="" {% if not report_filters.business %}selected{% endif %}>All Businesses</option>
                         {% for business in business_options %}
                         <option value="{{ business }}" {% if report_filters.business == business %}selected{% endif %}>{{ business|business_label }}</option>
                         {% endfor %}
                     </select>
                 </label>
 
+                <label>Competitor
+                    <select name="competitor">
+                        <option value="">All competitors</option>
+                        {% for name in report_competitors %}
+                        <option value="{{ name }}"{% if name == report_filters.competitor %} selected{% endif %}>{{ name|business_label }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
                 <div class="report-filter-buttons">
                     <button type="submit" class="ui-action primary-button">
                         <i class="fa-solid fa-filter"></i>
@@ -2027,7 +1741,7 @@
 
                     <div class="report-document-title">
                         <p class="report-document-kicker">PERFORMANCE REPORT</p>
-                        <h2>Performance Reports</h2>
+                        <h2>{{ report_title }}</h2>
                         <p>Social Media Benchmarking and Customer Sentiment Analysis</p>
                     </div>
 
@@ -2049,6 +1763,8 @@
                                     {% else %}
                                         Custom range not set
                                     {% endif %}
+                                {% elif report_filters.range == 'today' %}
+                                    Today
                                 {% elif report_filters.range == '7' %}
                                     Last 7 days
                                 {% elif report_filters.range == '30' %}
@@ -2064,7 +1780,7 @@
                             <dt>Platforms</dt>
                             <dd>
                                 {% if report_filters.platform %}
-                                    {{ report_filters.platform|title }}
+                                    {{ platform_labels.get(report_filters.platform, report_filters.platform|title) }}
                                 {% else %}
                                     {{ platform_summary|map(attribute='platform')|join(', ') }}
                                 {% endif %}
@@ -2072,7 +1788,7 @@
                         </div>
                         <div>
                             <dt>Business scope</dt>
-                            <dd>{{ report_filters.business or 'All businesses' }}</dd>
+                            <dd>{{ report_scope|join(', ') }}</dd>
                         </div>
                     </dl>
                 </header>
@@ -2119,7 +1835,7 @@
              <!-- SMART INSIGHTS -->
             <section class="report-insights-panel" aria-labelledby="reportInsightsHeading">
                 <div class="report-section-intro">
-                    <h3 id="reportInsightsHeading">Smart Insights</h3>
+                    <h3 id="reportInsightsHeading">{{ 'Benchmarking insights' if report_filters.report_type == 'benchmark' else 'Customer feedback and key findings' }}</h3>
                     <p>Observations generated from the filtered report data</p>
                 </div>
                 <div class="report-insights-grid">
@@ -2135,6 +1851,31 @@
                 </div>
             </section>
 
+            <section class="report-insights-panel" aria-labelledby="report-recommendations">
+                <div class="report-section-intro"><h3 id="report-recommendations">Recommendations</h3></div>
+                {% if report_recommendations %}
+                <ul>{% for recommendation in report_recommendations %}<li>{{ recommendation }}</li>{% endfor %}</ul>
+                {% else %}<p>There is insufficient evidence in this scope for a specific recommendation.</p>{% endif %}
+            </section>
+            {% if report_filters.report_type == 'benchmark' and report_filters.platform != 'website' %}
+            <section class="panel shared-analytics-panel">
+                <div class="panel-heading"><div><h2>Competitor strengths and performance gaps</h2><p>Recorded interactions compared with {{ report_comparison[0].label }}</p></div></div>
+                <div class="collection-table-wrap">
+                    <table class="ui-data-table collection-table">
+                        <thead><tr><th scope="col">Business</th><th scope="col">Saved records</th><th scope="col">Likes + shares</th><th scope="col">Difference from main business</th></tr></thead>
+                        <tbody>{% for item in report_comparison %}
+                        <tr><th scope="row">{{ item.label }}</th><td>{{ '{:,}'.format(item.records) }}</td>
+                            <td>{{ '{:,}'.format(item.interactions) if item.interactions is not none else '—' }}</td>
+                            <td>{% if not loop.first and item.interactions is not none and report_comparison[0].interactions is not none %}
+                                {{ '{:+,}'.format(item.interactions - report_comparison[0].interactions) }}
+                                {% else %}—{% endif %}</td></tr>
+                        {% endfor %}</tbody>
+                    </table>
+                </div>
+            </section>
+            {{ sentiment_business_comparison(report_comparison) }}
+            {% endif %}
+            {{ sentiment_history(report_timeline) }}
             <div class="report-section-heading report-analytics-heading">
                 <h3>Analytics</h3>
             </div>
@@ -2146,7 +1887,7 @@
                     <div class="report-chart-heading">
                         <div>
                             <h4>Sentiment Summary</h4>
-                            <p>Distribution of analysed comments and website excerpts</p>
+                            <p>Distribution of analysed text in the selected scope</p>
                         </div>
                         <span class="report-chart-meta">
                             {{ analyzed_text_items }} analysed text item{{ '' if analyzed_text_items == 1 else 's' }}
@@ -2179,7 +1920,7 @@
                             <p>Recorded likes and shares by platform</p>
                         </div>
                         <span class="report-chart-meta">
-                            {{ report_filters.business or 'All businesses' }}
+                            {{ report_scope|join(', ') }}
                         </span>
                     </div>
 
@@ -2198,6 +1939,7 @@
                     {% endif %}
                 </article>
 
+                {% if report_filters.report_type == 'benchmark' and report_filters.platform != 'website' %}
                 <article class="report-chart-panel report-business-chart-panel">
                     <div class="report-chart-heading">
                         <div>
@@ -2211,7 +1953,7 @@
                     <div class="report-chart-container">
                         <canvas
                             id="reportBusinessChart"
-                            data-rows='{{ report_rows | tojson }}'>
+                            data-businesses='{{ report_comparison|tojson }}'>
                         </canvas>
                     </div>
                     {% else %}
@@ -2221,6 +1963,7 @@
                     </div>
                     {% endif %}
                 </article>
+                {% endif %}
 
             </div>
 
@@ -2243,6 +1986,7 @@
                         <thead>
                             <tr>
                                 <th>Platform</th>
+                                <th>Posts</th>
                                 <th>Comments</th>
                                 <th>Likes</th>
                                 <th>Shares</th>
@@ -2254,7 +1998,8 @@
                             {% for item in platform_summary if item.records > 0 %}
                             <tr>
                                 <td><strong>{{ item.platform }}</strong></td>
-                                <td>{{ item.comments }}</td>
+                                <td>{{ "{:,}".format(item.posts) }}</td>
+                                <td>{{ "{:,}".format(item.comments) }}</td>
                                 <td>{{ item.likes if item.likes_recorded else '—' }}</td>
                                 <td>{{ item.shares if item.shares_recorded else '—' }}</td>
                                 <td>{{ item.views if item.views_recorded else '—' }}</td>
@@ -2265,7 +2010,7 @@
                             {% endfor %}
                             {% if platform_count == 0 %}
                             <tr>
-                                <td class="table-empty-cell" colspan="6">
+                                <td class="table-empty-cell" colspan="7">
                                     No platform records match the selected filters.
                                 </td>
                             </tr>
@@ -2282,7 +2027,7 @@
                         <h4>Business Performance Details</h4>
                         <p>Compare engagement and sentiment by business and platform</p>
                     </div>
-                    <span class="report-table-meta">{{ report_rows|length }} records</span>
+                    <span class="report-table-meta">{{ report_rows|length }} business–platform groups</span>
                 </div>
 
                 {% if report_rows %}
@@ -2292,6 +2037,7 @@
                             <tr>
                                 <th>Business Name</th>
                                 <th>Platform</th>
+                                <th>Posts</th>
                                 <th>Comments</th>
                                 <th>Likes</th>
                                 <th>Shares</th>
@@ -2305,8 +2051,9 @@
                             {% for row in report_rows %}
                             <tr>
                                 <td><strong>{{ row.business_name|business_label }}</strong></td>
-                                <td>{{ row.platform|title }}</td>
-                                <td>{{ row.total_comments }}</td>
+                                <td>{{ platform_labels.get(row.platform, row.platform|title) }}</td>
+                                <td>{{ "{:,}".format(row.total_posts) }}</td>
+                                <td>{{ "{:,}".format(row.total_comments) }}</td>
                                 <td>{{ row.total_likes if row.likes_metric_count else '—' }}</td>
                                 <td>{{ row.total_shares if row.shares_metric_count else '—' }}</td>
                                 <td>
@@ -2343,7 +2090,6 @@
         
         <script>
         document.addEventListener("DOMContentLoaded", function () {
-            const reportCharts = [];
             const generatedAt = document.getElementById("reportGeneratedAt");
 
             function updateGeneratedAt() {
@@ -2358,9 +2104,13 @@
             }
 
             function prepareChartsForPrint() {
-                reportCharts.forEach(chart => {
-                    chart.resize();
-                    chart.update("none");
+                if (typeof Chart === "undefined") return;
+                document.querySelectorAll("#reports canvas").forEach(canvas => {
+                    const chart = Chart.getChart(canvas);
+                    if (chart) {
+                        chart.resize();
+                        chart.update("none");
+                    }
                 });
             }
 
@@ -2372,7 +2122,7 @@
             );
 
             if (typeof Chart !== "undefined" && sentimentCanvas) {
-                reportCharts.push(new Chart(sentimentCanvas, {
+                new Chart(sentimentCanvas, {
                     type: "doughnut",
                     data: {
                         labels: ["Positive", "Negative", "Neutral"],
@@ -2403,7 +2153,7 @@
                             }
                         }
                     }
-                }));
+                });
             }
 
             // Platform Performance Chart
@@ -2416,7 +2166,7 @@
                     platformCanvas.dataset.summary || "[]"
                 ).filter(item => Number(item.records) > 0);
 
-                reportCharts.push(new Chart(platformCanvas, {
+                new Chart(platformCanvas, {
                     type: "bar",
                     data: {
                         labels: platformRows.map(item => item.platform),
@@ -2460,41 +2210,25 @@
                             }
                         }
                     }
-                }));
+                });
             }
 
             // Business and competitor comparison from the filtered report rows.
             const businessCanvas = document.getElementById("reportBusinessChart");
             if (typeof Chart !== "undefined" && businessCanvas) {
-                const rows = JSON.parse(businessCanvas.dataset.rows || "[]");
-                const totals = new Map();
-
-                rows.forEach(row => {
-                    if (!Number(row.likes_metric_count || 0) &&
-                        !Number(row.shares_metric_count || 0)) return;
-                    const name = String(row.business_name || "Unnamed entity");
-                    const current = totals.get(name) || 0;
-                    totals.set(
-                        name,
-                        current + Number(row.total_likes || 0) +
-                            Number(row.total_shares || 0)
-                    );
-                });
-
-                const topEntities = [...totals.entries()]
-                    .sort((left, right) => right[1] - left[1])
+                const ranked = JSON.parse(businessCanvas.dataset.businesses)
+                    .filter(item => item.interactions !== null)
+                    .sort((left, right) => right.interactions - left.interactions)
                     .slice(0, 8);
 
-                reportCharts.push(new Chart(businessCanvas, {
+                new Chart(businessCanvas, {
                     type: "bar",
                     data: {
-                        labels: topEntities.map(([name]) => name),
+                        labels: ranked.map(item => item.label),
                         datasets: [{
                             label: "Interactions (likes + shares)",
-                            data: topEntities.map(([, value]) => value),
-                            backgroundColor: topEntities.map((_, index) =>
-                                index === 0 ? chartTheme.blue : chartTheme.pink
-                            ),
+                            data: ranked.map(item => item.interactions),
+                            backgroundColor: ranked.map(item => chartTheme.business[item.color_index] || chartTheme.sky),
                             borderRadius: 5
                         }]
                     },
@@ -2518,7 +2252,7 @@
                             legend: { display: false }
                         }
                     }
-                }));
+                });
             }
 
             if (typeof Chart === "undefined") {
@@ -3262,8 +2996,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const chartRegistry = {};
 
     const sentimentKeys = ["positive", "neutral", "negative"];
-    const sentimentColors = { positive: chartTheme.blue, neutral: chartTheme.purple, negative: chartTheme.pink };
-    const sentimentName = (key) => key[0].toUpperCase() + key.slice(1);
+    const sentimentColors = chartTheme.sentiment;
+    const displayLabel = (key) => key[0].toUpperCase() + key.slice(1);
 
     /* Dashboard charts */
     const dashboardChartOptions = {
@@ -3281,23 +3015,37 @@ document.addEventListener("DOMContentLoaded", () => {
             y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: chartTheme.border } }
         }
     };
+    const dayMs = 86400000;
+    function datedSeries(labels, values) {
+        return labels.map((day, index) => ({ x: Date.parse(day) / dayMs, y: values[index] ?? null }));
+    }
+
     function publicationDateAxis(labels) {
-        const span = Date.parse(labels.at(-1)) - Date.parse(labels[0]);
-        const format = new Intl.DateTimeFormat(undefined, span > 90 * 86400000
+        const first = Date.parse(labels[0]) / dayMs;
+        const last = Date.parse(labels.at(-1)) / dayMs;
+        const span = last - first;
+        const format = new Intl.DateTimeFormat(undefined, span > 90
             ? { month: "short", year: "2-digit", timeZone: "UTC" }
             : { month: "short", day: "numeric", timeZone: "UTC" });
         return {
             ...dashboardChartOptions.scales.x,
+            type: "linear",
+            min: first === last ? first - 1 : first,
+            max: first === last ? last + 1 : last,
             title: { display: true, text: "Publication date" },
             ticks: {
                 ...dashboardChartOptions.scales.x.ticks,
                 maxTicksLimit: 7,
-                callback(value) {
-                    return format.format(new Date(this.getLabelForValue(value)));
-                }
-            }
+                callback: (value) => format.format(value * dayMs),
+            },
         };
     }
+
+    const publicationTooltip = {
+        callbacks: {
+            title: (items) => new Date(items[0].parsed.x * dayMs).toISOString().slice(0, 10),
+        },
+    };
     const platformCanvas = $("platformPerformanceChart");
     const platformMetricSelect = $("platformMetricSelect");
     const platformValues = JSON.parse(platformCanvas?.dataset.values || "[]");
@@ -3371,36 +3119,64 @@ document.addEventListener("DOMContentLoaded", () => {
         chart.update();
     });
 
-    const engagementTrendCanvas = $("engagementTrendChart");
-    const engagementTrendLabels = JSON.parse(
-        engagementTrendCanvas?.dataset.labels || "[]"
-    );
-    const engagementTrendValues = JSON.parse(
-        engagementTrendCanvas?.dataset.values || "[]"
-    );
-    if (chartLibraryAvailable && engagementTrendCanvas) {
-        chartRegistry.engagementTrend = new Chart(engagementTrendCanvas, {
+    const businessEngagementCanvas = $("businessEngagementChart");
+    if (chartLibraryAvailable && businessEngagementCanvas) {
+        const rows = JSON.parse(businessEngagementCanvas.dataset.values);
+        chartRegistry.businessEngagement = new Chart(businessEngagementCanvas, {
             type: "bar",
             data: {
-                labels: engagementTrendLabels,
-                datasets: [{
-                    label: "Engagement",
-                    data: engagementTrendValues,
-                    backgroundColor: chartTheme.sky,
-                    borderRadius: 4,
-                    maxBarThickness: 32
-                }]
+                labels: rows.map((row) => row.label),
+                datasets: ["likes", "shares"].map((metric, index) => ({
+                    label: displayLabel(metric),
+                    data: rows.map((row) => row[metric]),
+                    backgroundColor: [chartTheme.blue, chartTheme.sky][index],
+                    borderRadius: 4
+                }))
+            },
+            options: {
+                ...dashboardChartOptions,
+                indexAxis: "y",
+                scales: {
+                    x: { ...dashboardChartOptions.scales.y, title: { display: true, text: "Recorded interactions" } },
+                    y: dashboardChartOptions.scales.x
+                }
+            }
+        });
+    }
+
+    const platformSentimentCanvas = $("platformSentimentChart");
+    if (chartLibraryAvailable && platformSentimentCanvas) {
+        const rows = JSON.parse(platformSentimentCanvas.dataset.values);
+        new Chart(platformSentimentCanvas, {
+            type: "bar",
+            data: {
+                labels: rows.map((row) => row.label),
+                datasets: sentimentKeys.map((key) => ({
+                    label: displayLabel(key),
+                    data: rows.map((row) => row.percentages[key]),
+                    backgroundColor: sentimentColors[key],
+                    sentimentKey: key,
+                    maxBarThickness: 64
+                }))
             },
             options: {
                 ...dashboardChartOptions,
                 scales: {
-                    x: publicationDateAxis(engagementTrendLabels),
-                    y: {
-                        ...dashboardChartOptions.scales.y,
-                        title: { display: true, text: "Recorded interactions" }
-                    }
+                    x: { ...dashboardChartOptions.scales.x, stacked: true },
+                    y: { ...dashboardChartOptions.scales.y, stacked: true, max: 100,
+                         ticks: { stepSize: 25, callback: (value) => value + "%" },
+                         title: { display: true, text: "Analysed items (%)" } }
                 },
-                interaction: { intersect: false, mode: "index" }
+                plugins: {
+                    ...dashboardChartOptions.plugins,
+                    tooltip: { callbacks: {
+                        label(item) {
+                            const row = rows[item.dataIndex];
+                            const count = row.counts[item.dataset.sentimentKey];
+                            return item.dataset.label + ": " + Number(item.raw).toFixed(1) + "% (" + count + " of " + row.total + ")";
+                        }
+                    } }
+                }
             }
         });
     }
@@ -3413,7 +3189,7 @@ document.addEventListener("DOMContentLoaded", () => {
             data: {
                 labels: rows.map((item) => item.label),
                 datasets: sentimentKeys.map((key) => ({
-                    label: sentimentName(key),
+                    label: displayLabel(key),
                     sentimentKey: key,
                     data: rows.map((item) => item.percentages[key]),
                     backgroundColor: sentimentColors[key],
@@ -3427,12 +3203,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 scales: {
                     x: {
                         ...dashboardChartOptions.scales.y,
-                        stacked: true, max: 100,
+                        max: 100,
                         ticks: { stepSize: 25, callback: (value) => value + "%" }
                     },
                     y: {
                         ...dashboardChartOptions.scales.x,
-                        stacked: true,
                         ticks: {
                             callback(value) {
                                 const name = this.getLabelForValue(value);
@@ -3462,47 +3237,36 @@ document.addEventListener("DOMContentLoaded", () => {
     const sentimentDistributionValues = JSON.parse(
         sentimentDistributionCanvas?.dataset.values || "{}"
     );
-    const sentimentPlatformValues = JSON.parse(sentimentDistributionCanvas?.dataset.platformValues || "{}");
-    if (chartLibraryAvailable && sentimentDistributionCanvas) {
-        chartRegistry.dashboardSentiment = new Chart(
-            sentimentDistributionCanvas,
-            {
-                type: "doughnut",
-                data: {
-                    labels: ["Positive", "Neutral", "Negative"],
-                    datasets: [{
-                        data: sentimentKeys.map(
-                            (key) => Number(sentimentDistributionValues[key] || 0)
-                        ),
-                        backgroundColor: sentimentKeys.map((key) => sentimentColors[key]),
-                        borderColor: chartTheme.paper,
-                        borderWidth: 2,
-                        hoverOffset: 4
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    cutout: "70%",
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: {
-                            callbacks: {
-                                label(context) {
-                                    const total = context.dataset.data.reduce(
-                                        (sum, value) => sum + Number(value || 0), 0
-                                    );
-                                    const count = Number(context.raw || 0);
-                                    const percentage = total
-                                        ? (count / total * 100).toFixed(1) : "0.0";
-                                    return `${context.label}: ${count.toLocaleString()} (${percentage}%)`;
-                                }
-                            }
+    if (chartLibraryAvailable && sentimentDistributionCanvas && !sentimentDistributionCanvas.hidden) {
+        const counts = sentimentKeys.map((key) => Number(sentimentDistributionValues[key] || 0));
+        const total = counts.reduce((sum, count) => sum + count, 0);
+        new Chart(sentimentDistributionCanvas, {
+            type: "doughnut",
+            data: {
+                labels: sentimentKeys.map(displayLabel),
+                datasets: [{
+                    data: counts,
+                    backgroundColor: sentimentKeys.map((key) => sentimentColors[key]),
+                    borderColor: chartTheme.paper,
+                    borderWidth: 2,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "70%",
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: {
+                        label(context) {
+                            const percentage = total ? (context.raw / total * 100).toFixed(1) : "0.0";
+                            return `${context.label}: ${context.raw.toLocaleString()} (${percentage}%)`;
                         }
-                    }
+                    } }
                 }
             }
-        );
+        });
     }
 
     const sentimentTrendCanvas = $("sentimentTrendChart");
@@ -3512,9 +3276,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const sentimentTrendValues = JSON.parse(
         sentimentTrendCanvas?.dataset.values || "{}"
     );
-    const sentimentTrendPlatformValues = JSON.parse(
-        sentimentTrendCanvas?.dataset.platformValues || "{}"
-    );
     if (chartLibraryAvailable && sentimentTrendCanvas) {
         const hasComparableTrend = Number(sentimentTrendCanvas.dataset.trendPoints || 0) >= 2;
         chartRegistry.sentimentTrend = new Chart(sentimentTrendCanvas, {
@@ -3522,12 +3283,12 @@ document.addEventListener("DOMContentLoaded", () => {
             data: {
                 labels: sentimentTrendLabels,
                 datasets: sentimentKeys.map((key) => ({
-                    label: sentimentName(key),
-                    data: sentimentTrendValues[key] || [],
+                    label: displayLabel(key),
+                    data: datedSeries(sentimentTrendLabels, sentimentTrendValues[key] || []),
                     borderColor: sentimentColors[key],
                     backgroundColor: sentimentColors[key],
-                    tension: .24,
-                    pointRadius: hasComparableTrend ? 2 : 4,
+                    pointRadius: sentimentTrendLabels.length > 30 ? 1.25 : hasComparableTrend ? 2 : 4,
+                    spanGaps: { day: 1, week: 7, month: 31 }[sentimentTrendCanvas.dataset.period],
                     showLine: hasComparableTrend
                 }))
             },
@@ -3540,6 +3301,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         title: { display: true, text: "Analysed text count" }
                     }
                 },
+                plugins: { ...dashboardChartOptions.plugins, tooltip: publicationTooltip },
                 interaction: { intersect: false, mode: "index" }
             }
         });
@@ -3575,7 +3337,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         Number(sentimentCanvas.dataset.negative || 0),
                         Number(sentimentCanvas.dataset.neutral || 0)
                     ],
-                    backgroundColor: [chartTheme.blue, chartTheme.pink, chartTheme.purple],
+                    backgroundColor: [chartTheme.sentiment.positive, chartTheme.sentiment.negative, chartTheme.sentiment.neutral],
                     borderWidth: 0,
                     hoverOffset: 7
                 }]
@@ -3597,138 +3359,99 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    /* Sentiment trend */
-
-    const trendCanvas = $("trendChart");
-    const trendPlatformFilter = $("trendPlatformFilter");
-    const trendEmptyState = $("trendEmptyState");
-    const trendSourceLabels = JSON.parse(trendCanvas?.dataset.labels || "[]");
-    const trendSourceSeries = {
-        positive: JSON.parse(trendCanvas?.dataset.positive || "[]"),
-        negative: JSON.parse(trendCanvas?.dataset.negative || "[]"),
-        neutral: JSON.parse(trendCanvas?.dataset.neutral || "[]")
-    };
-    const trendPlatformSeries = JSON.parse(
-        trendCanvas?.dataset.platformValues || "{}"
-    );
-    let activeTrendRange = null;
-
-    if (chartLibraryAvailable && trendCanvas) {
-        chartRegistry.trend = new Chart(trendCanvas, {
-            type: "line",
-            data: {
-                labels: trendSourceLabels,
-                datasets: [
-                    {
-                        label: "Positive",
-                        data: trendSourceSeries.positive,
-                        borderColor: chartTheme.blue,
-                        backgroundColor: chartTheme.blue,
-                        tension: 0.4,
-                        borderWidth: 2,
-                        pointRadius: 3
-                    },
-                    {
-                        label: "Negative",
-                        data: trendSourceSeries.negative,
-                        borderColor: chartTheme.pink,
-                        backgroundColor: chartTheme.pink,
-                        tension: 0.4,
-                        borderWidth: 2,
-                        pointRadius: 3
-                    },
-                    {
-                        label: "Neutral",
-                        data: trendSourceSeries.neutral,
-                        borderColor: chartTheme.purple,
-                        backgroundColor: chartTheme.purple,
-                        tension: 0.4,
-                        borderWidth: 2,
-                        pointRadius: 3
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: {
-                    intersect: false,
-                    mode: "index"
+    if (chartLibraryAvailable) {
+        document.querySelectorAll("[data-sentiment-history]").forEach((canvas) => {
+            const rows = JSON.parse(canvas.dataset.sentimentHistory);
+            const labels = rows.map((row) => row.date);
+            new Chart(canvas, {
+                type: "line",
+                data: {
+                    labels,
+                    datasets: sentimentKeys.map((key) => ({
+                        label: displayLabel(key),
+                        data: datedSeries(labels, rows.map((row) => row[key])),
+                        borderColor: sentimentColors[key],
+                        backgroundColor: sentimentColors[key],
+                        pointRadius: labels.length > 28 ? 0 : 3
+                    }))
                 },
-                plugins: {
-                    legend: {
-                        position: "top",
-                        align: "end",
-                        labels: {
-                            usePointStyle: true,
-                            boxWidth: 6,
-                            padding: 12
-                        }
-                    }
-                },
-                scales: {
-                    x: {
-                        grid: { display: false },
-                        border: { display: false }
-                    },
-                    y: {
-                        beginAtZero: true,
-                        border: { display: false },
-                        grid: { color: chartTheme.border }
+                options: {
+                    ...dashboardChartOptions,
+                    plugins: { ...dashboardChartOptions.plugins, tooltip: publicationTooltip },
+                    scales: {
+                        x: publicationDateAxis(labels),
+                        y: { ...dashboardChartOptions.scales.y, title: { display: true, text: "Analysed items" } }
                     }
                 }
-            }
+            });
+        });
+        document.querySelectorAll("[data-sentiment-comparison]").forEach((canvas) => {
+            const rows = JSON.parse(canvas.dataset.sentimentComparison);
+            new Chart(canvas, {
+                type: "bar",
+                data: {
+                    labels: rows.map((row) => row.label),
+                    datasets: sentimentKeys.map((key) => ({
+                        label: displayLabel(key),
+                        data: rows.map((row) => row.percentages[key]),
+                        backgroundColor: sentimentColors[key],
+                        borderRadius: 4
+                    }))
+                },
+                options: {
+                    ...dashboardChartOptions,
+                    scales: {
+                        x: dashboardChartOptions.scales.x,
+                        y: { min: 0, max: 100, ticks: { callback: (value) => value + "%" } }
+                    },
+                    plugins: {
+                        ...dashboardChartOptions.plugins,
+                        tooltip: { callbacks: { label: (item) => item.dataset.label + ": " + item.raw.toFixed(1) + "%" } }
+                    }
+                }
+            });
         });
     }
-    
-    function updateTrendChart() {
-        const chart = chartRegistry.sentimentTrend;
-        if (!chart) return;
-
-        const selectedPlatform = trendPlatformFilter?.value || "all";
-        const series = selectedPlatform === "all"
-            ? sentimentTrendValues : (sentimentTrendPlatformValues[selectedPlatform] || {});
-        const datedPoints = sentimentTrendLabels.filter((_, index) =>
-            sentimentKeys.some((key) => series[key]?.[index] != null)
-        ).length;
-        $("overviewTrendEmpty").hidden = datedPoints > 0;
-        sentimentTrendCanvas.hidden = datedPoints === 0;
-        chart.data.datasets.forEach((dataset) => {
-            dataset.data = series[dataset.label.toLowerCase()] || [];
-            dataset.showLine = datedPoints > 1;
-            dataset.pointRadius = datedPoints > 28 ? 0 : datedPoints > 1 ? 2 : 4;
-        });
-        chart.update();
-    }
-
-    trendPlatformFilter?.addEventListener("change", updateTrendChart);
-    updateTrendChart();
 
     /* Competitor comparison */
 
+    const coverageCanvas = $("collectionCoverageChart");
+    if (chartLibraryAvailable && coverageCanvas) {
+        new Chart(coverageCanvas, {
+            type: "bar",
+            data: {
+                labels: JSON.parse(coverageCanvas.dataset.labels),
+                datasets: [{
+                    label: "Saved records", data: JSON.parse(coverageCanvas.dataset.values),
+                    backgroundColor: [chartTheme.blue, chartTheme.purple, chartTheme.sky],
+                    borderRadius: 5, maxBarThickness: 18
+                }]
+            },
+            options: {
+                ...dashboardChartOptions, indexAxis: "y",
+                scales: {
+                    x: { beginAtZero: true, ticks: { precision: 0 } },
+                    y: { grid: { display: false } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+
     const competitorCanvas = $("competitorChart");
-    const businessFilter = $("competitorBusinessFilter");
-    const platformFilter = $("competitorPlatformFilter");
-    const resetCompetitorFilters = $("resetCompetitorFilters");
-
-    const competitorRows = [
-        ...document.querySelectorAll(".competitor-data-row")
-    ];
-
-    let originalCompetitorDatasets = [];
-
     if (chartLibraryAvailable && competitorCanvas) {
-        originalCompetitorDatasets = JSON.parse(
+        const originalCompetitorDatasets = JSON.parse(
             competitorCanvas.dataset.datasets || "[]"
         );
 
         chartRegistry.competitor = new Chart(competitorCanvas, {
             type: "bar",
             data: {
-                labels: ["Instagram", "TikTok", "Facebook"],
-                datasets: originalCompetitorDatasets.map((dataset, index) => ({
+                labels: JSON.parse(competitorCanvas.dataset.labels),
+                datasets: originalCompetitorDatasets.map((dataset) => ({
                     ...dataset,
-                    backgroundColor: [chartTheme.blue, chartTheme.pink, chartTheme.purple][index % 3],
+                    backgroundColor: [...chartTheme.business, chartTheme.sky][dataset.colorIndex]
+                        || "hsl(" + Math.round((dataset.colorIndex * 137.508) % 360) + "deg 57% 48%)",
                     data: [...dataset.data],
                     borderRadius: 5,
                     borderSkipped: false
@@ -3771,494 +3494,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
-
-    function filterCompetitorData() {
-        const selectedBusiness = businessFilter?.value || "all";
-        const selectedPlatform = platformFilter?.value || "all";
-        let visibleRowCount = 0;
-
-        // Filter table rows.
-        competitorRows.forEach(row => {
-            const matchesBusiness =
-                selectedBusiness === "all" ||
-                row.dataset.business === selectedBusiness;
-
-            const matchesPlatform =
-                selectedPlatform === "all" ||
-                row.dataset.platform === selectedPlatform;
-
-            row.hidden = !(matchesBusiness && matchesPlatform);
-            if (!row.hidden) visibleRowCount++;
-        });
-
-        const visibleCount = $("competitorVisibleCount");
-        const noResultsRow = $("competitorNoResults");
-        if (visibleCount) visibleCount.textContent = visibleRowCount;
-        if (noResultsRow) noResultsRow.hidden = visibleRowCount !== 0;
-
-        // Filter chart datasets.
-        if (chartRegistry.competitor) {
-            const filteredDatasets = originalCompetitorDatasets
-                .filter(dataset =>
-                    selectedBusiness === "all" ||
-                    (dataset.businessKey || dataset.label.toLowerCase()) === selectedBusiness
-                )
-                .map(dataset => ({
-                    ...dataset,
-                    data: dataset.data.map((value, index) => {
-                        const platforms = [
-                            "instagram",
-                            "tiktok",
-                            "facebook"
-                        ];
-
-                        return selectedPlatform === "all" ||
-                            platforms[index] === selectedPlatform
-                            ? value
-                            : null;
-                    }),
-                    borderRadius: 5,
-                    borderSkipped: false
-                }));
-
-            chartRegistry.competitor.data.datasets = filteredDatasets;
-            chartRegistry.competitor.update();
-        }
-    }
-
-    businessFilter?.addEventListener(
-        "change",
-        filterCompetitorData
-    );
-
-    platformFilter?.addEventListener(
-        "change",
-        filterCompetitorData
-    );
-
-    resetCompetitorFilters?.addEventListener("click", () => {
-        if (businessFilter) businessFilter.value = "all";
-        if (platformFilter) platformFilter.value = "all";
-
-        filterCompetitorData();
-    });
-
-    if (competitorRows.length) filterCompetitorData();
-
-    /* ==========================================
-       DATE RANGE
-       ========================================== */
-
-    const fromInput = $("dateFrom");
-    const toInput = $("dateTo");
-    const dashboardFilterForm = $("dashboardFilterForm");
-    const dashboardRangeSelect = $("dashboardRange");
-    const dashboardDateFilterError = $("dashboardDateFilterError");
-
-    dashboardFilterForm?.addEventListener("submit", (event) => {
-        if (dashboardRangeSelect?.value !== "custom") return;
-        if (!fromInput?.value || !toInput?.value || fromInput.value > toInput.value) {
-            event.preventDefault();
-            if (dashboardDateFilterError) {
-                dashboardDateFilterError.hidden = false;
-                dashboardDateFilterError.textContent =
-                    "Choose a valid start and end date for the custom range.";
-            }
-            fromInput?.focus();
-        } else if (dashboardDateFilterError) {
-            dashboardDateFilterError.hidden = true;
-            dashboardDateFilterError.textContent = "";
-        }
-    });
-
-    /* ==========================================
-       CUSTOM DATE PICKER
-       ========================================== */
-
-    const wrap = document.getElementById("customDateWrap");
-
-    if (wrap) {
-        const trigger = document.getElementById("customDateTrigger");
-        const popup = document.getElementById("customDatePopup");
-        const monthTitle = document.getElementById("calendarMonthTitle");
-        const daysContainer = document.getElementById("calendarDays");
-        const selectionLabel = document.getElementById("calendarSelectionLabel");
-        const summary = document.getElementById("dateRangeSummary");
-        const startInput = document.getElementById("dateFrom");
-        const endInput = document.getElementById("dateTo");
-        const applyButton = document.getElementById("calendarApply");
-        const cancelButton = document.getElementById("calendarCancel");
-        const prevMonthButton = document.getElementById("calendarPrevMonth");
-        const nextMonthButton = document.getElementById("calendarNextMonth");
-
-        const monthNames = [
-            "January", "February", "March", "April", "May", "June",
-            "July", "August", "September", "October", "November", "December"
-        ];
-
-        const shortMonths = [
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-            "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
-        ];
-
-        function parseDate(value) {
-            if (!value) return null;
-
-            const parts = value.split("-").map(Number);
-
-            if (parts.length !== 3 || !parts.every(Number.isFinite)) {
-                return null;
-            }
-
-            return new Date(parts[0], parts[1] - 1, parts[2]);
-        }
-
-        function dateKey(date) {
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, "0");
-            const day = String(date.getDate()).padStart(2, "0");
-
-            return `${year}-${month}-${day}`;
-        }
-
-        function formatShort(date) {
-            const day = String(date.getDate()).padStart(2, "0");
-            const month = String(date.getMonth() + 1).padStart(2, "0");
-            const year = date.getFullYear();
-            const format = document.body.dataset.dateFormat || "DD/MM/YYYY";
-
-            if (format === "MM/DD/YYYY") return `${month}/${day}/${year}`;
-            if (format === "YYYY-MM-DD") return `${year}-${month}-${day}`;
-            return `${day}/${month}/${year}`;
-        }
-
-        function formatRange(start, end) {
-            return `${formatShort(start)} – ${formatShort(end)}`;
-        }
-
-        function orderedRange(start, end) {
-            return start <= end ? [start, end] : [end, start];
-        }
-
-        let rangeStart = parseDate(startInput.value) || new Date();
-        let rangeEnd = parseDate(endInput.value) || new Date();
-        let pendingStart = new Date(rangeStart);
-        let pendingEnd = new Date(rangeEnd);
-        let visibleMonth = new Date(
-            rangeStart.getFullYear(),
-            rangeStart.getMonth(),
-            1
-        );
-        let selectingEnd = false;
-
-        function updateLabels() {
-            const [start, end] = orderedRange(pendingStart, pendingEnd);
-
-            if (selectionLabel) {
-                selectionLabel.textContent =
-                    `${formatShort(start)} – ${formatShort(end)}`;
-            }
-        }
-
-        function clearPresetSelection() {
-            wrap.querySelectorAll("[data-preset]").forEach((button) => {
-                button.classList.remove("selected");
-            });
-        }
-
-        function renderCalendar() {
-            if (!monthTitle || !daysContainer) return;
-
-            const year = visibleMonth.getFullYear();
-            const month = visibleMonth.getMonth();
-
-            monthTitle.textContent = `${monthNames[month]}, ${year}`;
-            daysContainer.replaceChildren();
-
-            const firstDay = new Date(year, month, 1);
-            const gridStart = new Date(
-                year,
-                month,
-                1 - firstDay.getDay()
-            );
-
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-
-            for (let i = 0; i < 42; i++) {
-                const date = new Date(gridStart);
-                date.setDate(gridStart.getDate() + i);
-
-                const key = dateKey(date);
-                const startKey = dateKey(pendingStart);
-                const endKey = dateKey(pendingEnd);
-
-                const low = startKey < endKey ? startKey : endKey;
-                const high = startKey < endKey ? endKey : startKey;
-
-                const button = document.createElement("button");
-                button.type = "button";
-                button.className = "custom-calendar-day";
-                button.textContent = date.getDate();
-                button.setAttribute("aria-label", formatShort(date));
-
-                if (date.getMonth() !== month) {
-                    button.classList.add("outside-month");
-                }
-
-                if (key > low && key < high) {
-                    button.classList.add("in-range");
-                }
-
-                if (key === startKey) {
-                    button.classList.add("range-start");
-                }
-
-                if (key === endKey) {
-                    button.classList.add("range-end");
-                }
-
-                if (key === dateKey(today)) {
-                    button.classList.add("today");
-                }
-
-                button.addEventListener("click", () => {
-                    if (dashboardRangeSelect) {
-                        dashboardRangeSelect.value = "custom";
-                    }
-                    if (!selectingEnd) {
-                        pendingStart = new Date(date);
-                        pendingEnd = new Date(date);
-                        selectingEnd = true;
-                        clearPresetSelection();
-                    } else {
-                        pendingEnd = new Date(date);
-
-                        if (pendingEnd < pendingStart) {
-                            const temp = pendingStart;
-                            pendingStart = pendingEnd;
-                            pendingEnd = temp;
-                        }
-
-                        selectingEnd = false;
-                    }
-
-                    visibleMonth = new Date(
-                        date.getFullYear(),
-                        date.getMonth(),
-                        1
-                    );
-
-                    updateLabels();
-                    renderCalendar();
-                });
-
-                daysContainer.appendChild(button);
-            }
-
-            updateLabels();
-        }
-
-        function setPreset(preset) {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-
-            let start = new Date(today);
-            const end = new Date(today);
-
-            if (preset === "7") {
-                start.setDate(today.getDate() - 6);
-            } else if (preset === "30") {
-                start.setDate(today.getDate() - 29);
-            } else if (preset === "today") {
-                start = new Date(today);
-            } else if (preset === "month") {
-                start = new Date(
-                    today.getFullYear(),
-                    today.getMonth(),
-                    1
-                );
-            }
-
-            pendingStart = start;
-            pendingEnd = end;
-            if (dashboardRangeSelect) {
-                dashboardRangeSelect.value = ["today", "7", "30"].includes(preset)
-                    ? preset : "custom";
-            }
-
-            visibleMonth = new Date(
-                end.getFullYear(),
-                end.getMonth(),
-                1
-            );
-
-            selectingEnd = false;
-            clearPresetSelection();
-
-            const selected = wrap.querySelector(
-                `[data-preset="${preset}"]`
-            );
-
-            if (selected) {
-                selected.classList.add("selected");
-            }
-
-            updateLabels();
-            renderCalendar();
-        }
-
-        function openCalendar() {
-            pendingStart = new Date(rangeStart);
-            pendingEnd = new Date(rangeEnd);
-            selectingEnd = false;
-
-            visibleMonth = new Date(
-                pendingStart.getFullYear(),
-                pendingStart.getMonth(),
-                1
-            );
-
-            popup.hidden = false;
-            trigger.setAttribute("aria-expanded", "true");
-
-            renderCalendar();
-        }
-
-        function closeCalendar() {
-            popup.hidden = true;
-            trigger.setAttribute("aria-expanded", "false");
-        }
-
-        trigger.addEventListener("click", () => {
-            if (popup.hidden) {
-                openCalendar();
-            } else {
-                closeCalendar();
-            }
-        });
-
-        prevMonthButton.addEventListener("click", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-
-            visibleMonth = new Date(
-                visibleMonth.getFullYear(),
-                visibleMonth.getMonth() - 1,
-                1
-            );
-
-            renderCalendar();
-        });
-
-        nextMonthButton.addEventListener("click", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-
-            visibleMonth = new Date(
-                visibleMonth.getFullYear(),
-                visibleMonth.getMonth() + 1,
-                1
-            );
-
-            renderCalendar();
-        });
-
-        wrap.querySelectorAll("[data-preset]").forEach((button) => {
-            button.addEventListener("click", () => {
-                setPreset(button.dataset.preset);
-            });
-        });
-
-        cancelButton.addEventListener("click", closeCalendar);
-
-        applyButton.addEventListener("click", () => {
-            const [start, end] = orderedRange(
-                pendingStart,
-                pendingEnd
-            );
-
-            startInput.value = dateKey(start);
-            endInput.value = dateKey(end);
-
-            rangeStart = new Date(start);
-            rangeEnd = new Date(end);
-
-            summary.textContent = formatRange(start, end);
-            if (dashboardRangeSelect) dashboardRangeSelect.value = "custom";
-            closeCalendar();
-            dashboardFilterForm?.requestSubmit();
-        });
-
-        document.addEventListener("click", (event) => {
-            if (!wrap.contains(event.target)) {
-                closeCalendar();
-            }
-        });
-
-        popup.addEventListener("click", (event) => {
-            event.stopPropagation();
-        });
-
-        document.addEventListener("keydown", (event) => {
-            if (event.key === "Escape" && !popup.hidden) {
-                closeCalendar();
-                trigger.focus();
-            }
-        });
-
-        summary.textContent = dashboardRangeSelect?.value === "all"
-            ? "All time"
-            : dashboardRangeSelect?.value === "today"
-                ? "Today"
-                : formatRange(rangeStart, rangeEnd);
-        renderCalendar();
-    }
-
-    /* ==========================================
-       SENTIMENT PLATFORM FILTER
-       ========================================== */
-
-    const sentimentFilter = $("sentimentPlatformFilter");
-
-    function updateSentimentDistribution() {
-        const chart = chartRegistry.dashboardSentiment;
-        if (!sentimentDistributionCanvas) return;
-
-        const selectedPlatform = sentimentFilter?.value || "all";
-        const counts = selectedPlatform === "all"
-            ? sentimentDistributionValues
-            : (sentimentPlatformValues[selectedPlatform] || {});
-        const total = sentimentKeys.reduce(
-            (sum, key) => sum + Number(counts[key] || 0), 0
-        );
-
-        $("overviewDonutCenter").hidden = total === 0;
-        $("overviewDistributionEmpty").hidden = total > 0;
-        sentimentDistributionCanvas.hidden = total === 0;
-        if (chart) {
-            chart.data.datasets[0].data = sentimentKeys.map((key) => Number(counts[key] || 0));
-            chart.update();
-        }
-
-        const totalElement = $("sentiment-total-count");
-        if (totalElement) totalElement.textContent = total.toLocaleString();
-        sentimentKeys.forEach((key) => {
-            const count = Number(counts[key] || 0);
-            const countElement = $(`sentiment-${key}-count`);
-            const percentageElement = $(`sentiment-${key}-percentage`);
-            if (countElement) countElement.textContent = count.toLocaleString();
-            if (percentageElement) {
-                percentageElement.textContent = total
-                    ? (count / total * 100).toFixed(1) + "%"
-                    : "0.0%";
-            }
-        });
-    }
-
-    sentimentFilter?.addEventListener("change", updateSentimentDistribution);
-    updateSentimentDistribution();
-
 
     /* CUSTOMER FEEDBACK SENTIMENT FILTERS */
 
@@ -4677,6 +3912,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const importButton = form.querySelector("[data-import-submit]");
     const previewBox = form.querySelector("[data-import-preview]");
     let approvedFile = null;
+    const fileLabel = form.querySelector("[data-file-name]");
+    const uploadBusiness = form.querySelector("[data-upload-business]");
 
     function clearPreview(message = "") {
         approvedFile = null;
@@ -4770,7 +4007,30 @@ document.addEventListener("DOMContentLoaded", () => {
         previewBox.append(wrap);
     }
 
-    fileInput.addEventListener("change", () => clearPreview());
+    fileInput.addEventListener("change", () => {
+        const file = fileInput.files?.[0];
+        fileLabel.textContent = file?.name || "Drop a CSV here";
+        previewButton.disabled = !file;
+        clearPreview();
+    });
+    uploadBusiness?.addEventListener("change", () => clearPreview());
+    const dropArea = form.querySelector("[data-csv-drop]");
+    dropArea?.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        dropArea.classList.add("is-dragging");
+    });
+    dropArea?.addEventListener("dragleave", () => dropArea.classList.remove("is-dragging"));
+    dropArea?.addEventListener("drop", (event) => {
+        event.preventDefault();
+        dropArea.classList.remove("is-dragging");
+        const files = event.dataTransfer.files;
+        if (files.length !== 1 || !files[0].name.toLowerCase().endsWith(".csv")) {
+            clearPreview("Drop one CSV file.");
+            return;
+        }
+        fileInput.files = files;
+        fileInput.dispatchEvent(new Event("change"));
+    });
 
     previewButton?.addEventListener("click", async () => {
         const file = fileInput?.files?.[0];
@@ -4779,25 +4039,30 @@ document.addEventListener("DOMContentLoaded", () => {
             return;
         }
 
-        clearPreview("Reading the file and checking rows. Nothing will be imported.");
+        if (!file.name.toLowerCase().endsWith(".csv") || file.size > 5 * 1024 * 1024) {
+            clearPreview("Choose a CSV file no larger than 5 MB.");
+            return;
+        }
+        const selectedBusiness = uploadBusiness?.value;
+        clearPreview("Checking the file and its rows…");
         previewButton.disabled = true;
         previewButton.setAttribute("aria-busy", "true");
         try {
-            const response = await fetch("{{ url_for('preview_collection_import') }}", {
+            const response = await fetch(form.dataset.previewUrl, {
                 method: "POST",
                 body: new FormData(form),
                 credentials: "same-origin",
                 headers: { "Accept": "application/json" },
             });
             const result = await response.json();
-            if (fileInput.files?.[0] !== file) return;
+            if (fileInput.files?.[0] !== file || uploadBusiness?.value !== selectedBusiness) return;
             renderPreview(result);
             approvedFile = response.ok && result.can_import ? file : null;
             importButton.disabled = !approvedFile;
         } catch (error) {
             clearPreview(error.message || "The file could not be previewed.");
         } finally {
-            previewButton.disabled = false;
+            previewButton.disabled = !fileInput.files?.length;
             previewButton.removeAttribute("aria-busy");
         }
     });
@@ -4808,6 +4073,7 @@ document.addEventListener("DOMContentLoaded", () => {
             clearPreview("Preview the selected file before importing.");
             return;
         }
+        form.querySelector("[data-import-progress]").hidden = false;
     });
     });
 })();

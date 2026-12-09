@@ -345,18 +345,15 @@ class AISentimentTests(unittest.TestCase):
         self.assertEqual(empty_benchmark.data.count(b'class="competitor-data-row"'), 0)
 
         collection_page = client.get("/data-collection").get_data(as_text=True)
-        self.assertIn("Upload CSV datasets", collection_page)
+        self.assertIn("Upload Main Business Dataset", collection_page)
         self.assertIn("Preview file", collection_page)
-        self.assertIn("Import dataset", collection_page)
+        self.assertIn("Import CSV", collection_page)
         self.assertIn('id="csvImportForm-main"', collection_page)
-        self.assertIn('id="csvImportForm-competitors"', collection_page)
-        self.assertLess(
-            collection_page.index("Upload CSV datasets"),
-            collection_page.index("Master CSV dataset"),
-        )
-        self.assertNotIn("Apify", collection_page)
-        self.assertNotIn("Web Scraper", collection_page)
-        self.assertNotIn("Official API", collection_page)
+        self.assertIn(b'id="csvImportForm-competitors"', empty_benchmark.data)
+        for old_feature in ("csvImportForm-competitors", "csvImportForm-combined", "Master CSV dataset",
+                            "CSV import history", "Export CSV", "Lepark Thai Street Food"):
+            self.assertNotIn(old_feature, collection_page)
+
         rules = [rule.rule.lower() for rule in socialbench.app.url_map.iter_rules()]
         self.assertFalse(any("apify" in rule for rule in rules))
 
@@ -377,7 +374,7 @@ class AISentimentTests(unittest.TestCase):
                     response = client.post("/data-collection", data={
                         "action": "save_manual", "csrf_token": token,
                         "platform": platform, "kind": kind, "post_url": link,
-                        "business_name": "Lepark Thai Street Food" if platform == "tiktok" else socialbench.MAIN_BUSINESS,
+                        "business_name": socialbench.MAIN_BUSINESS,
                         "account_name": "Cafe page", "text": f"Original {platform} {kind}",
                         "post_id": f"{platform}-post", "likes": "0", "views": "83",
                         "post_published_at": "2026-11-09" if platform == "tiktok" else "",
@@ -393,15 +390,15 @@ class AISentimentTests(unittest.TestCase):
             self.assertEqual(len(records), 6)
             self.assertTrue(all(row["created_at"] and row["collected_at"] for row in records))
             self.assertTrue(all(row["shares"] is None and row["likes"] == 0 for row in records))
-            self.assertTrue(all(bool(row["sentiment"]) == (row["record_type"] == "comment") for row in records))
-            self.assertEqual(records[-1]["business_name"], "Lepark Thai")
+            self.assertTrue(all(row["sentiment"] in socialbench.SENTIMENT_LABELS for row in records))
+            self.assertEqual(records[-1]["business_name"], socialbench.MAIN_BUSINESS)
             self.assertIsNone(records[-1]["published_at"])
             self.assertEqual(records[-1]["post_published_at"], "2026-11-09")
             self.assertEqual(records[-2]["published_at"], "2026-11-09")
             self.assertIsNone(records[0]["published_at"])
             collected_day = records[-1]["collected_at"][:10]
 
-        query = f"?scope=all&platform=tiktok&kind=comment&business=Lepark+Thai+Street+Food&from_date={collected_day}&q=Original"
+        query = f"?scope=all&platform=tiktok&kind=comment&from_date={collected_day}&q=Original"
         page = client.get("/data-collection" + query)
         self.assertEqual(page.data.count(b'class="collection-comment-row"'), 1)
         exported = client.get("/data-collection/export" + query)
@@ -421,8 +418,8 @@ class AISentimentTests(unittest.TestCase):
         other = self.logged_in_client(2, "Second User", "second@example.test")
         master_path = Path(self.temp_root.name) / "manual-changes.csv"
         with patch.object(socialbench, "MASTER_DATASET_PATH", master_path):
-            owner.get("/data-collection")
-            other.get("/data-collection")
+            owner.get("/competitor-benchmarking")
+            other.get("/competitor-benchmarking")
             with owner.session_transaction() as session:
                 token = session["collection_history_csrf_token"]
             with other.session_transaction() as session:
@@ -435,26 +432,26 @@ class AISentimentTests(unittest.TestCase):
             for updates, message in (
                 ({"post_url": "https://www.tiktok.com/@cafe/video/123"}, b"match the selected social-media platform"),
                 ({"likes": "-1"}, b"likes cannot be negative"),
-                ({"text": ""}, b"Enter the customer comment"),
+                ({"text": "", "comment_id": ""}, b"Enter the customer comment"),
                 ({"csrf_token": ""}, b"collection form expired"),
             ):
-                result = owner.post("/data-collection", data={**fields, **updates}, follow_redirects=True)
+                result = owner.post("/competitor-benchmarking", data={**fields, **updates}, follow_redirects=True)
                 self.assertIn(message, result.data)
-            self.assertIn(b"Comment saved.", owner.post("/data-collection", data=fields, follow_redirects=True).data)
-            dupe = owner.post("/data-collection", data={
+            self.assertIn(b"Comment saved.", owner.post("/competitor-benchmarking", data=fields, follow_redirects=True).data)
+            dupe = owner.post("/competitor-benchmarking", data={
                 **fields, "post_url": fields["post_url"] + "?igsh=tracker",
             }, follow_redirects=True)
             self.assertIn(b"A matching record already exists", dupe.data)
-            denied = other.post("/data-collection/1/edit", data={**fields, "csrf_token": other_token}, follow_redirects=True)
+            denied = other.post("/competitor-benchmarking/1/edit", data={**fields, "csrf_token": other_token}, follow_redirects=True)
             self.assertIn(b"This record could not be found", denied.data)
-            denied = other.post("/data-collection/1/delete", data={"csrf_token": other_token}, follow_redirects=True)
+            denied = other.post("/competitor-benchmarking/1/delete", data={"csrf_token": other_token}, follow_redirects=True)
             self.assertIn(b"This record could not be found", denied.data)
 
             with socialbench.app.app_context():
                 first = socialbench.get_db().execute(
                     "SELECT created_at, collected_at FROM social_media_data WHERE id=1"
                 ).fetchone()
-            edited = owner.post("/data-collection/1/edit", data={
+            edited = owner.post("/competitor-benchmarking/1/edit", data={
                 **fields, "text": "Updated customer comment", "likes": "4",
             }, follow_redirects=True)
             self.assertIn(b"Comment updated.", edited.data)
@@ -466,7 +463,7 @@ class AISentimentTests(unittest.TestCase):
                 self.assertEqual(tuple(record[:2]), tuple(first))
                 self.assertEqual(tuple(record[2:]), ("Lepark Thai", "Updated customer comment", 4))
             self.assertIn(b"Record deleted.", owner.post(
-                "/data-collection/1/delete", data={"csrf_token": token}, follow_redirects=True,
+                "/competitor-benchmarking/1/delete", data={"csrf_token": token}, follow_redirects=True,
             ).data)
             with socialbench.app.app_context():
                 db = socialbench.get_db()
@@ -497,8 +494,8 @@ class AISentimentTests(unittest.TestCase):
         self.assertEqual(third_page.data.count(b'class="collection-comment-row"'), 5)
         self.assertIn(b"Page 2 of 2", second_page.data)
         self.assertIn(b"CSV import", first_page.data)
-        first_table = first_page.data.split(b'manual-record-table">', 1)[1].split(b"</table>", 1)[0]
-        second_table = second_page.data.split(b'manual-record-table">', 1)[1].split(b"</table>", 1)[0]
+        first_table = first_page.data.split(b'workspace-record-table">', 1)[1].split(b"</table>", 1)[0]
+        second_table = second_page.data.split(b'workspace-record-table">', 1)[1].split(b"</table>", 1)[0]
         self.assertIn(b"Comment 14", first_table)
         self.assertNotIn(b"Comment 14", second_table)
 
@@ -587,6 +584,78 @@ class AISentimentTests(unittest.TestCase):
             self.assertIn(rows[0]["sentiment"], socialbench.SENTIMENT_LABELS)
             self.assertEqual(rows[0]["model_name"], "existing_ml")
 
+    def test_collection_routes_reject_cross_business_writes_and_oversize_uploads(self):
+        client = self.logged_in_client()
+        main_id = self.add_comment(1, "Main business scope check")
+        client.get("/data-collection")
+        with client.session_transaction() as session:
+            token = session["collection_history_csrf_token"]
+        manual = {"action": "save_manual", "csrf_token": token, "kind": "comment",
+                  "platform": "facebook", "text": "Isolated competitor scope check"}
+        rival = "Lepark Thai Street Food"
+        with patch.object(socialbench, "MASTER_DATASET_PATH", Path(self.temp_root.name) / "role-routes.csv"):
+            wrong_main = client.post("/data-collection", data={**manual, "business_name": rival})
+            self.assertIn(b"Data Collection only accepts records for Suwarin Jinda Cafe", wrong_main.data)
+            wrong_competitor = client.post("/competitor-benchmarking", data={**manual, "business_name": socialbench.MAIN_BUSINESS})
+            self.assertIn(b"Choose a registered competitor", wrong_competitor.data)
+            saved = client.post("/competitor-benchmarking", data={**manual, "business_name": rival}, follow_redirects=True)
+            self.assertIn(b"Comment saved.", saved.data)
+
+        with socialbench.app.app_context():
+            competitor_id = socialbench.get_db().execute(
+                "SELECT id FROM social_media_data WHERE business_name = 'Lepark Thai'"
+            ).fetchone()[0]
+        for endpoint, record_id in (("/data-collection", competitor_id), ("/competitor-benchmarking", main_id)):
+            denied_edit = client.get(f"{endpoint}/{record_id}/edit", follow_redirects=True)
+            denied_delete = client.post(f"{endpoint}/{record_id}/delete", data={"csrf_token": token}, follow_redirects=True)
+            self.assertIn(b"This record could not be found.", denied_edit.data)
+            self.assertIn(b"This record could not be found.", denied_delete.data)
+
+        oversized = client.post("/data-collection/import-preview", data={
+            "data_file": (io.BytesIO(b"x" * (socialbench.MAX_IMPORT_BYTES + 1)), "large.csv"),
+        })
+        self.assertEqual(oversized.status_code, 400)
+        self.assertIn("5 MB", oversized.json["error"])
+        combined = client.post("/data-collection/import-preview", data={
+            "dataset_group": "combined", "data_file": (io.BytesIO(b"unused"), "combined.csv"),
+        })
+        self.assertEqual(combined.status_code, 400)
+        self.assertEqual(client.get(f"/data-collection?business={rival}").data.count(b'class="collection-comment-row"'), 1)
+        with socialbench.app.app_context():
+            self.assertEqual(socialbench.get_db().execute("SELECT COUNT(*) FROM social_media_data").fetchone()[0], 2)
+
+    def test_main_collection_edit_delete_and_coverage_use_saved_records(self):
+        client = self.logged_in_client()
+        main_id = self.add_comment(1, "Main business review")
+        client.get("/data-collection")
+        with client.session_transaction() as session:
+            token = session["collection_history_csrf_token"]
+        edit = f"/data-collection/{main_id}/edit"
+        self.assertIn(b"Edit Social Media Record", client.get(edit).data)
+
+        with patch.object(socialbench, "MASTER_DATASET_PATH", Path(self.temp_root.name) / "main-edit.csv"):
+            edited = client.post(edit, data={
+                "action": "save_manual", "csrf_token": token, "kind": "comment",
+                "platform": "instagram", "text": "Edited main business review",
+                "likes": "12", "shares": "0", "comment_published_at": "2026-11-15",
+            }, follow_redirects=True)
+            self.assertIn(b"Comment updated.", edited.data)
+            self.assertIn(b"data-values='[0, 1, 0]'", edited.data)
+            self.assertRegex(edited.get_data(as_text=True), r"Total Likes</dt>\s*<dd>12</dd>")
+            self.assertRegex(edited.get_data(as_text=True), r"Total Shares</dt>\s*<dd>0</dd>")
+            self.assertRegex(edited.get_data(as_text=True), r"Total Views</dt>\s*<dd>—</dd>")
+            self.assertIn(b"Missing publication date</dt><dd>0</dd>", edited.data)
+            self.assertIn(b"Edited main business review", client.get(
+                "/data-collection?platform=instagram&published_from=2026-11-15&published_to=2026-11-15"
+            ).data)
+            deleted = client.post(f"/data-collection/{main_id}/delete", data={"csrf_token": token}, follow_redirects=True)
+        self.assertIn(b"Record deleted.", deleted.data)
+        self.assertIn(b"No social media records yet.", deleted.data)
+        with socialbench.app.app_context():
+            db = socialbench.get_db()
+            self.assertEqual(db.execute("SELECT count(*) FROM sentiment_analysis").fetchone()[0], 0)
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
     def test_cleaned_dataset_files_import_separately_without_inventing_dates(self):
         client = self.logged_in_client()
         collected_at = "2026-12-01T10:00:00Z"
@@ -660,7 +729,7 @@ class AISentimentTests(unittest.TestCase):
             self.assertIn("No new records imported", duplicated_main.get_data(as_text=True))
 
             imported_competitors = client.post(
-                "/data-collection",
+                "/competitor-benchmarking",
                 data={
                     "action": "import_file",
                     "dataset_group": "competitors",
@@ -756,17 +825,14 @@ class AISentimentTests(unittest.TestCase):
                 content_type="multipart/form-data",
                 follow_redirects=True,
             )
-        self.assertIn("Imported 0 posts and 1 comments", imported.get_data(as_text=True))
-        self.assertIn("1 row or processing issue", imported.get_data(as_text=True))
+        self.assertFalse(preview.json["can_import"])
+        self.assertIn("Row 3", imported.get_data(as_text=True))
+        self.assertIn("platform must be Facebook, Instagram, or TikTok", imported.get_data(as_text=True))
         with socialbench.app.app_context():
-            saved = socialbench.get_db().execute(
-                "SELECT platform, comment_text FROM social_media_data WHERE user_id = 1"
-            ).fetchall()
-        self.assertEqual([(row["platform"], row["comment_text"]) for row in saved], [
-            ("facebook", "Valid comment"),
-        ])
-        with master_path.open(encoding="utf-8-sig", newline="") as handle:
-            self.assertEqual(len(list(csv.DictReader(handle))), 1)
+            self.assertEqual(socialbench.get_db().execute(
+                "SELECT COUNT(*) FROM social_media_data WHERE user_id = 1"
+            ).fetchone()[0], 0)
+        self.assertFalse(master_path.exists())
 
         empty = client.post(
             "/data-collection/import-preview",
@@ -870,10 +936,10 @@ class AISentimentTests(unittest.TestCase):
                 """SELECT likes, published_at, post_published_at, collected_at, external_id
                    FROM social_media_data ORDER BY published_at"""
             ).fetchall()
-            self.assertEqual([tuple(row) for row in saved], [
-                (5, "2026-11-01", "2026-10-30", "2026-12-09", None),
-                (2, "2026-11-02", "2026-10-30", None, None),
-            ])
+            self.assertEqual(tuple(saved[0]), (5, "2026-11-01", "2026-10-30", "2026-12-09", None))
+            self.assertEqual(tuple(saved[1][:3]), (2, "2026-11-02", "2026-10-30"))
+            self.assertIsNone(saved[1]["external_id"])
+            self.assertLess(abs((datetime.now(timezone.utc) - datetime.fromisoformat(saved[1]["collected_at"])).total_seconds()), 180)
         query = "?range=custom&start=2026-11-02&end=2026-11-02"
         dashboard = client.get("/dashboard" + query).get_data(as_text=True)
         self.assertRegex(dashboard, r"Total comments</span>\s*<strong>1</strong>")
@@ -1102,21 +1168,18 @@ class AISentimentTests(unittest.TestCase):
                  "A negative customer comment", "", "", "", collected_at,
                  "comment", "negative"],
             ])
-        content = make_dataset_csv(business_records)
         master_path = Path(self.temp_root.name) / f"{self._testMethodName}.csv"
 
         with patch.object(socialbench, "MASTER_DATASET_PATH", master_path):
-            imported = client.post(
-                "/data-collection",
-                data={
+            for endpoint, records, count in (
+                ("/data-collection", business_records[:2], 1),
+                ("/competitor-benchmarking", business_records[2:], 3),
+            ):
+                imported = client.post(endpoint, data={
                     "action": "import_file",
-                    "data_file": (io.BytesIO(content), "business-scope.csv"),
-                },
-                content_type="multipart/form-data",
-                follow_redirects=True,
-            )
-            self.assertEqual(imported.status_code, 200)
-            self.assertIn("Imported 4 posts and 4 comments", imported.get_data(as_text=True))
+                    "data_file": (io.BytesIO(make_dataset_csv(records)), "business-scope.csv"),
+                }, follow_redirects=True)
+                self.assertIn(f"Imported {count} posts and {count} comments", imported.get_data(as_text=True))
 
             dashboard = client.get("/dashboard?range=all&business=SIAM")
             self.assertEqual(dashboard.status_code, 200)
@@ -1126,11 +1189,11 @@ class AISentimentTests(unittest.TestCase):
             self.assertIn(b"Suwarin Jinda Cafe", dashboard.data)
             self.assertIn(b"SIAM", dashboard.data)
             self.assertIn(b"Lepark Thai", dashboard.data)
-            self.assertNotIn(b"Other Cafe", dashboard.data)
+            self.assertIn(b"Other Cafe", dashboard.data)
             self.assertNotIn(b"competitorEngagementChart", dashboard.data)
 
             all_records = client.get("/data-collection")
-            self.assertEqual(all_records.data.count(b'class="collection-comment-row"'), 8)
+            self.assertEqual(all_records.data.count(b'class="collection-comment-row"'), 2)
             collection = client.get("/data-collection?business=Suwarin+Jinda+Cafe")
             self.assertEqual(collection.status_code, 200)
             self.assertIn(b"Suwarin Jinda Cafe", collection.data)
@@ -1173,25 +1236,22 @@ class AISentimentTests(unittest.TestCase):
             benchmark_text = benchmark.get_data(as_text=True)
             for business in ("Suwarin Jinda Cafe", "SIAM", "Lepark Thai"):
                 self.assertIn(business.encode(), benchmark.data)
-            self.assertNotIn(b"Other Cafe", benchmark.data)
-            self.assertIn(b"Business sentiment and performance", benchmark.data)
-            self.assertEqual(benchmark.data.count(b'class="competitor-data-row"'), 3)
+            self.assertIn(b"Other Cafe", benchmark.data)
+            self.assertIn(b"Business Performance Comparison", benchmark.data)
+            self.assertEqual(benchmark.data.count(b'class="competitor-data-row"'), 4)
             self.assertIn(b"Main Business", benchmark.data)
             self.assertIn(b"50.0%", benchmark.data)
-            self.assertRegex(benchmark_text, r"Total Posts</p>\s*<strong>3</strong>")
-            self.assertRegex(benchmark_text, r"Total Comments</p>\s*<strong>3</strong>")
+            self.assertRegex(benchmark_text, r"Total Posts</p>\s*<strong>4</strong>")
+            self.assertRegex(benchmark_text, r"Total Comments</p>\s*<strong>4</strong>")
 
-            with client.session_transaction() as session:
-                history_token = session["collection_history_csrf_token"]
-            with socialbench.app.app_context():
-                import_run_id = socialbench.get_db().execute(
-                    "SELECT id FROM collection_runs WHERE user_id = 1 AND source_type = 'csv_import'"
-                ).fetchone()[0]
-            delete_history = client.post(
-                f"/data-collection/history/{import_run_id}/delete",
-                data={"csrf_token": history_token},
-            )
-            self.assertEqual(delete_history.status_code, 302)
+            self.assertEqual(benchmark.data.count(b'class="collection-comment-row"'), 6)
+            filtered = client.get("/competitor-benchmarking?business=SIAM&record_business=Other+Cafe&record_platform=facebook")
+            self.assertEqual(filtered.data.count(b'class="competitor-data-row"'), 2)
+            self.assertEqual(filtered.data.count(b'class="collection-comment-row"'), 2)
+            wrong_business = client.get("/data-collection?business=Other+Cafe")
+            self.assertEqual(wrong_business.data.count(b'class="collection-comment-row"'), 2)
+            self.assertNotIn(b"Other Cafe", wrong_business.data)
+
             with socialbench.app.app_context():
                 self.assertEqual(
                     socialbench.get_db().execute(
@@ -1281,6 +1341,136 @@ class AISentimentTests(unittest.TestCase):
         self.assertIn(b'id="competitorChart"', recorded_zero.data)
         self.assertNotIn(b"No recorded likes or shares to compare", recorded_zero.data)
         self.assertIn(b"data-datasets=", recorded_zero.data)
+
+    def test_dashboard_period_insights_and_drilldowns_share_publication_scope(self):
+        main = socialbench.MAIN_BUSINESS
+        with socialbench.app.app_context():
+            db = socialbench.get_db()
+            for day, platform, label, message in (
+                ("2024-02-28", "facebook", "positive", "Friendly staff"),
+                ("2024-02-29", "facebook", "negative", "Slow service"),
+                ("2024-02-29", "facebook", "negative", "Staff were slow"),
+                ("2024-02-29", "tiktok", "positive", "Tasty food"),
+                (None, "facebook", "negative", "An undated service complaint"),
+            ):
+                record_id = db.execute(
+                    """INSERT INTO social_media_data
+                       (user_id, platform, business_name, competitor_name, record_type, comment_text, published_at, collected_at)
+                       VALUES (1, ?, ?, ?, 'comment', ?, ?, '2024-03-02T10:15:00Z')""",
+                    (platform, main, main, message, day),
+                ).lastrowid
+                db.execute("INSERT INTO sentiment_analysis (social_media_data_id, sentiment) VALUES (?, ?)",
+                           (record_id, label))
+            db.commit()
+
+        client = self.logged_in_client()
+        query = "range=custom&start=2024-02-29&end=2024-02-29&platform=facebook&period=week"
+        dashboard = client.get("/dashboard?" + query).get_data(as_text=True)
+        self.assertRegex(dashboard, r"Total comments</span>\s*<strong>2</strong>")
+        for text in ("+100.0% vs prior period", "+100.0 pp vs prior period", "2024-02-28 to 2024-02-28",
+                     "2024-03-02T10:15:00Z", "2 comments · 0 positive · 2 negative", "AI-Powered Insights"):
+            self.assertIn(text, dashboard)
+        self.assertNotIn("Recommendations for Suwarin Jinda Cafe", dashboard)
+        self.assertNotIn("insufficient recurring negative feedback", dashboard)
+        self.assertNotIn("Recent collections", dashboard)
+        self.assertNotIn('id="platformSentimentChart"', dashboard)
+        self.assertIn(b'id="platformSentimentChart"', client.get("/dashboard?range=all").data)
+        self.assertIn(b"Choose valid custom dates", client.get("/dashboard?range=custom&start=2026-02-29&end=2026-03-01").data)
+        self.assertIn(b"Choose valid custom dates", client.get("/dashboard?range=custom&start=2024-03-01&end=2024-02-29").data)
+        with patch.object(socialbench, "MASTER_DATASET_PATH", Path(self.temp_root.name) / "dashboard-tests.csv"):
+            drilldown = client.get("/data-collection?kind=comment&platform=facebook&published_from=2024-02-29&published_to=2024-02-29&sentiment=negative")
+        self.assertEqual(drilldown.data.count(b'class="collection-comment-row"'), 2)
+        analysis = client.get("/sentiment-analysis?business=&platform=facebook&start=2024-02-29&end=2024-02-29&sentiment=negative")
+        self.assertIn(b"All businesses sentiment", analysis.data)
+        self.assertIn(b'value="negative" selected', analysis.data)
+
+    def test_dashboard_external_insights_are_opt_in_aggregate_and_cached(self):
+        self.add_comment(1, "An individual comment excluded from provider requests")
+        client = self.logged_in_client()
+        route = "/dashboard?range=all&platform=facebook"
+        with patch.dict(socialbench.os.environ, {"SOCIALBENCH_INSIGHTS_URL": "", "SOCIALBENCH_INSIGHTS_KEY": ""}), patch.object(
+            socialbench, "_dashboard_insights_provider"
+        ) as provider:
+            self.assertIn(b"Local insights are available", client.get(route).data)
+            self.assertNotIn(b"Provider summary", client.post(route).data)
+            provider.assert_not_called()
+
+        with patch.dict(socialbench.os.environ, {"SOCIALBENCH_INSIGHTS_URL": "https://insights.example.test/report"}), patch.object(
+            socialbench, "_dashboard_insights_provider", side_effect=[TimeoutError(), "Provider response fixture"]
+        ) as provider:
+            self.assertIn(b"Generate insights", client.get(route).data)
+            provider.assert_not_called()
+            self.assertEqual(client.post(route, data={"insights_token": "invalid"}).status_code, 400)
+            with client.session_transaction() as session:
+                token = session["dashboard_insights_token"]
+            failed = client.post(route, data={"insights_token": token})
+            self.assertIn(b"The configured insights service could not respond", failed.data)
+            self.assertNotIn(b"Provider summary", failed.data)
+            for _ in range(2):
+                self.assertIn(b"Provider response fixture", client.post(route, data={"insights_token": token}).data)
+            self.assertEqual(provider.call_count, 2)
+            evidence = provider.call_args.args[2]
+            self.assertEqual(evidence["comments"], 1)
+            self.assertEqual(evidence["filters"]["platform"], "facebook")
+            self.assertNotIn("An individual comment excluded", str(evidence))
+
+    def test_collection_updates_filtered_sentiment_benchmark_and_both_report_exports(self):
+        client = self.logged_in_client()
+        main = socialbench.MAIN_BUSINESS
+        rows = [
+            ["tiktok", main, "Cafe", "", "", "Saved caption", "12", "3", "200", "", "post",
+             "positive", "", "p1", "", "2026-11-09"],
+            ["tiktok", main, "Cafe", "", "", "Great", "", "", "", "", "comment",
+             "positive", "c1", "p1", "2026-11-10", "2026-11-09"],
+            ["tiktok", main, "Cafe", "", "", "Pending", "", "", "", "", "comment",
+             "", "c2", "p1", "2026-11-11", "2026-11-09"],
+            ["tiktok", "Other Cafe", "Cafe", "", "", "Slow", "0", "", "", "", "comment",
+             "negative", "c3", "p2", "2026-11-10", ""],
+        ]
+        master_path = Path(self.temp_root.name) / "synchronized.csv"
+        with patch.object(socialbench, "MASTER_DATASET_PATH", master_path), patch.object(
+            socialbench, "_analyse_comment_ids", return_value=(0, None)
+        ):
+            collection = client.post("/data-collection", data={
+                "action": "import_file", "dataset_group": "main",
+                "data_file": (io.BytesIO(make_dataset_csv(rows[:3])), "synchronized.csv"),
+            }, follow_redirects=True)
+            rival = client.post("/competitor-benchmarking", data={
+                "action": "import_file", "dataset_group": "competitors", "upload_business": "Other Cafe",
+                "data_file": (io.BytesIO(make_dataset_csv(rows[3:])), "competitor.csv"),
+            }, follow_redirects=True)
+        self.assertIn(b"Imported 1 posts and 2 comments", collection.data)
+        self.assertIn(b"Imported 0 posts and 1 comments", rival.data)
+        ordered_sections = (b'id="dataset-upload"', b'id="manual-collection"',
+                            b'id="collection-overview-title"', b'id="saved-records"')
+        positions = [collection.data.index(section) for section in ordered_sections]
+        self.assertEqual(positions, sorted(positions))
+        self.assertNotIn(b"CSV import history", collection.data)
+
+        sentiment = client.get("/sentiment-analysis?platform=tiktok")
+        self.assertIn(b"1 text items still need analysis", sentiment.data)
+        self.assertIn(b'"percentages": {"negative": 0.0, "neutral": 0.0, "positive": 100.0}', sentiment.data)
+        competitor = client.get("/sentiment-analysis?business=Other+Cafe&platform=tiktok&start=2026-11-10")
+        self.assertIn(b"Other Cafe sentiment", competitor.data)
+        self.assertIn(b'"date": "2026-11-10", "negative": 1', competitor.data)
+        dashboard = client.get("/dashboard?range=custom&start=2026-11-10&end=2026-11-11&platform=tiktok&sentiment=unanalysed")
+        self.assertRegex(dashboard.get_data(as_text=True), r"Total comments</span>\s*<strong>1</strong>")
+        monthly = client.get("/dashboard?range=all&period=month&platform=tiktok")
+        self.assertIn(b"data-labels='[\"2026-11-01\"]'", monthly.data)
+        self.assertIn(b'data-engagement="15"', monthly.data)
+
+        benchmark = client.get("/competitor-benchmarking?platform=tiktok&start=2026-11-09&end=2026-11-10")
+        self.assertIn(b"data-labels='[\"TikTok\"]'", benchmark.data)
+        self.assertRegex(benchmark.get_data(as_text=True), r"Total Comments</p>\s*<strong>2</strong>")
+        self.assertIn(b"Main Business Performance Report", client.get("/reports").data)
+        self.assertIn(b"Competitor Benchmarking Report", client.get("/reports?report_type=benchmark").data)
+        path = "/reports/export-csv?platform=tiktok&range=custom&start=2026-11-09&end=2026-11-10"
+        for mode, expected in (("main", {main}), ("benchmark", {main, "Other Cafe"})):
+            response = client.get(f"{path}&report_type={mode}&competitor=Other+Cafe")
+            exported = list(csv.DictReader(io.StringIO(response.get_data(as_text=True).lstrip("\ufeff"))))
+            self.assertEqual({row["Business Name"] for row in exported}, expected)
+            main_row = next(row for row in exported if row["Business Name"] == main)
+            self.assertEqual([main_row[key] for key in ("Posts", "Comments", "Total Interactions", "Positive")], ["1", "1", "15", "2"])
 
     def test_dashboard_and_reports_preserve_missing_metrics_and_website_data(self):
         self.add_comment(1, "A comment without metrics")
