@@ -1,0 +1,448 @@
+{% set filters = sentiment_filters %}
+{% set comments = filters.kind == 'comment' %}
+{% set item = 'comment' if comments else 'caption' %}
+{% set item_plural = 'comments' if comments else 'captions' %}
+{% set selected_business = filters.business|business_label %}
+{% set page_url = url_for('sentiment_analysis', **filters) %}
+{% set tally = summary.counts %}
+{% set percentages = summary.percentages %}
+{% macro icon(name) %}<i class="{{ "" if name.startswith("fa-brands") else "fa-solid" }} {{ name }}" aria-hidden="true"></i>{% endmacro %}
+{% macro legend() %}
+<ul class="sa-legend" aria-label="Sentiment colours">
+    {% for key in sentiment_labels %}<li><span class="sa-dot sa-{{ key }}"></span>{{ key|title }}</li>{% endfor %}
+</ul>
+{% endmacro %}
+{% macro empty(message, symbol='fa-chart-simple') %}
+<div class="sa-empty">{{ icon(symbol) }}<p>{{ message }}</p></div>
+{% endmacro %}
+{% macro scope_fields(values) %}
+{% for name, value in values.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+{% endmacro %}
+{% macro feedback_link(overrides={}) -%}
+{{ url_for('sentiment_analysis', _anchor='sentimentResultTable', **dict(filters, **overrides)) }}
+{%- endmacro %}
+{% macro page_link(page) -%}
+{{ feedback_link(dict(feedback_drill, q=feedback_query, size=feedback_size, page=page)) }}
+{%- endmacro %}
+{% macro sentiment_link(key) -%}
+{{ feedback_link({'feedback_sentiment': key, 'feedback_platform': feedback_drill.feedback_platform, 'size': feedback_size}) }}
+{%- endmacro %}
+
+<section class="sentiment-workspace" id="sentiment-analysis" aria-labelledby="sentiment-title">
+    <header class="sa-header">
+        <div class="sa-heading">
+            <div class="sa-heading-icon">{{ icon('fa-chart-pie') }}</div>
+            <div>
+                <h1 id="sentiment-title">Sentiment Analysis</h1>
+                <p>Analyse customer opinions, understand feedback patterns and monitor sentiment across social media platforms.</p>
+            </div>
+        </div>
+    </header>
+
+    <section class="sa-scope" aria-label="Analysis scope">
+        <div class="sa-context">
+            {{ icon('fa-building' if filters.business else 'fa-code-compare') }}
+            <div>
+                <span>{{ 'Main business' if filters.business == main_business else 'Competitor analysis' if filters.business else 'Business comparison' }}</span>
+                <strong>{{ selected_business if filters.business else 'All businesses' }}</strong>
+            </div>
+        </div>
+        {% if not filters.business %}
+        <p>{{ main_business }} and registered competitors</p>
+        {% elif filters.business != main_business %}
+        <a href="{{ url_for('sentiment_analysis', **dict(filters, business=main_business)) }}">{{ main_business }} {{ icon('fa-arrow-right') }}</a>
+        {% endif %}
+        <nav class="sa-switch sa-content-switch" aria-label="Content type">
+            {% for value, label in [('comment', 'Comments'), ('post', 'Post captions')] %}
+            <a href="{{ url_for('sentiment_analysis', **dict(filters, kind=value, platform='' if value == 'comment' and filters.platform == 'website' else filters.platform)) }}"{% if filters.kind == value %} aria-current="true"{% endif %}>{{ label }}</a>
+            {% endfor %}
+        </nav>
+    </section>
+
+    <form id="sentiment-filters" class="sa-filterbar sa-surface" method="get" action="{{ url_for('sentiment_analysis') }}" aria-label="Sentiment filters" data-sa-submit data-busy-label="Applying…">
+        {{ scope_fields({'kind': filters.kind, 'period': filters.period}) }}
+        <label class="sa-field" title="Business">
+            {{ icon('fa-building') }}
+            <select name="business" aria-label="Business">
+                <option value="">All businesses</option>
+                {% for name in sentiment_businesses %}<option value="{{ name }}"{% if filters.business == name %} selected{% endif %}>{{ name|business_label }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="sa-field" title="Platform">
+            {{ icon('fa-layer-group') }}
+            <select name="platform" aria-label="Platform">
+                <option value="">All platforms</option>
+                {% for platform in platform_options + (() if comments else ('website',)) %}
+                <option value="{{ platform }}"{% if filters.platform == platform %} selected{% endif %}>{{ platform_labels[platform] }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <details class="sa-date-field" data-sa-date>
+            <summary class="sa-field" aria-label="Publication date range">{{ icon('fa-calendar-days') }}<span>{{ 'Publication dates' if filters.start or filters.end else 'All publication dates' }}</span>{{ icon('fa-chevron-down') }}</summary>
+            <div class="sa-date-popover">
+                <label>From publication date<input aria-label="From publication date" type="date" name="start" value="{{ filters.start }}"></label>
+                <label>Through publication date<input aria-label="Through publication date" type="date" name="end" value="{{ filters.end }}"></label>
+                <small>Open-ended ranges are supported.</small>
+            </div>
+        </details>
+        <label class="sa-field" title="Sentiment">
+            {{ icon('fa-face-smile') }}
+            <select name="sentiment" aria-label="Sentiment">
+                <option value="">All sentiment</option>
+                {% for key in sentiment_labels %}<option value="{{ key }}"{% if filters.sentiment == key %} selected{% endif %}>{{ key|title }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="sa-field" title="Analysis status">
+            {{ icon('fa-list-check') }}
+            <select name="status" aria-label="Analysis status">
+                <option value="">All statuses</option>
+                <option value="analysed"{% if filters.status == 'analysed' %} selected{% endif %}>Analysed</option>
+                <option value="pending"{% if filters.status == 'pending' %} selected{% endif %}>Pending</option>
+            </select>
+        </label>
+        <div class="sa-filter-actions">
+            <button class="sa-action sa-primary" type="submit"><span>Apply filters</span></button>
+            <a class="sa-action sa-quiet" href="{{ url_for('sentiment_analysis', kind=filters.kind) }}">Reset</a>
+        </div>
+    </form>
+    <p class="sr-only" data-sa-live role="status"></p>
+    {% if sentiment_filter_error %}
+    <p class="sa-alert" id="sa-date-error" role="alert">{{ icon('fa-circle-exclamation') }} {{ sentiment_filter_error }}</p>
+    {% else %}
+    {% if filters.start or filters.end %}
+    <p class="sa-date-caption">{{ icon('fa-calendar-day') }}
+        {% if filters.start %}From <time datetime="{{ filters.start }}" data-user-date="{{ filters.start }}">{{ filters.start }}</time>{% endif %}
+        {% if filters.end %}{{ 'through' if filters.start else 'Through' }} <time datetime="{{ filters.end }}" data-user-date="{{ filters.end }}">{{ filters.end }}</time>{% endif %}
+    </p>
+    {% endif %}
+
+    <section aria-labelledby="sentiment-overview-title" class="sa-overview">
+        <div class="sa-section-heading">
+            <h2 id="sentiment-overview-title">Sentiment overview</h2>
+            <div class="sa-overview-actions">
+                <span class="sa-tag sa-pending">{{ icon('fa-hourglass-half') }} <strong data-sa-count="pending">{{ '{:,}'.format(pending) }}</strong> pending</span>
+                {% if pending %}
+                <form method="post" action="{{ url_for('analyze_sentiment') }}" data-sa-submit data-busy-label="Analysing…">
+                    {{ scope_fields(filters) }}
+                    <input type="hidden" name="csrf_token" value="{{ sentiment_action_token }}">
+                    <button class="sa-action sa-secondary" type="submit">{{ icon('fa-wand-magic-sparkles') }}<span>Analyse pending items</span></button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        <div class="sa-kpis">
+            {% for key, title, symbol, value in [
+                ('total', 'Total Analysed Items', 'fa-comments', summary.total),
+                ('positive', 'Positive Sentiment', 'fa-face-smile', tally.positive),
+                ('negative', 'Negative Sentiment', 'fa-face-frown', tally.negative),
+                ('neutral', 'Neutral Sentiment', 'fa-face-meh', tally.neutral)
+            ] %}
+            {% if key in sentiment_labels %}
+            <a class="sa-kpi sa-surface sa-{{ key }}" href="{{ sentiment_link(key) }}">
+            {% else %}<article class="sa-kpi sa-surface sa-{{ key }}">{% endif %}
+                <div class="sa-kpi-top">
+                    <span class="sa-kpi-icon">{{ icon(symbol) }}</span>
+                    {% if key in sentiment_labels %}<span class="sa-kpi-arrow">{{ icon('fa-arrow-up-right-from-square') }}</span>{% endif %}
+                </div>
+                <p>{{ title }}</p>
+                <strong data-sa-count="{{ key }}">{{ '{:,}'.format(value) }}</strong>
+                <small>
+                    {% if key in sentiment_labels %}{{ '%.1f%% of analysed items'|format(percentages[key]) if summary.total else 'No analysed items' }}
+                    {% else %}{{ item_plural|capitalize }} with a sentiment label
+                    {% endif %}
+                </small>
+            {% if key in sentiment_labels %}</a>{% else %}</article>{% endif %}
+            {% endfor %}
+        </div>
+    </section>
+
+    <div class="sa-chart-row sa-primary-charts">
+        <article class="sa-surface sa-panel" aria-labelledby="sa-distribution-title">
+            <header class="sa-panel-heading">
+                <div><h2 id="sa-distribution-title">Overall Sentiment Distribution</h2><p>Share of analysed {{ item_plural }} in this view</p></div>
+                <span class="sa-panel-icon">{{ icon('fa-chart-pie') }}</span>
+            </header>
+            {% if summary.total %}
+            <div class="sa-donut-frame">
+                <canvas id="sa-distribution" role="img" aria-label="Doughnut chart of the sentiment distribution" aria-describedby="sa-distribution-legend" data-summary='{{ summary|tojson }}'></canvas>
+                <div class="sa-donut-center" aria-hidden="true"><strong>{{ '{:,}'.format(summary.total) }}</strong><span>Analysed</span></div>
+            </div>
+            <ul id="sa-distribution-legend" class="sa-distribution-legend">
+                {% for key in sentiment_labels %}
+                <li><a data-sa-sentiment="{{ key }}" href="{{ sentiment_link(key) }}">
+                    <span class="sa-dot sa-{{ key }}"></span><span>{{ key|title }}</span>
+                    <span class="sa-distribution-count">{{ '{:,}'.format(tally[key]) }}</span>
+                    <strong>{{ '%.1f%%'|format(percentages[key]) }}</strong>
+                </a></li>
+                {% endfor %}
+            </ul>
+            {% else %}{{ empty('No analysed items match these filters.', 'fa-chart-pie') }}{% endif %}
+        </article>
+
+        <article class="sa-surface sa-panel" aria-labelledby="sa-trend-title">
+            <header class="sa-panel-heading sa-trend-heading">
+                <div><h2 id="sa-trend-title">Sentiment Trends Over Time</h2><p>Analysed {{ item_plural }} by publication {{ {'day': 'date', 'week': 'week', 'month': 'month'}[filters.period] }}</p></div>
+                <nav class="sa-switch" aria-label="Trend grouping">
+                    {% for period, label in [('day', 'Daily'), ('week', 'Weekly'), ('month', 'Monthly')] %}
+                    <a href="{{ url_for('sentiment_analysis', _anchor='sa-trend-title', **dict(filters, period=period)) }}"{% if filters.period == period %} aria-current="true"{% endif %}>{{ label }}</a>
+                    {% endfor %}
+                </nav>
+            </header>
+            {% if sentiment_timeline %}
+            <div class="sa-chart-frame"><canvas id="sa-trend" role="img" aria-label="Stacked counts of positive, negative and neutral {{ item_plural }} by publication date" data-period="{{ filters.period }}" data-points='{{ sentiment_timeline|tojson }}'></canvas></div>
+            {{ legend() }}
+            <details class="sa-chart-details">
+                <summary>View trend data</summary>
+                <div class="sa-chart-table-wrap" tabindex="0" role="region" aria-label="Trend data">
+                    <table class="sa-chart-table">
+                        <thead><tr><th scope="col">Period starting</th>{% for key in sentiment_labels %}<th scope="col">{{ key|title }}</th>{% endfor %}</tr></thead>
+                        <tbody>{% for row in sentiment_timeline %}<tr><th scope="row"><time datetime="{{ row.date }}" data-user-date="{{ row.date }}">{{ row.date }}</time></th>
+                            {% for key in sentiment_labels %}<td>{{ '{:,}'.format(row[key]) }}</td>{% endfor %}</tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+            {% else %}{{ empty('No analysed items have a publication date in this view.') }}{% endif %}
+            {% if undated %}<p class="sa-footnote">{{ icon('fa-circle-info') }} {{ '{:,}'.format(undated) }} analysed {{ 'item has' if undated == 1 else 'items have' }} no publication date. Overview totals include {{ 'it' if undated == 1 else 'them' }}.</p>{% endif %}
+        </article>
+    </div>
+
+    <div class="sa-chart-row sa-comparison-charts">
+        <article class="sa-surface sa-panel" aria-labelledby="sa-platform-title">
+            <header class="sa-panel-heading">
+                <div><h2 id="sa-platform-title">Sentiment by Platform</h2><p>Analysed {{ item_plural }} per platform</p></div>
+                <span class="sa-panel-icon">{{ icon('fa-layer-group') }}</span>
+            </header>
+            {% if summary.total %}
+            <div class="sa-chart-frame sa-platform-frame">
+                <canvas id="sa-platform" role="img" aria-label="Horizontal comparison of sentiment counts by platform" data-platforms='{{ platform_breakdowns|tojson }}'></canvas>
+            </div>
+            {{ legend() }}
+            <div class="sa-platform-links" aria-label="Filter feedback by platform">
+                {% for row in platform_breakdowns %}
+                {% if row.total %}
+                <a data-platform="{{ row.key }}" href="{{ feedback_link({'feedback_platform': row.key, 'feedback_sentiment': feedback_drill.feedback_sentiment, 'size': feedback_size}) }}">{{ row.label }} <strong>{{ '{:,}'.format(row.total) }}</strong></a>
+                {% else %}
+                <span class="sa-platform-unavailable">{{ row.label }} <span>No analysed data</span></span>
+                {% endif %}
+                {% endfor %}
+            </div>
+            <details class="sa-chart-details">
+                <summary>View platform counts</summary>
+                <div class="sa-chart-table-wrap" tabindex="0" role="region" aria-label="Platform counts">
+                    <table class="sa-chart-table">
+                        <thead><tr><th scope="col">Platform</th>{% for key in sentiment_labels %}<th scope="col">{{ key|title }}</th>{% endfor %}</tr></thead>
+                        <tbody>{% for row in platform_breakdowns %}<tr><th scope="row">{{ row.label }}</th>
+                            {% if row.total %}
+                            {% for key in sentiment_labels %}<td>{{ '{:,}'.format(row.counts[key]) }}</td>{% endfor %}
+                            {% else %}<td colspan="3">No analysed data</td>{% endif %}</tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+            </details>
+            <details class="sa-chart-details">
+                <summary>Compare positive and negative shares</summary>
+                <p class="sb-chart-note">Each share uses all analysed {{ item_plural }} on that platform. Neutral sentiment is included in the sample.</p>
+                <div class="sb-plot-list">
+                    {% for row in platform_breakdowns if row.total %}
+                    <div>
+                        <strong>{{ row.label }}</strong>
+                        <span class="sb-diverging" aria-hidden="true" style="--negative: {{ row.percentages.negative / 2 }}%; --positive: {{ row.percentages.positive / 2 }}%"><i></i></span>
+                        <span class="sb-plot-values" title="{{ row.counts.negative }} negative · {{ row.counts.positive }} positive">
+                            {{ '%.1f'|format(row.percentages.negative) }}% negative · {{ '%.1f'|format(row.percentages.positive) }}% positive · n={{ row.total }}
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </details>
+            {% else %}{{ empty('No platform has analysed items in this view.', 'fa-layer-group') }}{% endif %}
+        </article>
+
+        <article class="sa-surface sa-panel" aria-labelledby="sa-business-title">
+            <header class="sa-panel-heading">
+                <div><h2 id="sa-business-title">Business Sentiment Comparison</h2><p>{{ 'Sample sizes for the selected sentiment' if filters.sentiment else 'Sentiment share within each business' }}</p></div>
+                {% if filters.business %}<a class="sa-text-link" href="{{ url_for('sentiment_analysis', _anchor='sa-business-title', **dict(filters, business='')) }}">Compare all {{ icon('fa-arrow-right') }}</a>
+                {% else %}<span class="sa-panel-icon">{{ icon('fa-code-compare') }}</span>{% endif %}
+            </header>
+            {{ legend() }}
+            <div class="sa-business-list">
+                {% for row in sentiment_comparison %}
+                <div class="sa-business">
+                    <div class="sa-business-heading"><strong>{{ row.label }}</strong>{% if row.is_main %}<span class="sa-main-label">Main business</span>{% endif %}
+                        <span class="sa-business-sample">{{ '{:,}'.format(row.total) }} analysed {{ item if row.total == 1 else item_plural }}</span>
+                    </div>
+                    {% if row.total %}
+                    <div class="sa-stacked-bar" aria-hidden="true">
+                        {% for key in sentiment_labels %}<span class="sa-{{ key }}" style="flex: {{ row.counts[key] }};"></span>{% endfor %}
+                    </div>
+                    <ul class="sa-business-values" aria-label="{{ row.label }} sentiment shares">
+                        {% for key in sentiment_labels %}<li title="{{ key|title }} · {{ '{:,}'.format(row.counts[key]) }} of {{ '{:,}'.format(row.total) }} analysed"><span class="sa-dot sa-{{ key }}"></span><span class="sr-only">{{ key|title }} ({{ row.counts[key] }} {{ item_plural }})</span>{{ '%.1f%%'|format(row.percentages[key]) }}</li>{% endfor %}
+                    </ul>
+                    {% else %}<p class="sa-business-empty">No analysed {{ item_plural }}</p>{% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </article>
+    </div>
+
+    {% if comment_patterns and comment_patterns.histogram %}
+    <details class="sa-surface sa-panel sa-evaluation">
+        <summary>Comment patterns</summary>
+        <div class="sa-chart-row sa-comparison-charts">
+            <section aria-labelledby="sa-length-title">
+                <h3 id="sa-length-title">Comment length distribution</h3>
+                <p class="sb-chart-note">Characters per analysed comment · n={{ '{:,}'.format(summary.total) }}</p>
+                <div class="sa-chart-frame">
+                    <canvas id="sa-length" role="img" aria-label="Histogram of analysed comment lengths"
+                            data-bins='{{ comment_patterns.histogram|tojson }}'></canvas>
+                </div>
+            </section>
+            <section aria-labelledby="sa-heat-title">
+                <h3 id="sa-heat-title">Sentiment by publication time</h3>
+                {% if comment_patterns.heatmap %}
+                <p class="sb-chart-note">{{ '{:,}'.format(comment_patterns.timestamped) }} of {{ '{:,}'.format(summary.total) }} analysed comments have a timestamp with a timezone. Hours are in Malaysia time (UTC+8).</p>
+                <div class="sb-heatmap-scroll" tabindex="0" role="region" aria-label="Sentiment by weekday and four-hour interval">
+                    <table class="sb-heatmap">
+                        <thead><tr><th scope="col">Day</th>{% for band in ('00–04', '04–08', '08–12', '12–16', '16–20', '20–24') %}<th scope="col">{{ band }}</th>{% endfor %}</tr></thead>
+                        <tbody>{% for row in comment_patterns.heatmap %}<tr><th scope="row">{{ row.day }}</th>
+                            {% for cell in row.bands %}
+                            <td{% if cell.total %} tabindex="0"{% endif %}
+                                {% if cell.balance is not none %}class="sb-heat-{{ 'positive' if cell.balance > 0 else 'negative' if cell.balance < 0 else 'neutral' }}" style="--shade: {{ 12 + 40 * (cell.balance|abs) }}%"{% endif %}
+                                title="{{ cell.counts.positive }} positive · {{ cell.counts.negative }} negative · {{ cell.counts.neutral }} neutral">
+                                {{ cell.total if cell.total else '—' }}
+                            </td>
+                            {% endfor %}
+                        </tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+                <p class="sb-chart-note">Cells show comment counts. Green and rose indicate the direction and size of the sentiment balance for cells with at least five comments.</p>
+                {% else %}<p class="sb-chart-note">The selected sample has too few comments with publication times and timezones for a time-of-day comparison.</p>{% endif %}
+            </section>
+        </div>
+    </details>
+    {% endif %}
+
+    <article class="sa-surface sa-panel sa-feedback" id="sentimentResultTable" aria-labelledby="sa-feedback-title">
+        <header class="sa-panel-heading">
+            <div><h2 id="sa-feedback-title">{{ 'Customer Feedback Analysis' if comments else 'Post Caption Analysis' }}</h2><p>Review individual {{ item_plural }}, model predictions and analysis status.</p></div>
+            <a class="sa-text-link" href="#sentiment-filters">{{ icon('fa-sliders') }} Change scope</a>
+        </header>
+        <form class="sa-feedback-tools" action="{{ url_for('sentiment_analysis', _anchor='sentimentResultTable') }}" method="get" data-sa-submit data-busy-label="Searching…">
+            {{ scope_fields(filters) }}
+            {{ scope_fields(feedback_drill) }}
+            <label class="sa-field sa-search">
+                {{ icon('fa-magnifying-glass') }}<span class="sr-only">Search {{ item_plural }}</span>
+                <input type="search" name="q" value="{{ feedback_query }}" placeholder="Search {{ item_plural }}…" maxlength="200">
+            </label>
+            <label class="sa-field sa-page-size"><span>Rows</span>
+                <select name="size" aria-label="Rows per page">
+                    {% for size in (10, 25, 50) %}<option{% if feedback_size == size %} selected{% endif %}>{{ size }}</option>{% endfor %}
+                </select>
+            </label>
+            <button class="sa-action sa-secondary" type="submit"><span>Search</span></button>
+        </form>
+        {% if feedback_drill.feedback_sentiment or feedback_drill.feedback_platform or feedback_drill.theme or feedback_query %}
+        <div class="sa-drill">
+            {% if feedback_drill.feedback_sentiment %}<span class="sa-tag sa-{{ feedback_drill.feedback_sentiment }}">{{ feedback_drill.feedback_sentiment|title }}</span>{% endif %}
+            {% if feedback_drill.feedback_platform %}<span class="sa-tag sa-total">{{ platform_labels[feedback_drill.feedback_platform] }}</span>{% endif %}
+            {% if feedback_drill.theme %}<span class="sa-tag sa-total">{{ feedback_drill.theme }}</span>{% endif %}
+            <a class="sa-text-link" href="{{ feedback_link({'size': feedback_size}) }}">Clear table filters</a>
+        </div>
+        {% endif %}
+        {% if feedback_rows %}
+        <table class="sa-feedback-table">
+            <thead><tr><th scope="col">{{ item|title }}</th><th scope="col">Business</th><th scope="col">Platform</th><th scope="col">Published date</th><th scope="col">Sentiment</th><th scope="col">Confidence score</th><th scope="col">Analysis status</th></tr></thead>
+            <tbody>
+                {% for row in feedback_rows %}
+                <tr data-feedback-id="{{ row.id }}">
+                    <td class="sa-comment-cell">
+                        {% if row.text|length > 125 %}
+                        <details class="sa-comment">
+                            <summary><span class="sa-comment-preview">{{ row.text|truncate(125, true, '…') }}</span><span class="sa-comment-expand">View full {{ item }} {{ icon('fa-chevron-down') }}</span><span class="sa-comment-collapse">Collapse {{ item }} {{ icon('fa-chevron-up') }}</span></summary>
+                            <p>{{ row.text }}</p>
+                        </details>
+                        {% else %}<p>{{ row.text }}</p>{% endif %}
+                    </td>
+                    <td><span class="sa-mobile-label">Business</span>{{ (row.business_name|business_label) or 'Unassigned' }}</td>
+                    <td><span class="sa-mobile-label">Platform</span><span class="sa-platform-name sa-platform-{{ row.platform }}">{{ icon({'facebook': 'fa-brands fa-facebook', 'instagram': 'fa-brands fa-instagram', 'tiktok': 'fa-brands fa-tiktok'}.get(row.platform, 'fa-globe')) }} {{ platform_labels[row.platform] }}</span></td>
+                    <td><span class="sa-mobile-label">Published</span>{% if row.day %}<time datetime="{{ row.day }}" data-user-date="{{ row.day }}">{{ row.day }}</time>{% else %}<span class="sa-unavailable">Unavailable</span>{% endif %}</td>
+                    <td><span class="sa-mobile-label">Sentiment</span><span class="sa-tag sa-{{ row.sentiment or 'pending' }}"><span class="sa-dot"></span>{{ (row.sentiment or 'pending')|title }}</span></td>
+                    <td><span class="sa-mobile-label">Confidence</span>{% if row.confidence is not none %}{{ '%.1f%%'|format(row.confidence * 100) }}{% else %}<span class="sa-unavailable" aria-label="Unavailable">—</span>{% endif %}</td>
+                    <td><span class="sa-mobile-label">Status</span><span class="sa-row-status sa-{{ 'analysed' if row.sentiment else 'pending' }}">{{ icon('fa-circle-check' if row.sentiment else 'fa-clock') }} {{ 'Analysed' if row.sentiment else 'Pending' }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <nav class="sa-pagination" aria-label="Feedback pagination">
+            <span>Showing {{ '{:,}'.format(feedback_offset + 1) }}–{{ '{:,}'.format(feedback_offset + feedback_rows|length) }} of {{ '{:,}'.format(feedback_count) }} {{ item_plural }}</span>
+            <div>
+                {% if feedback_page > 1 %}<a class="sa-action sa-secondary" href="{{ page_link(feedback_page - 1) }}">{{ icon('fa-chevron-left') }} Previous</a>{% endif %}
+                <span>Page {{ feedback_page }} of {{ feedback_pages }}</span>
+                {% if feedback_page < feedback_pages %}<a class="sa-action sa-secondary" href="{{ page_link(feedback_page + 1) }}">Next {{ icon('fa-chevron-right') }}</a>{% endif %}
+            </div>
+        </nav>
+        {% else %}
+            {{ empty('No ' ~ item_plural ~ ' match this view. Try adjusting the filters or search.', 'fa-magnifying-glass') }}
+        {% endif %}
+    </article>
+
+    {% if comments %}
+    <article class="sa-surface sa-panel" aria-labelledby="sa-themes-title">
+        <header class="sa-panel-heading">
+            <div><h2 id="sa-themes-title">Common Customer Feedback Themes</h2><p>Recurring keywords in analysed comments. A comment can match multiple themes.</p></div>
+            <span class="sa-panel-icon">{{ icon('fa-tags') }}</span>
+        </header>
+        {% if themes %}
+        <div class="sa-theme-grid">
+            {% for theme in themes %}
+            <a class="sa-theme" href="{{ feedback_link({'theme': theme.label}) }}">
+                <div><strong>{{ theme.label }}</strong><span>{{ '{:,}'.format(theme.count) }} comments</span></div>
+                <div class="sa-stacked-bar" aria-hidden="true">{% for key in sentiment_labels %}<span class="sa-{{ key }}" style="flex: {{ theme[key] }};"></span>{% endfor %}</div>
+                <ul class="sa-business-values">{% for key in sentiment_labels %}<li><span class="sa-dot sa-{{ key }}"></span><span class="sr-only">{{ key|title }}</span>{{ '{:,}'.format(theme[key]) }}</li>{% endfor %}</ul>
+                <span class="sa-theme-link">View supporting comments {{ icon('fa-arrow-right') }}</span>
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}{{ empty('No theme appears in at least two analysed comments in this view.', 'fa-tags') }}{% endif %}
+    </article>
+    {% endif %}
+
+    <article class="sa-surface sa-panel sa-insights" aria-labelledby="sa-insights-title">
+        <header class="sa-panel-heading">
+            <div><h2 id="sa-insights-title">AI-Powered Sentiment Insights</h2><p>Local findings based on sentiment predictions and theme matches in this view.</p></div>
+            {% if provider_ready and not generated_insight %}
+            <form method="post" action="{{ page_url }}#sa-insights-title" data-sa-submit data-busy-label="Generating…">
+                <input type="hidden" name="csrf_token" value="{{ sentiment_action_token }}">
+                <button class="sa-action sa-primary" type="submit">{{ icon('fa-wand-magic-sparkles') }}<span>Generate insights</span></button>
+            </form>
+            {% else %}<span class="sa-panel-icon">{{ icon('fa-wand-magic-sparkles') }}</span>{% endif %}
+        </header>
+        {% if provider_error %}<p class="sa-alert" role="alert">{{ provider_error }}</p>{% endif %}
+        {% if generated_insight %}<div class="sa-generated"><h3>Generated summary</h3><p>{{ generated_insight }}</p></div>{% endif %}
+        <dl class="sa-insight-grid">
+            {% for finding in findings %}<div><dt>{{ finding.title }}</dt><dd>{{ finding.text }}</dd></div>{% endfor %}
+        </dl>
+    </article>
+
+    {% if sentiment_model_metrics %}
+    {% set metrics = sentiment_model_metrics %}
+    <details class="sa-surface sa-panel sa-evaluation">
+        <summary>Sentiment Model Performance <span>{{ metrics.test_rows }} held-out examples</span></summary>
+        <p>Evaluated on {{ metrics.dataset_name }} using a grouped holdout of human-reviewed comments.</p>
+        {% for model_key, result in metrics.models.items() %}
+        <details class="sa-chart-details">
+            <summary>{{ model_names[model_key] }}{% if metrics.active_model == model_key %} · Selected model{% endif %}</summary>
+            <p>Accuracy {{ '%.1f%%'|format(result.accuracy * 100) }} · Macro precision {{ '%.1f%%'|format(result.macro_precision * 100) }} · Macro recall {{ '%.1f%%'|format(result.macro_recall * 100) }} · Macro F1 {{ '%.1f%%'|format(result.macro_f1 * 100) }}</p>
+            <div class="sa-chart-table-wrap" tabindex="0" role="region" aria-label="Confusion matrix for {{ model_names[model_key] }}">
+                <table class="sa-chart-table">
+                    <caption>Confusion matrix. Rows are actual, columns are predicted.</caption>
+                    <thead><tr><th scope="col">Actual</th>{% for label in metrics.confusion_matrix_label_order %}<th scope="col">{{ label|title }}</th>{% endfor %}</tr></thead>
+                    <tbody>{% for matrix_row in result.confusion_matrix %}<tr><th scope="row">{{ metrics.confusion_matrix_label_order[loop.index0]|title }}</th>{% for count in matrix_row %}<td>{{ count }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+                </table>
+            </div>
+        </details>
+        {% endfor %}
+    </details>
+    {% endif %}
+    {% endif %}
+
+</section>

@@ -1,0 +1,28 @@
+:root {
+    --ui-font: Inter, system-ui, "Segoe UI", Arial, sans-serif;
+    --weight-body: 400;
+    --weight-nav: 500;
+    --weight-label: 500;
+    --weight-control: 500;
+    --weight-card: 550;
+    --weight-section: 575;
+    --weight-kpi: 575;
+    --weight-title: 600;
+    --type-page: clamp(24px, 2.45vw, 32px);
+    --type-section: 17px;
+    --leading-title: 1.2;
+    --tracking-title: -.026em;
+}
+
+body {
+    font-family: var(--ui-font);
+    font-weight: var(--weight-body);
+    line-height: 1.5;
+}
+
+:where(button, input, select, textarea, optgroup, option, dialog) { font-family: inherit; }
+:where(h1) { font-weight: var(--weight-title); }
+:where(h2) { font-weight: var(--weight-section); }
+:where(h3, h4, strong, b) { font-weight: var(--weight-card); }
+:where(label, legend) { font-weight: var(--weight-label); }
+:where(button, th) { font-weight: var(--weight-control); }

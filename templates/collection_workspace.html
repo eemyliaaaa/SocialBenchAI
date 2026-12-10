@@ -3,9 +3,7 @@
 {%- endmacro %}
 {% set group = 'competitors' if manage_competitors else 'main' %}
 {% set upload_title = 'Upload Competitor Dataset' if manage_competitors else 'Upload Main Business Dataset' %}
-{% set overview_title = 'Competitor Data Coverage' if manage_competitors else 'Main Business Collection Overview' %}
 {% set records_title = 'Saved Competitor Records' if manage_competitors else 'Saved Social Media Records' %}
-{% set business_label = collection_business|business_label if collection_business else 'All competitors' %}
 {% set records_url = url_for(collection_endpoint, _anchor='saved-records', **collection_analytics_args) %}
 
 <div class="collection-workspace">
@@ -20,6 +18,7 @@
     {% if manage_competitors %}
     <form class="panel workspace-competitor-picker" method="get" action="{{ url_for(collection_endpoint, _anchor='competitor-data') }}">
         {% for key, value in collection_analytics_args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        {% for key, value in collection_record_args.items() if key != 'record_business' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
         <label class="manual-field"><span>Competitor</span>
             <select name="record_business">
                 <option value="">All competitors</option>
@@ -167,9 +166,10 @@
         </form>
     </section>
 
+    {% if not manage_competitors %}
     <section class="panel workspace-panel" id="collection-overview" aria-labelledby="collection-overview-title">
         <div class="panel-heading workspace-panel-heading">
-            <div><h2 id="collection-overview-title">{{ overview_title }}</h2><p>{{ business_label }} · all saved records in this business scope</p></div>
+            <div><h2 id="collection-overview-title">Main Business Collection Overview</h2><p>{{ main_business }} · all saved records in this business scope</p></div>
         </div>
         <dl class="workspace-overview-grid">
             {% for key, label, icon in [
@@ -183,13 +183,23 @@
         </dl>
         <div class="workspace-coverage-grid">
             <div>
-                <h3>Records by platform</h3>
+                <h3>Posts and comments by platform</h3>
                 {% if collection_overview.records %}
                 <div class="workspace-coverage-chart">
-                    <canvas id="collectionCoverageChart" role="img" aria-label="Saved records by platform"
+                    <canvas id="collectionCoverageChart" role="img" aria-label="Stacked post and comment counts by platform"
                         data-labels='{{ platform_labels.values()|list|tojson }}'
+                        data-series='{{ collection_overview.by_platform|tojson }}'
                         data-values='{{ [collection_overview.facebook, collection_overview.instagram, collection_overview.tiktok]|tojson }}'></canvas>
                 </div>
+                <ul class="sb-coverage-list" aria-label="Saved records by platform">
+                    {% for label in platform_labels.values() %}
+                    {% set counts = collection_overview.by_platform[loop.index0] %}
+                    <li{% if counts is none %} class="sb-no-data"{% endif %}>
+                        <strong>{{ label }}</strong>
+                        <span>{% if counts %}{{ '{:,}'.format(counts.posts) }} posts · {{ '{:,}'.format(counts.comments) }} comments{% else %}No records{% endif %}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
                 {% else %}<p class="overview-inline-empty">Platform distribution appears after records are saved.</p>{% endif %}
             </div>
             <div>
@@ -203,6 +213,7 @@
             </div>
         </div>
     </section>
+    {% endif %}
 
     <section class="panel workspace-panel" id="saved-records" aria-labelledby="saved-records-title">
         <div class="panel-heading workspace-panel-heading">
@@ -240,7 +251,7 @@
                 <label class="manual-page-size">Records per page <select name="{{ record_prefix }}page_size">
                     {% for size in (10, 25, 50) %}<option value="{{ size }}"{% if collection_page_size == size %} selected{% endif %}>{{ size }}</option>{% endfor %}
                 </select></label>
-                {% set reset_args = dict(collection_analytics_args, record_business=collection_business) if manage_competitors else collection_analytics_args %}
+                {% set reset_args = dict(collection_analytics_args, record_business=collection_business, record_platform='', record_published_from='', record_published_to='') if manage_competitors else collection_analytics_args %}
                 <a class="ui-action secondary-button" href="{{ url_for(collection_endpoint, _anchor='saved-records', **reset_args) }}">Clear filters</a>
                 <button class="ui-action primary-button" type="submit">Apply filters</button>
             </div>
@@ -306,8 +317,13 @@
         {% else %}
         <div class="empty-collection workspace-record-empty">
             <i class="fa-solid fa-inbox" aria-hidden="true"></i>
+            {% if manage_competitors %}
+            <strong>No competitor records match these filters.</strong>
+            <p>Add a record, upload a CSV or change the filters.</p>
+            {% else %}
             <strong>{{ 'No records match these filters.' if collection_overview.records else 'No social media records yet.' }}</strong>
             <p>{{ 'Try a wider date range or clear a filter.' if collection_overview.records else 'Upload a CSV or add a social media record above.' }}</p>
+            {% endif %}
         </div>
         {% endif %}
     </section>

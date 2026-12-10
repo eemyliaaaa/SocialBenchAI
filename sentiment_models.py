@@ -59,10 +59,10 @@ REVIEWED_STATUSES = {
     "human_reviewed",
 }
 URL_PATTERN = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
-REPEATED_LETTER_PATTERN = re.compile(r"(\w)\1{2,}", re.IGNORECASE)
+REPEATED_LETTER_PATTERN = re.compile(r"([^\W\d_])\1{2,}", re.IGNORECASE)
 SEDAK_VARIANT_PATTERN = re.compile(r"\bsedak\b(?!\s+sedap\b)", re.IGNORECASE)
-TOK_NEGATION_PATTERN = re.compile(
-    r"\btok\b(?=\s+(?:puas(?:\s+hati)?|sedap|best|boleh|suka)\b)(?!\s+tak\b)",
+SHORT_NEGATION_PATTERN = re.compile(
+    r"\b(?:tok|tk|x)\b(?=\s+(?:puas(?:\s+hati)?|sedap|sedak|best|boleh|suka|bagus)\b)",
     re.IGNORECASE,
 )
 
@@ -70,10 +70,10 @@ TOK_NEGATION_PATTERN = re.compile(
 def normalize_sentiment_text(value) -> str:
     """Normalize prediction text without discarding local sentiment cues.
 
-    Keep original wording, emojis, punctuation, and negation. High-confidence
-    Kelantan variants get a standard Malay companion token so older models can
-    use either spelling in their vocabulary. This operation is idempotent and
-    is only applied to model input; the stored comment remains unchanged.
+    Keep original wording, emojis, punctuation, and negation. Common Malay
+    variants and unambiguous short negators get a standard Malay companion
+    token so older models can use either form in their vocabulary. The stored
+    comment remains unchanged.
     """
 
     if value is None or pd.isna(value):
@@ -93,7 +93,7 @@ def normalize_sentiment_text(value) -> str:
         text,
     )
     text = SEDAK_VARIANT_PATTERN.sub(lambda match: f"{match.group(0)} sedap", text)
-    text = TOK_NEGATION_PATTERN.sub(lambda match: f"{match.group(0)} tak", text)
+    text = SHORT_NEGATION_PATTERN.sub(lambda match: f"{match.group(0)} tak", text)
     return " ".join(text.split())
 
 

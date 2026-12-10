@@ -1,0 +1,189 @@
+{% from 'account_password.html' import password_form %}
+{% macro account_notices(messages) %}
+    {% if messages %}
+    <div class="account-notices" aria-live="polite">
+        {% for category, message in messages %}
+        <div class="ui-notice account-notice account-notice-{{ category }}" data-notice-tone="{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
+            <i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else 'fa-circle-check' if category == 'success' else 'fa-circle-info' }}" aria-hidden="true"></i>
+            <span>{{ message }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+{% endmacro %}
+
+{% set profile_messages = get_flashed_messages(with_categories=true) %}
+{% set name_parts = profile_user.name.split() %}
+{% set initials = (name_parts[0][0] ~ (name_parts[-1][0] if name_parts|length > 1 else ''))|upper if name_parts else '' %}
+{% set avatar_style = avatar_colours.get(profile_user.avatar_color, ('Blue', 'blue')) %}
+
+{% macro setting_summary(icon, title, description, action) %}
+<summary class="profile-setting-summary">
+    <i class="fa-solid {{ icon }} profile-setting-icon" aria-hidden="true"></i>
+    <span class="profile-setting-label"><strong>{{ title }}</strong><small>{{ description }}</small></span>
+    <span class="profile-setting-action">{{ action }} <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></span>
+</summary>
+{% endmacro %}
+
+{% macro profile_select(key, title, choices) %}
+<div class="account-field">
+    <label for="profile-{{ key }}">{{ title }}</label>
+    <select id="profile-{{ key }}" name="{{ key }}">
+        {% for value, label in choices %}<option value="{{ value }}"{% if profile_settings[key] == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+</div>
+{% endmacro %}
+
+<section class="account-workspace profile-workspace" id="profile" aria-labelledby="profile-title">
+    <header class="account-page-heading">
+        <h1 id="profile-title">My Profile</h1>
+    </header>
+
+    {% if not show_profile_editor and profile_notice not in ('security', 'preferences', 'notifications') %}
+        {{ account_notices(profile_messages) }}
+    {% endif %}
+    <section class="account-card profile-hero" id="profile-overview" aria-labelledby="profile-display-name">
+        <span class="profile-portrait account-swatch-{{ avatar_style[1] }}" aria-hidden="true">
+            {% if profile_user.has_avatar %}<img src="{{ url_for('profile_photo') }}" alt="">{% else %}{{ initials }}{% endif %}
+        </span>
+        <div class="profile-identity">
+            <h2 id="profile-display-name">{{ profile_user.name }}</h2>
+            <p class="profile-email">{{ profile_user.email }}</p>
+        </div>
+        <span class="profile-status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Active account</span>
+        <a class="ui-action account-button account-button-primary profile-edit-action" href="{{ url_for('profile', edit=1) }}" data-profile-edit>
+            <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit Profile
+        </a>
+    </section>
+
+    <section class="account-card" id="profile-personal-information" aria-labelledby="profile-personal-title">
+        <header class="account-card-heading"><h2 id="profile-personal-title">Personal Information</h2></header>
+        <dl class="account-card-body profile-facts profile-personal-facts">
+            <div><dt>Full name</dt><dd>{{ profile_user.name }}</dd></div>
+            <div><dt>Email address</dt><dd>{{ profile_user.email }}</dd></div>
+            {% if profile_user.created_at %}
+            <div><dt>Account created</dt><dd><time datetime="{{ profile_user.created_at }}" data-user-date="{{ profile_user.created_at[:10] }}">{{ profile_user.created_at[:10] }}</time></dd></div>
+            {% endif %}
+        </dl>
+    </section>
+
+    <section class="account-card profile-settings" aria-labelledby="profile-settings-title">
+        <header class="account-card-heading"><h2 id="profile-settings-title">Account Settings</h2></header>
+
+        <details class="profile-setting" name="profile-settings" id="profile-password"{% if profile_notice == 'security' %} open{% endif %}>
+            {{ setting_summary('fa-shield-halved', 'Security', 'Update the password you use to sign in.', 'Change password') }}
+            {% if profile_notice == 'security' and not show_profile_editor %}{{ account_notices(profile_messages) }}{% endif %}
+            {{ password_form(profile_csrf_token, on_profile=true) }}
+        </details>
+
+        <details class="profile-setting" name="profile-settings" id="profile-preferences"{% if profile_notice == 'preferences' %} open{% endif %}>
+            {{ setting_summary('fa-sliders', 'Preferences', 'Set date and time formats and default report and dashboard filters.', 'Edit preferences') }}
+            {% if profile_notice == 'preferences' and not show_profile_editor %}{{ account_notices(profile_messages) }}{% endif %}
+            <form method="post" action="{{ url_for('settings', section='general') }}">
+                <input type="hidden" name="csrf_token" value="{{ profile_settings_token }}">
+                <input type="hidden" name="return_to" value="profile">
+                <div class="account-card-body account-fields">
+                    {{ profile_select('date_format', 'Date format', [('DD/MM/YYYY', 'DD/MM/YYYY'), ('MM/DD/YYYY', 'MM/DD/YYYY'), ('YYYY-MM-DD', 'YYYY-MM-DD')]) }}
+                    {{ profile_select('time_format', 'Time format', [('24-hour', '24-hour'), ('12-hour', '12-hour')]) }}
+                    {% set business_choices = [('', 'All businesses')] %}
+                    {% for business in profile_businesses %}{% set _ = business_choices.append((business, business|business_label)) %}{% endfor %}
+                    {{ profile_select('default_business', 'Default dashboard business', business_choices) }}
+                    {{ profile_select('dashboard_date_range', 'Default dashboard date range', [('all', 'All time'), ('today', 'Today'), ('7', 'Last 7 days'), ('30', 'Last 30 days')]) }}
+                    {{ profile_select('default_platform', 'Default report platform', [('', 'All platforms'), ('facebook', 'Facebook'), ('instagram', 'Instagram'), ('tiktok', 'TikTok')]) }}
+                </div>
+                <div class="account-card-footer">
+                    <button class="ui-action account-button account-button-primary" type="submit" data-submit-label="Saving preferencesâ€¦"><span data-action-label>Save preferences</span></button>
+                </div>
+            </form>
+        </details>
+
+        <details class="profile-setting" name="profile-settings" id="profile-notifications"{% if profile_notice == 'notifications' %} open{% endif %}>
+            {{ setting_summary('fa-bell', 'Notifications', 'Control collection activity in the workspace header.', 'On' if profile_settings.notify_data_collection else 'Off') }}
+            {% if profile_notice == 'notifications' and not show_profile_editor %}{{ account_notices(profile_messages) }}{% endif %}
+            <form method="post" action="{{ url_for('settings', section='notifications') }}">
+                <input type="hidden" name="csrf_token" value="{{ profile_settings_token }}">
+                <input type="hidden" name="return_to" value="profile">
+                <div class="account-card-body">
+                    <label class="profile-switch-row">
+                        <span><strong>Collection activity</strong><small>Show recently saved records in the header activity menu.</small></span>
+                        <input class="profile-switch" type="checkbox" role="switch" name="notify_data_collection" value="1"{% if profile_settings.notify_data_collection %} checked{% endif %}>
+                    </label>
+                    <input type="hidden" name="notify_data_collection" value="0">
+                </div>
+                <div class="account-card-footer">
+                    <button class="ui-action account-button account-button-primary" type="submit" data-submit-label="Saving notificationsâ€¦"><span data-action-label>Save notifications</span></button>
+                </div>
+            </form>
+        </details>
+
+        <details class="profile-setting" name="profile-settings" id="danger-zone">
+            {{ setting_summary('fa-file-arrow-down', 'Account data', 'Download your account data or review account deletion.', 'Manage') }}
+            <div class="account-card-body profile-data-actions">
+                <a class="ui-action account-button account-button-secondary" href="{{ url_for('export_profile') }}"><i class="fa-solid fa-download" aria-hidden="true"></i> Export account data</a>
+                <button type="button" class="profile-delete-trigger" id="openDeleteAccountDialog"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete Account</button>
+            </div>
+        </details>
+    </section>
+
+    <section class="account-card" id="profile-workspace" aria-labelledby="profile-workspace-title">
+        <header class="account-card-heading"><h2 id="profile-workspace-title">Workspace Information</h2></header>
+        <dl class="account-card-body profile-facts">
+            <div><dt>Workspace name</dt><dd>SocialBench AI</dd></div>
+            <div><dt>Main business</dt><dd>{{ profile_main_business }}</dd></div>
+        </dl>
+    </section>
+
+    <dialog class="account-editor profile-editor" id="profileEditDialog" aria-labelledby="profile-edit-title"{% if show_profile_editor %} open data-open-on-load{% endif %}>
+        <form method="post" action="{{ url_for('profile', source='settings' if profile_from_settings else none) }}" enctype="multipart/form-data">
+            <input type="hidden" name="action" value="update_profile">
+            {% if profile_from_settings %}<input type="hidden" name="return_to" value="settings">{% endif %}
+            <input type="hidden" name="csrf_token" value="{{ profile_csrf_token }}">
+            <div class="account-card-heading">
+                <h2 id="profile-edit-title">Edit Profile</h2>
+                <p>Update your name, sign-in email, and profile picture.</p>
+            </div>
+            <div class="account-card-body account-editor-body">
+                {% if show_profile_editor %}{{ account_notices(profile_messages) }}{% endif %}
+                <div class="profile-photo-editor">
+                    <span class="profile-portrait profile-edit-portrait account-swatch-{{ avatar_style[1] }}" aria-hidden="true">
+                        <img data-profile-photo-preview{% if profile_user.has_avatar %} src="{{ url_for('profile_photo') }}"{% else %} hidden{% endif %} alt="">
+                        <span data-profile-photo-initials{% if profile_user.has_avatar %} hidden{% endif %}>{{ initials }}</span>
+                    </span>
+                    <div class="account-field">
+                        <label for="profilePhoto">{{ 'Change profile photo' if profile_user.has_avatar else 'Upload profile photo' }}</label>
+                        <input type="file" id="profilePhoto" name="avatar_image" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" aria-describedby="profile-photo-guide">
+                        <small id="profile-photo-guide">JPG, PNG, or WebP up to 2 MB.</small>
+                    </div>
+                </div>
+                {% if profile_user.has_avatar %}<label class="profile-remove-photo"><input name="remove_avatar" type="checkbox" value="1"> Remove current photo</label>{% endif %}
+                <div class="profile-editor-fields">
+                    <label class="account-field" for="profileName">
+                        <span>Full name</span>
+                        <input type="text" id="profileName" name="name" value="{{ profile_edit_values.name }}" autocomplete="name" minlength="2" maxlength="100" required autofocus>
+                    </label>
+                    <label class="account-field" for="profileEmail">
+                        <span>Sign-in email</span>
+                        <input type="email" id="profileEmail" name="email" value="{{ profile_edit_values.email }}" autocomplete="email" maxlength="254" required>
+                    </label>
+                </div>
+                <fieldset class="account-choice-group">
+                    <legend>Initials colour</legend>
+                    <div class="account-avatar-options">
+                        {% for colour, (label, key) in avatar_colours.items() %}
+                        <label class="account-avatar-choice" title="{{ label }}">
+                            <input type="radio" name="avatar_color" value="{{ colour }}"{% if profile_edit_values.avatar_color == colour %} checked{% endif %} required>
+                            <span class="account-swatch account-swatch-{{ key }}" aria-hidden="true"></span><span class="sr-only">{{ label }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+            </div>
+            <div class="account-card-footer">
+                <a class="ui-action account-button account-button-secondary" href="{{ url_for('settings', section='account') if profile_from_settings else url_for('profile') }}" data-profile-cancel>Cancel</a>
+                <button type="submit" class="ui-action account-button account-button-primary" data-submit-label="Saving changes…"><i class="fa-solid fa-check" aria-hidden="true"></i> <span data-action-label>Save Changes</span></button>
+            </div>
+        </form>
+    </dialog>
+
+    {% include 'account_delete_dialog.html' %}
+</section>

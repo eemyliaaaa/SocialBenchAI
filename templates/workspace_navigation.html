@@ -56,7 +56,9 @@
                 </summary>
                 <div class="workspace-menu workspace-activity-menu">
                     <h2>Collection activity</h2>
-                    {% if workspace_activity %}
+                    {% if not user_preferences.notify_data_collection %}
+                    <p>Collection activity is turned off.</p>
+                    {% elif workspace_activity %}
                     <ul>
                         {% for record in workspace_activity %}
                         <li>
@@ -69,6 +71,7 @@
                     {% else %}
                     <p>Recent posts and comments will appear here after you save them.</p>
                     {% endif %}
+                    <a href="{{ url_for('profile', _anchor='profile-notifications') }}">Notification preferences <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
                 </div>
             </details>
 

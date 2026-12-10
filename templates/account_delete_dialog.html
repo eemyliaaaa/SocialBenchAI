@@ -1,0 +1,17 @@
+<dialog class="delete-account-dialog" id="deleteAccountDialog" aria-labelledby="deleteAccountDialogTitle">
+    <form method="post" action="{{ url_for('delete_account') }}" class="delete-account-dialog-form">
+        <input type="hidden" name="csrf_token" value="{{ delete_account_csrf_token }}">
+        {% if active_page == "settings" %}<input type="hidden" name="return_to" value="settings">{% endif %}
+        <span class="delete-account-dialog-icon" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i></span>
+        <h2 id="deleteAccountDialogTitle">Confirm account deletion</h2>
+        <p>Your account and its associated data will be permanently deleted. This cannot be undone.</p>
+        <div class="profile-field">
+            <label for="deleteAccountPassword">Confirm your current password</label>
+            <input type="password" id="deleteAccountPassword" name="current_password" autocomplete="current-password" required>
+        </div>
+        <div class="delete-account-dialog-actions">
+            <button type="button" class="ui-action delete-account-cancel" id="cancelDeleteAccount"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Cancel</button>
+            <button type="submit" class="ui-action delete-account-confirm"><i class="fa-solid fa-trash" aria-hidden="true"></i> Permanently Delete Account</button>
+        </div>
+    </form>
+</dialog>

@@ -1,5 +1,7 @@
-Flask
+Flask>=3.1
 joblib
 pandas
 scikit-learn
 python-dotenv
+reportlab>=4.4,<5
+Pillow>=10

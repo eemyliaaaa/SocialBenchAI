@@ -97,6 +97,10 @@ class SentimentModelWorkflowTests(unittest.TestCase):
         self.assertEqual(wait_phrase, "Dok sabar nak datang lagi")
         self.assertEqual(normalize_sentiment_text(sedak), sedak)
         self.assertEqual(normalize_sentiment_text("Noooo!!! 😭"), "Noo!!! 😭")
+        self.assertEqual(normalize_sentiment_text("x sedap, tk puas hati 😡😡😡"),
+                         "x tak sedap, tk tak puas hati 😡😡😡")
+        self.assertEqual(normalize_sentiment_text("RM1000, table X, 3 x latte"),
+                         "RM1000, table X, 3 x latte")
 
     def test_template_label_column_is_accepted_and_synthetic_source_is_excluded(self):
         frame = pd.DataFrame([

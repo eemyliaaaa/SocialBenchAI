@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ report.title }} | SocialBench AI</title>
+    {% include 'ui_typography.html' %}
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css') }}">
+    <style>
+        @page {
+            @top-right { content: {{ report.title|tojson }}; font: 8pt Arial, sans-serif; color: #5e6580; }
+            @bottom-left { content: {{ report.period|tojson }}; font: 8pt Arial, sans-serif; color: #5e6580; }
+        }
+    </style>
+    <script defer src="{{ url_for('static', filename='js/reports.js') }}"></script>
+</head>
+<body class="report-print-page">
+    <header class="rp-print-toolbar">
+        <a class="rp-button rp-secondary" href="{{ url_for('reports', generated=report.generation_id, _anchor='report-summary' if report.generation_id else none, **report.filters) }}">Back to Reports</a>
+        {% if document %}
+        <button class="rp-button rp-primary" type="button" data-print-report{% if auto_print %} data-auto-print{% endif %}>Print</button>
+        <a class="rp-button rp-secondary" href="{{ url_for('export_report_pdf', generated=report.generation_id, **report.filters) }}">Save as PDF</a>
+        {% endif %}
+    </header>
+    <main>
+        {% if document %}{% include 'report_document.html' %}
+        {% else %}
+        <section class="rp-surface rp-empty" role="status">
+            <h1>{{ report.title }}</h1>
+            <p>{{ report.error or ('The PDF could not be generated. Try again from the Reports page.' if export_failed else 'No saved records match the report settings. Adjust the filters or collect data first.') }}</p>
+        </section>
+        {% endif %}
+    </main>
+</body>
+</html>

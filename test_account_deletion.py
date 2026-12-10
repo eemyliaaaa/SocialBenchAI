@@ -133,11 +133,11 @@ class AccountDeletionTests(unittest.TestCase):
                 f"SELECT COUNT(*) FROM {table} WHERE user_id = ?", (user_id,)
             ).fetchone()[0]
 
-    def test_profile_shows_danger_zone_and_confirm_dialog(self):
+    def test_profile_account_data_keeps_the_delete_confirmation(self):
         response, _ = self.profile_session_and_token()
         html = response.get_data(as_text=True)
 
-        self.assertIn("Danger Zone", html)
+        self.assertIn("Account data", html)
         self.assertIn("Delete Account", html)
         self.assertIn('id="deleteAccountDialog"', html)
         self.assertIn('type="button" class="profile-delete-trigger"', html)

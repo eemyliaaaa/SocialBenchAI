@@ -1,0 +1,55 @@
+<article class="report-paper" aria-labelledby="document-title">
+    <header class="rd-cover">
+        <div class="rd-brand">
+            <img src="{{ url_for('static', filename='favicon.png') }}" width="36" height="36" alt="">
+            <div><strong>SocialBench AI</strong><span>Cross-Platform Competitor Benchmarking</span></div>
+        </div>
+        <div class="rd-title-block">
+            <h1 id="document-title">{{ document.title }}</h1>
+            <p>{{ document.description }}</p>
+        </div>
+        <dl class="rd-meta">
+            <div><dt>Reporting period</dt><dd>{{ document.period }}</dd></div>
+            <div><dt>Generated</dt><dd><time datetime="{{ document.generated }}">{{ document.generated }}</time></dd></div>
+            <div><dt>Platform scope</dt><dd>{{ document.platform_label }}</dd></div>
+            <div><dt>Businesses included</dt><dd>{{ document.scope|join(', ') }}</dd></div>
+        </dl>
+        {% if document.sections|length >= 5 %}
+        <nav class="rd-contents" aria-label="Report contents"><strong>Contents</strong>
+            <ol>{% for section in document.sections %}<li><a href="#document-{{ section.key }}">{{ section.title }}</a></li>{% endfor %}</ol>
+        </nav>
+        {% endif %}
+    </header>
+    <div class="rd-content">
+        {% for section in document.sections %}
+        <section aria-labelledby="document-{{ section.key }}" class="rd-section">
+            <h2 id="document-{{ section.key }}">{{ section.title }}</h2>
+            {% for block in section.blocks %}
+                {% if block.kind == 'paragraph' %}<p>{{ block.text }}</p>
+                {% elif block.kind == 'metrics' %}
+                <dl class="rd-kpis">{% for label, value in block['items'] %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+                {% elif block.kind == 'notes' %}
+                <h3>{{ block.title }}</h3>
+                <ul>{% for item in block['items'] %}<li>{{ item }}</li>{% endfor %}</ul>
+                {% elif block.kind == 'table' %}
+                <div class="rd-table" tabindex="0" role="region" aria-label="{{ block.title }}">
+                    <table>
+                        <caption>{{ block.title }}</caption>
+                        <thead><tr>{% for label in block.headers %}<th scope="col"{% if loop.index0 >= block.numeric_from %} class="rd-number"{% endif %}>{{ label }}</th>{% endfor %}</tr></thead>
+                        <tbody>{% for row in block.rows %}<tr>{% for cell in row %}{% if loop.first %}<th scope="row">{{ cell }}</th>{% else %}<td{% if loop.index0 >= block.numeric_from %} class="rd-number"{% endif %}>{{ cell }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+                {% elif block.kind == 'figure' %}
+                <figure class="rd-chart">
+                    <figcaption>{{ block.title }}</figcaption>
+                    {% set image = report_chart_image(block) %}
+                    {% if image %}<img src="{{ image }}" alt="{{ block.title }}. Data is presented in the tables in this section.">{% else %}<p>Chart unavailable. The accompanying table contains the report values.</p>{% endif %}
+                    {% if block.note %}<p>{{ block.note }}</p>{% endif %}
+                </figure>
+                {% endif %}
+            {% endfor %}
+        </section>
+        {% endfor %}
+    </div>
+    <footer class="rd-footer"><span>SocialBench AI</span><span>{{ document.period }}</span></footer>
+</article>

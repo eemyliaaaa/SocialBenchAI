@@ -1,0 +1,281 @@
+{% set filters = competitor_filters %}
+{% set scope_args = collection_analytics_args %}
+{% set overview = competitor_overview %}
+{% set scope = competitor_summaries %}
+{% set platforms = competitor_platforms %}
+{% macro icon(name) %}<i class="fa-solid {{ name }}" aria-hidden="true"></i>{% endmacro %}
+{% macro value(number, precision=0) -%}
+{% if number is none %}<span class="bm-unavailable" title="Unavailable">—</span>{% elif precision %}{{ '{:,.1f}'.format(number) }}{% else %}{{ '{:,}'.format(number) }}{% endif %}
+{%- endmacro %}
+{% macro business(row) %}
+<span class="bm-business-label"><span class="bm-business-dot" data-business-color="{{ row.color }}"></span>{{ row.label }}</span>
+{% if row.main %}<span class="bm-role">Main Business</span>{% endif %}
+{% endmacro %}
+{% macro panel_title(title, id, description) %}
+<div><h2 id="{{ id }}">{{ title }}</h2><p>{{ description }}</p></div>
+{% endmacro %}
+{% macro performance_chart(group, title, description, chart_icon) %}
+<section class="bm-panel" aria-labelledby="bm-{{ group }}-title" data-bm-chart-panel="{{ group }}">
+    <header class="bm-panel-header">
+        {{ panel_title(title, 'bm-' ~ group ~ '-title', description) }}
+        <span class="bm-panel-icon">{{ icon(chart_icon) }}</span>
+    </header>
+    <div class="bm-chart-tools">
+        <label for="bm-metric-{{ group }}">Metric</label>
+        <select id="bm-metric-{{ group }}" data-bm-metric>
+            {% for key, label in competitor_metrics.items() %}
+            {% if overview['values'][key] is not none %}<option value="{{ key }}"{% if group == 'business' and key == 'interactions' %} selected{% endif %}>{{ label }}</option>{% endif %}
+            {% endfor %}
+        </select>
+    </div>
+    <div class="bm-chart-frame{% if group == 'business' %} bm-business-chart{% endif %}">
+        <canvas id="bm-chart-{{ group }}" role="img" aria-label="{{ title }}"></canvas>
+    </div>
+    {% if group == 'platform' %}
+    <ul class="bm-legend" aria-label="Business colours">
+        {% for row in scope %}<li><span class="bm-business-dot" data-business-color="{{ row.color }}"></span>{{ row.label }}</li>{% endfor %}
+    </ul>
+    <p class="bm-note">Missing bars indicate unavailable metrics or no saved records. See <a href="#benchmark-coverage">data coverage</a> for details.</p>
+    {% else %}
+    <p class="bm-note">Business colours carry across both charts. See the <a href="#benchmark-table">comparison table</a> for all values.</p>
+    {% endif %}
+</section>
+{% endmacro %}
+{% macro sentiment_panel(rows, type, title, description) %}
+<section class="bm-panel" aria-labelledby="bm-sentiment-{{ type }}">
+    <header class="bm-panel-header">{{ panel_title(title, 'bm-sentiment-' ~ type, description) }}
+        <span class="bm-panel-icon">{{ icon('fa-chart-simple') }}</span>
+    </header>
+    <ul class="bm-legend bm-sentiment-legend" aria-label="Sentiment colours">
+        {% for key in sentiment_labels %}<li><span class="bm-dot bm-{{ key }}"></span>{{ key|title }}</li>{% endfor %}
+    </ul>
+    <div class="bm-sentiment-list">
+        {% for row in rows %}
+        <div class="bm-sentiment-row">
+            <div class="bm-row-title"><strong>{% if type == 'business' %}{{ business(row) }}{% else %}{{ row.label }}{% endif %}</strong>
+                <span>{{ value(row.sentiment.total) }} analysed</span></div>
+            {% if row.sentiment.total %}
+            <div class="bm-stack" aria-hidden="true">
+                {% for key in sentiment_labels %}<span class="bm-{{ key }}" style="flex: {{ row.sentiment.counts[key] }}" title="{{ key|title }} · {{ value(row.sentiment.counts[key]) }} ({{ value(row.sentiment.percentages[key], 1) }}%)"></span>{% endfor %}
+            </div>
+            <ul class="bm-legend bm-shares" aria-label="{{ row.label }} sentiment proportions">
+                {% for key in sentiment_labels %}<li><span class="bm-dot bm-{{ key }}"></span><span class="sr-only">{{ key|title }} · {{ row.sentiment.counts[key] }} comments · </span>{{ value(row.sentiment.percentages[key], 1) }}%</li>{% endfor %}
+            </ul>
+            {% else %}<p class="bm-note">No analysed comments</p>{% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endmacro %}
+
+<section class="benchmark-workspace" id="competitors" aria-labelledby="benchmark-title">
+    <header class="bm-header">
+        <div class="bm-heading">
+            <span class="bm-heading-icon">{{ icon('fa-chart-column') }}</span>
+            <div><h1 id="benchmark-title">Competitor Benchmarking</h1>
+                <p>Compare social media performance, engagement and customer sentiment across businesses.</p></div>
+        </div>
+        <a class="bm-button bm-secondary" href="#competitor-data">{{ icon('fa-database') }} Manage competitor data</a>
+    </header>
+    <ul class="bm-scope" aria-label="Businesses in scope">
+        {% for row in scope %}<li{% if row.main %} class="bm-main"{% endif %}>{{ business(row) }}</li>{% endfor %}
+    </ul>
+
+    <form class="bm-filters" method="get" action="{{ url_for('competitor_benchmarking') }}" aria-label="Benchmarking filters">
+        <label class="bm-field">{{ icon('fa-building') }}
+            <select name="business" aria-label="Business" title="Business">
+                <option value="">All businesses</option>
+                {% for name in competitor_businesses %}<option value="{{ name }}"{% if name == filters.business %} selected{% endif %}>{{ name|business_label }}</option>{% endfor %}
+            </select>
+        </label>
+        <label class="bm-field">{{ icon('fa-layer-group') }}
+            <select name="platform" aria-label="Platform" title="Platform">
+                <option value="">All platforms</option>
+                {% for key, label in platform_labels.items() %}<option value="{{ key }}"{% if key == filters.platform %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        {% for key, label in [('start', 'Published from'), ('end', 'Published through')] %}
+        <label class="bm-field bm-date">
+            <span>{{ label }}</span><input type="date" name="{{ key }}" value="{{ filters[key] }}">
+        </label>
+        {% endfor %}
+        <div class="bm-filter-actions"><button class="bm-button bm-primary" type="submit">Apply filters</button>
+            <a class="bm-button bm-quiet" href="{{ url_for('competitor_benchmarking') }}">Reset</a></div>
+    </form>
+    {% if competitor_filter_error %}
+    <p class="ui-notice" data-notice-tone="error" role="alert">{{ competitor_filter_error }}</p>
+    {% else %}
+    <section aria-labelledby="benchmark-overview-title">
+        <h2 id="benchmark-overview-title" class="bm-section-title">Benchmarking overview</h2>
+        <div class="bm-kpis">
+            {% for title, count, symbol, description in [
+                ('Businesses in Scope', scope|length, 'fa-store', (scope|selectattr('records')|list|length)|string ~ ' with matching records'),
+                ('Total Posts', overview['values'].posts or 0, 'fa-layer-group', 'Saved posts'),
+                ('Total Comments', overview['values'].comments or 0, 'fa-comments', 'Saved customer comments'),
+                ('Total Interactions', overview['values'].interactions, 'fa-share-nodes',
+                 'Recorded likes + shares · partial coverage' if overview['values'].interactions is not none and not overview.complete_interactions else 'Recorded likes + shares')
+            ] %}
+            <article class="bm-kpi"><span class="bm-kpi-icon">{{ icon(symbol) }}</span>
+                <p>{{ title }}</p><strong>{{ value(count) }}</strong><small>{{ description }}</small>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if overview.records %}
+    <div class="bm-grid bm-performance-grid">
+        {{ performance_chart('business', 'Business Performance Comparison', 'Compare one metric across the businesses in scope.', 'fa-chart-bar') }}
+        {{ performance_chart('platform', 'Platform Performance Comparison', 'Compare each business on the selected platforms.', 'fa-layer-group') }}
+    </div>
+
+    <section class="bm-panel" aria-labelledby="bm-engagement-title">
+        <header class="bm-panel-header">{{ panel_title('Engagement Benchmarking', 'bm-engagement-title', 'Average uses posts with both likes and shares recorded. Totals include recorded likes and shares on posts and comments.') }}
+            <span class="bm-panel-icon">{{ icon('fa-arrow-trend-up') }}</span>
+        </header>
+        {% set average_max = scope|rejectattr('average', 'none')|map(attribute='average')|max|default(0) %}
+        <div class="bm-table-scroll" tabindex="0" role="region" aria-label="Engagement by business">
+            <table class="bm-table bm-engagement-table">
+                <thead><tr><th scope="col">Business</th><th scope="col">Interactions per post</th><th scope="col">Measured posts</th><th scope="col">Total interactions</th><th scope="col">Likes</th><th scope="col">Shares</th><th scope="col">Comments</th></tr></thead>
+                <tbody>{% for row in scope %}<tr>
+                    <th scope="row">{{ business(row) }}</th><td>{{ value(row.average, 1) }}{% if row.average and average_max %}
+                        <span class="bm-average-track" aria-hidden="true"><span data-business-color="{{ row.color }}" style="width: {{ row.average / average_max * 100 }}%"></span></span>
+                    {% endif %}</td>
+                    <td>{{ value(row.measured_posts) }} of {{ row['values'].posts or 0 }}</td>
+                    {% for key in ('interactions', 'likes', 'shares', 'comments') %}<td>{{ value(row['values'][key]) }}</td>{% endfor %}
+                </tr>{% endfor %}</tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="bm-panel" aria-labelledby="bm-gap-title">
+        <header class="bm-panel-header">
+            {{ panel_title('Engagement Gap', 'bm-gap-title', 'Average recorded likes and shares per post on matching platforms.') }}
+        </header>
+        {% if engagement_comparison %}
+        {% set maximum = [1, engagement_comparison|map(attribute='main')|max, engagement_comparison|map(attribute='other')|max]|max %}
+        <ul class="bm-legend" aria-label="Dumbbell markers">
+            <li><span class="bm-business-dot" data-business-color="0"></span>{{ main_business }}</li>
+            {% for row in engagement_comparison %}<li><span class="bm-business-dot" data-business-color="{{ row.color }}"></span>{{ row.label }}</li>{% endfor %}
+        </ul>
+        <div class="sb-plot-list">
+            {% for row in engagement_comparison %}
+            {% set left = 100 * row.main / maximum %}
+            {% set right = 100 * row.other / maximum %}
+            <div tabindex="0" title="{{ main_business }} {{ '%.2f'|format(row.main) }} ({{ row.main_sample }} posts) · {{ row.label }} {{ '%.2f'|format(row.other) }} ({{ row.other_sample }} posts) · {{ row.platforms }}">
+                <strong>{{ row.label }}</strong>
+                <span class="sb-plot-track" aria-hidden="true">
+                    <span class="sb-dumbbell-line" style="--left: {{ [left, right]|min }}%; --right: {{ [left, right]|max }}%"></span>
+                    <span class="sb-dumbbell-point{% if left == right %} sb-tie{% endif %}" style="--point: {{ left }}%"></span>
+                    {% if left != right %}<span class="sb-dumbbell-point sb-other" data-business-color="{{ row.color }}" style="--point: {{ right }}%"></span>{% endif %}
+                </span>
+                <span class="sb-plot-values">{{ value(row.main, 1) }} (n={{ row.main_sample }}) and {{ value(row.other, 1) }} (n={{ row.other_sample }})</span>
+            </div>
+            {% endfor %}
+        </div>
+        <p class="bm-note">Dots share a zero-based scale. Each business has at least five posts, with likes and shares recorded on every included post.</p>
+        {% else %}
+        <p class="bm-note">The gap requires at least five measured posts per business, complete likes and shares, and the same platform coverage.</p>
+        {% endif %}
+        {% if engagement_distribution %}
+        <details class="bm-distribution">
+            <summary>Engagement distribution by post</summary>
+            {% set maximum_post = [1, engagement_distribution|map(attribute='max')|max]|max %}
+            <div class="sb-plot-list">
+                {% for row in engagement_distribution %}
+                <div tabindex="0" title="Minimum {{ row.min }} · lower quartile {{ row.lower }} · median {{ row.median }} · upper quartile {{ row.upper }} · maximum {{ row.max }}">
+                    <strong>{{ row.label }}</strong>
+                    <span class="sb-plot-track" aria-hidden="true">
+                        <i class="sb-whisker" style="--left: {{ 100 * row.min / maximum_post }}%; --right: {{ 100 * row.max / maximum_post }}%"></i>
+                        <i class="sb-box" data-business-color="{{ row.color }}" style="--left: {{ 100 * row.lower / maximum_post }}%; --right: {{ 100 * row.upper / maximum_post }}%"></i>
+                        <i class="sb-box-median" style="--point: {{ 100 * row.median / maximum_post }}%"></i>
+                    </span>
+                    <span class="sb-plot-values">Median {{ value(row.median, 1) }} · n={{ row.sample }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            <p class="bm-note">The box spans the middle half of measured posts. Whiskers show the minimum and maximum, including unusually high values.</p>
+        </details>
+        {% endif %}
+    </section>
+
+    <div class="bm-grid bm-sentiment-grid">
+        {{ sentiment_panel(scope, 'business', 'Business Sentiment Comparison', 'Share of analysed customer comments within each business.') }}
+        {{ sentiment_panel(platforms, 'platform', 'Sentiment by Platform', 'Share of analysed comments across the selected businesses.') }}
+    </div>
+
+    <section class="bm-panel" aria-labelledby="bm-insights-title">
+        <header class="bm-panel-header">{{ panel_title('Benchmarking Insights', 'bm-insights-title', 'Comparisons based on the records and coverage in this view.') }}
+            <span class="bm-panel-icon">{{ icon('fa-magnifying-glass-chart') }}</span>
+        </header>
+        <dl class="bm-insights">
+            {% for title, detail in competitor_insights %}<div><dt>{{ title }}</dt><dd>{{ detail }}</dd></div>{% endfor %}
+        </dl>
+    </section>
+
+    <section class="bm-panel" id="benchmark-table" aria-labelledby="bm-table-title">
+        <header class="bm-panel-header">{{ panel_title('Business Comparison', 'bm-table-title', 'Saved activity, measured engagement and sentiment by business.') }}</header>
+        <div class="bm-table-scroll" tabindex="0" role="region" aria-label="Business comparison results">
+            <table class="bm-table bm-business-table">
+                <thead><tr><th scope="col">Business</th>{% for key, label in competitor_metrics.items() %}<th scope="col">{{ label }}</th>{% endfor %}
+                    <th scope="col">Positive</th><th scope="col">Negative</th><th scope="col">Records</th></tr></thead>
+                <tbody>{% for row in scope %}<tr class="competitor-data-row">
+                    <th scope="row">{{ business(row) }}</th>
+                    {% for key in competitor_metrics %}<td>{{ value(row['values'][key]) }}</td>{% endfor %}
+                    {% for key in ('positive', 'negative') %}<td>{% if row.sentiment.total %}{{ value(row.sentiment.percentages[key], 1) }}%{% else %}{{ value(none) }}{% endif %}</td>{% endfor %}
+                    <td>{% if row.records %}
+                        {% if row.main %}<a href="{{ url_for('data_collection', platform=filters.platform, published_from=filters.start, published_to=filters.end, _anchor='saved-records') }}">View saved records</a>
+                        {% else %}<a href="{{ url_for('competitor_benchmarking', record_business=row.name, _anchor='saved-records', **scope_args) }}">View saved records</a>{% endif %}
+                    {% else %}{{ value(none) }}{% endif %}</td>
+                </tr>{% endfor %}</tbody>
+            </table>
+        </div>
+    </section>
+    {% else %}
+    <p class="bm-empty">No benchmarking data yet for these filters.</p>
+    {% endif %}
+    <script type="application/json" id="benchmark-chart-data">{{ {
+        'businesses': scope, 'platforms': platforms|map(attribute='label')|list,
+        'platformKeys': platforms|map(attribute='key')|list, 'metrics': competitor_metrics
+    }|tojson }}</script>
+    {% endif %}
+
+    <section class="competitor-management" id="competitor-data" aria-labelledby="competitor-data-title">
+        <header class="section-heading compact-heading">
+            <div><h2 id="competitor-data-title">Competitor Data Management</h2>
+            <p class="section-description">Add, import and manage competitor records. Saved records start with the benchmarking filters, and can be narrowed here.</p></div>
+        </header>
+        {% include 'collection_workspace.html' %}
+    </section>
+
+    {% if not competitor_filter_error %}
+    <section class="bm-panel" id="benchmark-coverage" aria-labelledby="bm-coverage-title">
+        <header class="bm-panel-header">{{ panel_title('Competitor Data Coverage', 'bm-coverage-title', 'Saved records by business and platform for the selected publication dates.') }}
+            <span class="bm-panel-icon">{{ icon('fa-table-cells') }}</span>
+        </header>
+        <ul class="bm-legend bm-coverage-legend" aria-label="Coverage colours">
+            <li><span class="bm-dot bm-coverage-complete"></span>All metrics recorded</li>
+            <li><span class="bm-dot bm-coverage-partial"></span>Some metrics missing</li>
+            <li><span class="bm-dot bm-coverage-empty"></span>No records</li>
+        </ul>
+        <div class="bm-table-scroll" tabindex="0" role="region" aria-label="Data coverage matrix">
+            <table class="bm-table bm-coverage-table">
+                <thead><tr><th scope="col">Business</th>{% for platform in platforms %}<th scope="col">{{ platform.label }}</th>{% endfor %}</tr></thead>
+                <tbody>{% for row in scope %}<tr>
+                    <th scope="row">{{ business(row) }}</th>
+                    {% for platform in platforms %}{% set cell = row.platforms[platform.key] %}
+                    {% set missing = [] %}
+                    {% for key, count in cell.coverage.items() %}{% if count < cell.records %}{% set _ = missing.append(key|title ~ ' ' ~ count ~ '/' ~ cell.records) %}{% endif %}{% endfor %}
+                    <td class="{{ 'bm-coverage-empty' if not cell.records else 'bm-coverage-partial' if missing else 'bm-coverage-complete' }}">
+                        {% if cell.records %}
+                        <strong>{{ value(cell.records) }} {{ 'record' if cell.records == 1 else 'records' }}</strong>
+                        {% if missing %}<small>Coverage · {{ missing|join(', ') }}</small>{% endif %}
+                        {% if cell.pending %}<small>{{ value(cell.pending) }} {{ 'text record' if cell.pending == 1 else 'text records' }} pending analysis</small>{% endif %}
+                        {% else %}<span class="bm-unavailable">No records</span>{% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>{% endfor %}</tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+</section>

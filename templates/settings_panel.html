@@ -1,0 +1,205 @@
+{% from 'account_password.html' import password_form %}
+{% macro select_field(key, label, choices, description='') %}
+<label class="settings-field" for="settings-{{ key }}">
+    <span>{{ label }}</span>
+    <select id="settings-{{ key }}" name="{{ key }}"{% if description %} aria-describedby="settings-{{ key }}-hint"{% endif %}>
+        {% for value, name in choices %}
+        <option value="{{ value }}"{% if settings[key] == value %} selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+    </select>
+    {% if description %}<small id="settings-{{ key }}-hint">{{ description }}</small>{% endif %}
+</label>
+{% endmacro %}
+{% macro header(title, description, id) %}
+<header class="settings-card-heading">
+    <h2 id="{{ id }}">{{ title }}</h2>
+    {% if description %}<p>{{ description }}</p>{% endif %}
+</header>
+{% endmacro %}
+{% macro save_actions(label) %}
+<div class="settings-actions">
+    <p class="settings-dirty-note" data-settings-dirty hidden role="status">Unsaved changes</p>
+    <button class="ui-action secondary-button" data-settings-discard type="reset" hidden>Discard changes</button>
+    <button class="ui-action primary-button" type="submit" name="action" value="save" data-submit-label="Saving…"><span data-action-label>{{ label }}</span></button>
+</div>
+{% endmacro %}
+
+<div id="settings-panel" data-settings-section="{{ settings_section }}" tabindex="-1">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="ui-notice settings-feedback" data-notice-tone="{{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">
+        <i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else 'fa-circle-check' if category == 'success' else 'fa-circle-info' }}" aria-hidden="true"></i>
+        {{ message }}
+    </p>
+    {% endfor %}
+
+    {% if settings_section == 'account' %}
+    <section class="settings-card" aria-labelledby="settings-account-title">
+        {{ header('Account details', 'Manage the name, photo and email associated with this account.', 'settings-account-title') }}
+        <div class="settings-account-layout">
+            <span class="settings-avatar account-swatch-{{ settings_avatar_colour }}" aria-hidden="true">
+                {% if settings_user.has_avatar %}<img src="{{ url_for('profile_photo') }}" width="58" height="58" alt="">
+                {% else %}{{ (settings_user.name or 'User').split()[:2]|map('first')|join|upper }}{% endif %}
+            </span>
+            <dl class="settings-facts">
+                <div><dt>Full name</dt><dd>{{ settings_user.name }}</dd></div>
+                <div><dt>Sign-in email</dt><dd>{{ settings_user.email }}</dd></div>
+                {% if settings_user.created_at %}
+                <div><dt>Member since</dt><dd><time datetime="{{ settings_user.created_at }}" data-user-date="{{ settings_user.created_at[:10] }}">{{ settings_user.created_at[:10] }}</time></dd></div>
+                {% endif %}
+            </dl>
+        </div>
+        <div class="settings-actions">
+            <a class="ui-action secondary-button" href="{{ url_for('settings', section='security') }}" data-settings-link="security">Change password</a>
+            <a class="ui-action primary-button" href="{{ url_for('profile', edit=1, source='settings') }}">Edit profile</a>
+        </div>
+    </section>
+
+    {% elif settings_section == 'appearance' %}
+    <section class="settings-card" aria-labelledby="settings-appearance-title">
+        {{ header('Appearance', 'Choose the default desktop sidebar and how calendar dates and times are displayed.', 'settings-appearance-title') }}
+        <div class="settings-theme">
+            <span class="settings-theme-sample" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div><strong>Light</strong><p>SocialBench AI uses the light lavender theme throughout the workspace.</p></div>
+        </div>
+        <form method="post" action="{{ url_for('settings', section='appearance') }}" data-settings-preferences>
+            <input type="hidden" name="csrf_token" value="{{ settings_csrf_token }}">
+            <div class="settings-fields">
+                {{ select_field('sidebar_density', 'Desktop sidebar', [('comfortable', 'Expanded'), ('compact', 'Icons only')], 'Sets the starting layout. The sidebar button can change it for the current browser session.') }}
+                {{ select_field('date_format', 'Date format', [('DD/MM/YYYY', 'DD/MM/YYYY'), ('MM/DD/YYYY', 'MM/DD/YYYY'), ('YYYY-MM-DD', 'YYYY-MM-DD')]) }}
+                {{ select_field('time_format', 'Time format', [('12-hour', '12-hour'), ('24-hour', '24-hour')]) }}
+            </div>
+            {{ save_actions('Save appearance') }}
+        </form>
+    </section>
+
+    {% elif settings_section == 'notifications' %}
+    <section class="settings-card" aria-labelledby="settings-notifications-title">
+        {{ header('Notifications', 'Manage collection activity in the workspace header.', 'settings-notifications-title') }}
+        <form method="post" action="{{ url_for('settings', section='notifications') }}" data-settings-preferences>
+            <input type="hidden" name="csrf_token" value="{{ settings_csrf_token }}">
+            <label class="settings-toggle">
+                <span>
+                    <strong>Collection activity</strong>
+                    <span id="settings-activity-help">Show the latest saved posts and comments in the activity menu. This is an in-app preference.</span>
+                </span>
+                <input class="settings-switch" type="checkbox" role="switch" aria-label="Collection activity" aria-describedby="settings-activity-help"
+                    name="notify_data_collection" value="1"{% if settings.notify_data_collection %} checked{% endif %}>
+            </label>
+            <input type="hidden" name="notify_data_collection" value="0">
+            {{ save_actions('Save notifications') }}
+        </form>
+    </section>
+
+    {% elif settings_section == 'security' %}
+    <section class="settings-card" aria-labelledby="settings-security-title" id="profile-password">
+        {{ header('Change password', 'Verify your current password to choose a new one.', 'settings-security-title') }}
+        {{ password_form(profile_csrf_token) }}
+    </section>
+    <details class="settings-card settings-activity" id="login-activity">
+        <summary>Sign-in activity <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+        {% if login_activities %}
+        <ul>
+            {% for activity in login_activities %}
+            <li><div><strong>{{ activity.browser or 'Browser unavailable' }}</strong><small>{{ activity.device or 'Device unavailable' }}</small></div>
+                <time datetime="{{ activity.logged_in_at }}" data-user-datetime="{{ activity.logged_in_at }}">{{ activity.logged_in_at[:16]|replace('T', ' ') }}</time>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}<p>No sign-ins have been recorded yet.</p>{% endif %}
+    </details>
+    <section class="settings-card settings-security-actions" aria-label="Session and account actions">
+        <div class="settings-action-row">
+            <div><h2>Sign out</h2><p>End your current browser session.</p></div>
+            <form method="post" action="{{ url_for('logout') }}">
+                <button class="ui-action secondary-button" type="submit" data-submit-label="Signing out…"><span data-action-label>Sign out</span></button>
+            </form>
+        </div>
+        <div class="settings-action-row">
+            <div><h2>Delete account</h2><p>Permanently remove your account and its associated data.</p></div>
+            <a href="{{ url_for('profile', _anchor='danger-zone') }}" class="ui-action settings-danger" id="openDeleteAccountDialog">Delete account</a>
+        </div>
+        {% include 'account_delete_dialog.html' %}
+    </section>
+
+    {% elif settings_section == 'data' %}
+    <section class="settings-card" aria-labelledby="settings-data-title">
+        {{ header('Stored data', 'Counts for social media records saved in your workspace.', 'settings-data-title') }}
+        <dl class="settings-data-totals">
+            {% for key, label in [('records', 'Total records'), ('posts', 'Posts'), ('comments', 'Comments'), ('analysed', 'Analysed comments')] %}
+            <div><dt>{{ label }}</dt><dd data-settings-count="{{ key }}">{{ '{:,}'.format(settings_totals[key]) }}</dd></div>
+            {% endfor %}
+        </dl>
+        {% set pending = settings_totals.comments - settings_totals.analysed %}
+        {% if pending %}
+        <p class="settings-card-note">{{ '{:,}'.format(pending) }} {{ 'comment has' if pending == 1 else 'comments have' }} no completed sentiment result.</p>
+        {% endif %}
+    </section>
+    <section class="settings-card" aria-labelledby="settings-coverage-title">
+        {{ header('Business coverage', 'Saved activity for the main business and competitors.', 'settings-coverage-title') }}
+        {% if settings_coverage %}
+        <div class="settings-table-wrap" role="region" aria-label="Business coverage" tabindex="0">
+            <table class="settings-table">
+                <thead><tr><th scope="col">Business</th><th scope="col">Platforms</th><th scope="col">Posts</th><th scope="col">Comments</th><th scope="col">Analysed comments</th></tr></thead>
+                <tbody>
+                    {% for row in settings_coverage %}
+                    <tr>
+                        <th scope="row">{{ row.business }}<small>{{ row.role }}</small></th>
+                        <td>{{ row.platforms|sort|join(', ') or 'Unavailable' }}</td>
+                        {% for key in ('posts', 'comments', 'analysed') %}<td>{{ '{:,}'.format(row[key]) }}</td>{% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="settings-card-note">This workspace has no saved social media records.</p>
+        {% endif %}
+        <div class="settings-actions">
+            <a class="ui-action secondary-button" href="{{ url_for('data_collection', _anchor='saved-records') }}">Data Collection</a>
+            <a class="ui-action secondary-button" href="{{ url_for('competitor_benchmarking', _anchor='saved-records') }}">Competitor records</a>
+        </div>
+    </section>
+    <section class="settings-card" aria-labelledby="settings-export-title">
+        {{ header('Exports', 'Download your account information or open Reports to export analytics.', 'settings-export-title') }}
+        <div class="settings-actions">
+            <a class="ui-action secondary-button" href="{{ url_for('export_profile') }}">Export account data</a>
+            <a class="ui-action primary-button" href="{{ url_for('reports') }}">Open Reports</a>
+        </div>
+    </section>
+
+    {% elif settings_section == 'analysis' %}
+    <section class="settings-card" aria-labelledby="settings-analysis-title">
+        {{ header('Analysis preferences', 'Set the filters and export options you use most often.', 'settings-analysis-title') }}
+        <form method="post" action="{{ url_for('settings', section='analysis') }}" data-settings-preferences>
+            <input type="hidden" name="csrf_token" value="{{ settings_csrf_token }}">
+            {% set business_choices = [('', 'All businesses')] %}
+            {% for business in businesses %}{% set _ = business_choices.append((business, business|business_label)) %}{% endfor %}
+            <div class="settings-fields">
+                {{ select_field('default_business', 'Dashboard business', business_choices) }}
+                {{ select_field('dashboard_date_range', 'Dashboard date range', [('all', 'All time'), ('today', 'Today'), ('7', 'Last 7 days'), ('30', 'Last 30 days')]) }}
+                {{ select_field('default_sentiment', 'Dashboard sentiment', [('', 'All sentiments'), ('positive', 'Positive'), ('negative', 'Negative'), ('neutral', 'Neutral'), ('unanalysed', 'Not analysed')]) }}
+                {{ select_field('default_platform', 'Report platform', [('', 'All platforms'), ('facebook', 'Facebook'), ('instagram', 'Instagram'), ('tiktok', 'TikTok')]) }}
+                {{ select_field('report_export_format', 'Preferred report export', [('pdf', 'PDF'), ('csv', 'CSV')], 'Appears as the main export action after generating a report.') }}
+            </div>
+            {{ save_actions('Save analysis preferences') }}
+        </form>
+    </section>
+    <section class="settings-card settings-action-row" aria-labelledby="settings-reset-title">
+        <div><h2 id="settings-reset-title">Restore defaults</h2><p>Reset your appearance, notification and analysis preferences.</p></div>
+        <form method="post" action="{{ url_for('settings', section='analysis') }}" data-settings-reset>
+            <input type="hidden" name="csrf_token" value="{{ settings_csrf_token }}">
+            <button class="ui-action secondary-button" type="submit" name="action" value="reset">Reset all preferences</button>
+        </form>
+    </section>
+
+    {% elif settings_section == 'about' %}
+    <section class="settings-card" aria-labelledby="settings-about-title">
+        {{ header('SocialBench AI', 'AI-powered Cross-Platform Competitor Benchmarking.', 'settings-about-title') }}
+        <dl class="settings-facts settings-about">
+            <div><dt>Workspace purpose</dt><dd>Compare social media activity, engagement and customer sentiment.</dd></div>
+            <div><dt>Supported platforms</dt><dd>Facebook, Instagram and TikTok</dd></div>
+            <div><dt>Technology</dt><dd>Flask, SQLite and Chart.js with local sentiment models.</dd></div>
+        </dl>
+    </section>
+    {% endif %}
+</div>

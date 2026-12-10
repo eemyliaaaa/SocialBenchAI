@@ -1,0 +1,122 @@
+{% set options = report.filters %}
+<section class="reports-workspace" id="performance-reports" aria-labelledby="reports-title">
+    <header class="rp-header">
+        <h1 id="reports-title">Reports</h1>
+        <p>Generate, preview and export business performance and competitor benchmarking reports.</p>
+    </header>
+
+    <form id="report-config" class="rp-surface rp-config" method="post" action="{{ url_for('reports') }}" aria-labelledby="report-config-title">
+        <input type="hidden" name="csrf_token" value="{{ report_token }}">
+        <input type="hidden" name="sections_mode" value="custom">
+        <h2 id="report-config-title">Configure report</h2>
+        <fieldset class="rp-type">
+            <legend>Report type</legend>
+            <label class="rp-type-card">
+                <input type="radio" name="report_type" value="main" aria-labelledby="rp-main-title" aria-describedby="rp-main-description"{% if options.report_type == 'main' %} checked{% endif %}>
+                <span class="rp-type-icon"><i class="fa-solid fa-store" aria-hidden="true"></i></span>
+                <span class="rp-type-copy"><strong id="rp-main-title">Main Business Performance Report</strong>
+                    <small class="rp-type-business">{{ report.main_business }}</small>
+                    <small id="rp-main-description">Analyse social media performance, engagement and customer sentiment for the main business.</small>
+                </span>
+            </label>
+            <label class="rp-type-card rp-type-benchmark">
+                <input type="radio" name="report_type" value="benchmark" aria-labelledby="rp-benchmark-title" aria-describedby="rp-benchmark-description"{% if options.report_type == 'benchmark' %} checked{% endif %}>
+                <span class="rp-type-icon"><i class="fa-solid fa-code-compare" aria-hidden="true"></i></span>
+                <span class="rp-type-copy"><strong id="rp-benchmark-title">Competitor Benchmarking Report</strong>
+                    <small id="rp-benchmark-description">Compare {{ report.main_business }} with selected competitors across social media platforms.</small>
+                </span>
+            </label>
+        </fieldset>
+
+        <div class="rp-fields">
+            <label>Platform
+                <select name="platform">
+                    <option value="">All social platforms</option>
+                    {% for key in report.report_platforms %}
+                    <option value="{{ key }}"{% if options.platform == key %} selected{% endif %}>{{ report.platform_labels.get(key, 'Website archive') }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>Reporting period
+                <select name="range">
+                    {% for key, label in [('all', 'All publication dates'), ('today', 'Today'), ('7', 'Last 7 days'), ('30', 'Last 30 days'), ('90', 'Last 90 days'), ('custom', 'Custom dates')] %}
+                    <option value="{{ key }}"{% if options.range == key %} selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label data-report-date>Start date<input type="date" name="start" value="{{ report.date_inputs.start }}"></label>
+            <label data-report-date>End date<input type="date" name="end" value="{{ report.date_inputs.end }}"></label>
+        </div>
+        <fieldset class="rp-competitor-field" data-report-competitors>
+            <legend>Competitors</legend>
+            <div class="rp-competitor-options">
+                <label class="rp-selection"><span class="sr-only">Competitor selection</span>
+                    <select name="competitor_mode">
+                        <option value="all"{% if options.competitor_mode == 'all' %} selected{% endif %}>All registered competitors</option>
+                        <option value="selected"{% if options.competitor_mode == 'selected' %} selected{% endif %}>Selected competitors</option>
+                    </select>
+                </label>
+                <div class="rp-checks rp-competitors" data-report-choices>
+                    {% for name in report.competitors %}
+                    <label><input type="checkbox" name="competitor" value="{{ name }}"{% if name in options.competitor %} checked{% endif %}>{{ name|business_label }}</label>
+                    {% endfor %}
+                </div>
+            </div>
+        </fieldset>
+
+        <details class="rp-content-options"{% if report.show_sections|length != report.sections|length or not report.show_charts or report.include_ai %} open{% endif %}>
+            <summary><i class="fa-solid fa-sliders" aria-hidden="true"></i> Report sections <i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+            <fieldset>
+                <legend class="sr-only">Sections and features to include</legend>
+                <div class="rp-checks">
+                    {% for key, label in report.sections.items() %}
+                    <label><input type="checkbox" name="section" value="{{ key }}"{% if key in report.show_sections %} checked{% endif %}>{{ label }}</label>
+                    {% endfor %}
+                    <label><input type="checkbox" name="charts" value="1"{% if report.show_charts %} checked{% endif %}>Include charts</label>
+                    {% if report_ai_ready %}<label><input type="checkbox" name="ai" value="1"{% if report.include_ai %} checked{% endif %}>Include AI insights</label>{% endif %}
+                </div>
+            </fieldset>
+        </details>
+        {% if report_error %}<p class="rp-message rp-error" role="alert">{{ report_error }}</p>{% endif %}
+        <div class="rp-actions rp-config-actions">
+            <button class="rp-button rp-primary" type="submit"><i class="fa-solid fa-file-circle-check" aria-hidden="true"></i><span>Generate Report</span></button>
+            <a class="rp-button rp-plain" href="{{ url_for('reports') }}">Reset</a>
+            <span role="status" class="rp-status" data-report-status></span>
+        </div>
+    </form>
+
+    {% if generated %}
+    {% set action_options = dict(options, generated=report.generation_id) %}
+    <section class="rp-surface rp-summary" id="report-summary" aria-labelledby="report-summary-heading">
+        <header class="rp-summary-header">
+            <h2 id="report-summary-heading">{{ report.title }}</h2>
+            <span class="rp-summary-status" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Report generated</span>
+        </header>
+        <dl class="rp-summary-meta">
+            <div><dt>Report type</dt><dd>{{ 'Benchmarking' if options.report_type == 'benchmark' else 'Main business' }}</dd></div>
+            <div>
+                <dt>{{ 'Businesses' if report.scope|length != 1 else 'Business' }}</dt>
+                <dd>
+                    {% if report.scope|length > 2 %}
+                    <details class="rp-summary-businesses">
+                        <summary>{{ report.scope[:2]|join(', ') }} <span>+{{ report.scope|length - 2 }} more</span></summary>
+                        <ul>{% for business in report.scope[2:] %}<li>{{ business }}</li>{% endfor %}</ul>
+                    </details>
+                    {% else %}{{ report.scope|join(', ') }}{% endif %}
+                </dd>
+            </div>
+            <div><dt>Reporting period</dt><dd>{{ report.period }}</dd></div>
+            <div><dt>Platforms</dt><dd>{{ report.platform_label }}</dd></div>
+            <div><dt>Records included</dt><dd>{{ '{:,}'.format(report.totals.records) }}</dd></div>
+            <div><dt>Generated on</dt><dd><time datetime="{{ report.generated }}" data-user-date="{{ report.generated }}">{{ report.generated }}</time></dd></div>
+        </dl>
+        <nav class="rp-actions rp-summary-actions" aria-label="Report actions">
+            <a class="rp-button rp-secondary" href="{{ url_for('print_report', **action_options) }}" target="_blank" rel="noopener"><i class="fa-solid fa-eye" aria-hidden="true"></i> Preview Report</a>
+            <a class="rp-button rp-secondary" href="{{ url_for('print_report', print=1, **action_options) }}" target="_blank" rel="noopener"><i class="fa-solid fa-print" aria-hidden="true"></i> Print Report</a>
+            {% set prefer_csv = user_preferences.report_export_format == 'csv' %}
+            <a class="rp-button {{ 'rp-secondary' if prefer_csv else 'rp-primary' }}" href="{{ url_for('export_report_pdf', **action_options) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Save as PDF</a>
+            <a class="rp-button {{ 'rp-primary' if prefer_csv else 'rp-plain' }}" href="{{ url_for('export_report_csv', **action_options) }}">Export CSV</a>
+        </nav>
+    </section>
+    {% endif %}
+</section>

@@ -64,11 +64,47 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 document.addEventListener("DOMContentLoaded", () => {
+    if (document.querySelector(".profile-settings")) {
+        const openLinkedSetting = () => {
+            const setting = document.getElementById(location.hash.slice(1));
+            if (setting?.matches("details.profile-setting")) setting.open = true;
+        };
+        openLinkedSetting();
+        window.addEventListener("hashchange", openLinkedSetting);
+    }
+
     const editor = document.getElementById("profileEditDialog");
     const editLink = document.querySelector("[data-profile-edit]");
     if (editor?.showModal && editLink) {
         const form = editor.querySelector("form");
         const standalone = editor.hasAttribute("data-open-on-load");
+        const photo = form.elements.avatar_image;
+        const removePhoto = form.elements.remove_avatar;
+        const preview = form.querySelector("[data-profile-photo-preview]");
+        const initials = form.querySelector("[data-profile-photo-initials]");
+        const savedPhoto = preview.getAttribute("src");
+        let temporaryPhoto = null;
+
+        function refreshPhotoPreview() {
+            if (temporaryPhoto) URL.revokeObjectURL(temporaryPhoto);
+            const file = photo.files[0];
+            temporaryPhoto = file && ["image/jpeg", "image/png", "image/webp"].includes(file.type)
+                ? URL.createObjectURL(file) : null;
+            const source = temporaryPhoto || (!removePhoto?.checked && savedPhoto);
+            if (source) preview.src = source;
+            else preview.removeAttribute("src");
+            preview.hidden = !source;
+            initials.hidden = Boolean(source);
+        }
+
+        photo.addEventListener("change", () => {
+            if (removePhoto && photo.files.length) removePhoto.checked = false;
+            refreshPhotoPreview();
+        });
+        removePhoto?.addEventListener("change", () => {
+            if (removePhoto.checked) photo.value = "";
+            refreshPhotoPreview();
+        });
 
         if (standalone) {
             editor.removeAttribute("open");
@@ -87,11 +123,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
         editor.addEventListener("close", () => {
             form.reset();
+            refreshPhotoPreview();
             editLink.focus({ preventScroll: true });
         });
     }
 
-    const passwordForm = document.querySelector("[data-account-password]");
+});
+
+function initializeAccountPassword(root) {
+    const passwordForm = root.querySelector("[data-account-password]");
     if (!passwordForm) return;
 
     const newPassword = passwordForm.elements.new_password;
@@ -100,16 +140,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function checkPassword() {
         const value = newPassword.value;
-        const requirements = [
-            Array.from(value).length >= 8,
-            /\p{Ll}/u.test(value) && /\p{Lu}/u.test(value),
-            /\p{Nd}/u.test(value),
-            /[^\p{L}\p{N}]/u.test(value),
-        ];
-        const met = requirements.filter(Boolean).length;
-        progress.hidden = !value;
-        progress.querySelector("progress").value = met;
-        progress.querySelector("span").textContent = met === 4 ? "All requirements met" : `${met} of 4 requirements met`;
+        if (progress) {
+            const requirements = [
+                Array.from(value).length >= 8,
+                /\p{Ll}/u.test(value) && /\p{Lu}/u.test(value),
+                /\p{Nd}/u.test(value),
+                /[^\p{L}\p{N}]/u.test(value),
+            ];
+            const met = requirements.filter(Boolean).length;
+            progress.hidden = !value;
+            progress.querySelector("progress").value = met;
+            progress.querySelector("span").textContent = met === 4 ? "All requirements met" : `${met} of 4 requirements met`;
+        }
         confirmation.setCustomValidity(
             confirmation.value && confirmation.value !== value ? "The new passwords do not match." : ""
         );
@@ -130,7 +172,9 @@ document.addEventListener("DOMContentLoaded", () => {
             button.setAttribute("aria-label", `${show ? "Hide" : "Show"} ${label}`);
         });
     });
-});
+}
+document.addEventListener("DOMContentLoaded", () => initializeAccountPassword(document));
+document.addEventListener("socialbench:settings-panel", (event) => initializeAccountPassword(event.detail));
 
 document.addEventListener("DOMContentLoaded", () => {
     const shell = document.getElementById("workspaceShell");
@@ -150,7 +194,10 @@ document.addEventListener("DOMContentLoaded", () => {
             collapseButton.setAttribute("aria-expanded", String(!nextCompact));
             collapseButton.setAttribute("aria-label", nextCompact ? "Expand sidebar" : "Collapse sidebar");
             try {
-                sessionStorage.setItem("socialbench-sidebar", nextCompact ? "compact" : "expanded");
+                const { sidebarDensity, sidebarUser } = document.documentElement.dataset;
+                sessionStorage.setItem("socialbench-sidebar-override", JSON.stringify({
+                    density: sidebarDensity, user: sidebarUser, compact: nextCompact,
+                }));
             } catch (_) {}
         });
     }
