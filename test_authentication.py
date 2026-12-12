@@ -35,12 +35,15 @@ class AuthenticationTests(unittest.TestCase):
         self.assertIn(b'id="signinForm"', signin.data)
         self.assertIn(b'href="/login?mode=signup"', signin.data)
         self.assertNotIn(b'id="signupForm"', signin.data)
-        self.assertIn(b'id="signupForm"', self.client.get("/login?mode=signup").data)
+        signup = self.client.get("/login?mode=signup")
+        self.assertIn(b'id="signupForm"', signup.data)
+        self.assertIn(b'name="confirm_password"', signup.data)
 
         for fields, message in (
             ({"name": "X"}, b"Enter a name between 2 and 100 characters."),
             ({"email": "bad-email"}, b"Please enter a valid email address."),
             ({"password": "short"}, b"Your password must contain at least 8 characters."),
+            ({"confirm_password": "OtherPassword456!"}, b"The passwords do not match."),
         ):
             with self.subTest(fields=fields):
                 response = self.register(**fields)
@@ -49,7 +52,7 @@ class AuthenticationTests(unittest.TestCase):
                 self.assertIn(message, signup.data)
                 self.assertIn(b'id="signupForm"', signup.data)
                 self.assertNotIn(self.password.encode(), signup.data)
-        self.assertEqual(self.register().location, "/dashboard")
+        self.assertEqual(self.register(confirm_password=self.password).location, "/dashboard")
         with self.client.session_transaction() as session:
             self.assertEqual(session["user_email"], self.email)
         self.client.post("/logout")

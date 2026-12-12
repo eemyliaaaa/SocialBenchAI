@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 142" fill="none">
+  <defs>
+    <linearGradient id="wing" x1="24" y1="21" x2="194" y2="103" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C2D5FF"/><stop offset=".48" stop-color="#818FEB"/><stop offset="1" stop-color="#BC8BDA"/>
+    </linearGradient>
+    <linearGradient id="moon" x1="64" y1="88" x2="148" y2="129" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9CB8FA"/><stop offset="1" stop-color="#DB9FD2"/>
+    </linearGradient>
+  </defs>
+  <path d="M112 7c-17 28-65 11-94 51 24-8 37 18 67 14 16-2 24 6 27 19 3-13 11-21 27-19 30 4 43-22 67-14-29-40-77-23-94-51Z" fill="url(#wing)" stroke="#F7F2FF" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M61 88c15 17 35 19 51 5 16 14 36 12 51-5-10 26-27 43-51 43S71 114 61 88Z" fill="url(#moon)" stroke="#F7F2FF" stroke-width="2.2" stroke-linejoin="round"/>
+  <g stroke="#F8F3FF" stroke-opacity=".87" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M31 53c25-18 49-9 64-18m-55 20c22-5 38 14 57 7m96-9c-25-18-49-9-64-18m55 20c-22-5-38 14-57 7M112 12v115M76 107q36 27 72 0"/>
+    <path d="M72 50c7-8 16-5 19 1-5 5-14 8-19-1Zm80 0c-7-8-16-5-19 1 5 5 14 8 19-1Z" fill="#675CB6"/>
+    <path d="m112 106 7 7-7 7-7-7 7-7Z" fill="#9950B5"/>
+  </g>
+  <path d="M112 40c6-15 16-6 12 1 13-2 13 10 4 13 8 7 1 16-7 10-3 13-15 9-15 1-10 4-16-6-7-12-8-8 2-16 13-13Z" fill="#F4BDDF" stroke="#FFECF6" stroke-width="1.4"/>
+  <circle cx="112" cy="54" r="4" fill="#9950B5"/>
+  <path d="m49 41 4 4-4 4-4-4Zm126 0 4 4-4 4-4-4Z" fill="#FFF" fill-opacity=".75"/>
+  <path d="M31 60c-4 11 4 15-4 24m166-24c4 11-4 15 4 24m-85 47v8" stroke="#E9BDE7" stroke-width="1.6" stroke-linecap="round"/>
+  <circle cx="27" cy="85" r="2.2" fill="#E956A0"/><circle cx="197" cy="85" r="2.2" fill="#E956A0"/>
+</svg>

@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-{% from 'brand.html' import brand_mark %}
 {% from 'workspace_navigation.html' import workspace_header, workspace_sidebar with context %}
+{% from 'empty_state.html' import empty_state %}
+{% from 'illustration.html' import illustration %}
 <html lang="en" data-sidebar-density="{{ user_preferences.sidebar_density }}" data-sidebar-user="{{ session.user_id }}">
 <head>
     <meta charset="UTF-8">
@@ -28,19 +29,20 @@
     </script>
     <script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
     {% if active_page == 'dashboard' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard-trend.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard-trend.css', v='shared-palette') }}">
     <script src="{{ url_for('static', filename='js/dashboard-trend.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/engagement-calendar.js') }}" defer></script>
     {% endif %}
     {% if active_page == 'reports' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css', v='shared-palette') }}">
     <script src="{{ url_for('static', filename='js/reports.js') }}" defer></script>
     {% endif %}
     {% if active_page == 'competitors' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/benchmark.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/benchmark.css', v='shared-palette') }}">
     <script src="{{ url_for('static', filename='js/benchmark.js') }}" defer></script>
     {% endif %}
     {% if active_page == 'sentiment' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/sentiment.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/sentiment.css', v='shared-palette') }}">
     <script src="{{ url_for('static', filename='js/sentiment.js') }}" defer></script>
     {% endif %}
     {% if active_page == 'settings' %}
@@ -49,6 +51,13 @@
     {% endif %}
     {% if active_page == 'profile' %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+    {% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v='shared-palette') }}" media="screen">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace-sidebar.css', v='centered-icons') }}" media="screen">
+    <script src="{{ url_for('static', filename='js/workspace-navigation.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/illustrations.css') }}" media="screen">
+    {% if active_page == 'dashboard' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='shared-palette') }}" media="screen">
     {% endif %}
     <script>
     const chartTheme = (() => {
@@ -64,11 +73,19 @@
             for (const key of ["titleFont", "bodyFont", "footerFont"]) {
                 tooltip[key] = { weight: tooltipWeight };
             }
+            Object.assign(tooltip, {
+                padding: 10, cornerRadius: 9, caretPadding: 7, boxPadding: 3,
+                backgroundColor: palette.paper, titleColor: palette.text, bodyColor: palette.text,
+                footerColor: palette.text, borderColor: palette.border, borderWidth: 1
+            });
             Chart.defaults.color = palette.text;
             Chart.defaults.borderColor = palette.border;
             window.addEventListener("load", () => {
                 document.fonts.ready.then(() => {
-                    document.querySelectorAll("canvas").forEach(canvas => Chart.getChart(canvas)?.update("none"));
+                    document.querySelectorAll("canvas").forEach(canvas => {
+                        const chart = Chart.getChart(canvas);
+                        if (chart && !Chart.animator.running(chart)) chart.update("none");
+                    });
                 });
             }, { once: true });
         }
@@ -94,8 +111,10 @@
         {{ workspace_header() }}
     <main class="dashboard-main" id="main-content">
 
-        <p class="dashboard-search-status" id="dashboardSearchStatus"
-           role="status" aria-live="polite" hidden></p>
+        <div class="dashboard-search-status" id="dashboardSearchStatus" hidden>
+            {{ empty_state('kl-city-empty' if active_page == 'dashboard' else 'search', 'No matching sections found', 'Try another phrase or clear the search.') }}
+        </div>
+        <span class="sr-only" id="dashboardSearchAnnouncement" role="status"></span>
 
         {% if active_page not in ['collection', 'settings', 'profile'] %}
             {% with messages = get_flashed_messages(with_categories=true) %}
@@ -118,7 +137,7 @@
             <div class="section-heading dashboard-heading overview-heading">
                 <div>
                     <h1>Dashboard</h1>
-                    <p class="section-description">Monitor social media performance, customer sentiment, and competitor benchmarking across platforms.</p>
+                    <p class="section-description">Monitor business performance, customer sentiment and competitor activity.</p>
                 </div>
                 <div class="overview-heading-actions">
                     <div class="overview-record-count" title="Latest collection or saved timestamp in this filter scope">
@@ -126,8 +145,16 @@
                         {% if latest_update %}<time datetime="{{ latest_update }}" data-user-datetime="{{ latest_update }}">{{ latest_update }}</time>
                         {% else %}<strong>No timestamp</strong>{% endif %}
                     </div>
-                    <div class="overview-record-count"><span>Total records</span><strong>{{ "{:,}".format(total_records) }}</strong></div>
+                    <div class="overview-record-count" title="Saved rows, including separate snapshots of the same post"><span>Total records</span><strong>{{ "{:,}".format(total_records) }}</strong></div>
                     <a class="ui-action primary-button overview-add-records" href="{{ url_for('data_collection', _anchor='manual-collection') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add records</a>
+                </div>
+            </div>
+
+            {% set first_name = (session.get('user_name') or '').split()|first %}
+            <div class="dashboard-welcome">
+                <p><strong>{{ 'Welcome, ' ~ first_name if first_name else 'Welcome to SocialBench AI' }}</strong></p>
+                <div class="dashboard-welcome-art" aria-hidden="true">
+                    {{ illustration('wau', 224, 142) }}
                 </div>
             </div>
 
@@ -140,6 +167,7 @@
                             <option value="today" {% if dashboard_filters.range == 'today' %}selected{% endif %}>Today</option>
                             <option value="7" {% if dashboard_filters.range == '7' %}selected{% endif %}>Last 7 days</option>
                             <option value="30" {% if dashboard_filters.range == '30' %}selected{% endif %}>Last 30 days</option>
+                            <option value="90" {% if dashboard_filters.range == '90' %}selected{% endif %}>Last 90 days</option>
                             <option value="month" {% if dashboard_filters.range == 'month' %}selected{% endif %}>This month</option>
                             <option value="custom" {% if dashboard_filters.range == 'custom' %}selected{% endif %}>Custom range</option>
                         </select>
@@ -176,15 +204,6 @@
                         </select>
                     </label>
 
-                    <label class="overview-filter-control" for="dashboardPeriod" title="Trend date labels">
-                        <span class="sr-only">Trend date labels</span><i class="fa-solid fa-chart-line" aria-hidden="true"></i>
-                        <select id="dashboardPeriod" name="period">
-                            <option value="day" {% if dashboard_filters.period == 'day' %}selected{% endif %}>Daily</option>
-                            <option value="week" {% if dashboard_filters.period == 'week' %}selected{% endif %}>Weekly</option>
-                            <option value="month" {% if dashboard_filters.period == 'month' %}selected{% endif %}>Monthly</option>
-                        </select>
-                    </label>
-
                 <input type="hidden" id="dateFrom" name="start" value="{{ dashboard_filters.start }}">
                 <input type="hidden" id="dateTo" name="end" value="{{ dashboard_filters.end }}">
                 <button type="button" class="ui-action overview-date-button" id="customDateTrigger"
@@ -193,7 +212,7 @@
                     <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
                     <span>{{ 'Edit dates' if dashboard_filters.range == 'custom' else 'Custom dates' }}</span>
                 </button>
-                <a href="{{ url_for('dashboard', range='all', tz=dashboard_filters.tz) }}" class="overview-filter-reset">Reset filters</a>
+                <a href="{{ url_for('dashboard', range='all', business='', platform='', sentiment='', tz=dashboard_filters.tz) }}" class="overview-filter-reset">Reset filters</a>
                 <button type="submit" class="ui-action primary-button overview-filter-apply" data-submit-label="Applying filters…">
                     <i class="fa-solid fa-filter" aria-hidden="true"></i><span data-action-label>Apply filters</span>
                 </button>
@@ -217,6 +236,7 @@
                         <button type="button" data-preset="today" aria-pressed="false">Today</button>
                         <button type="button" data-preset="7" aria-pressed="false">Last 7 days</button>
                         <button type="button" data-preset="30" aria-pressed="false">Last 30 days</button>
+                        <button type="button" data-preset="90" aria-pressed="false">Last 90 days</button>
                         <button type="button" data-preset="month" aria-pressed="false">This month</button>
                     </div>
                     <div class="custom-calendar-weekdays" aria-hidden="true">
@@ -233,11 +253,11 @@
                 </footer>
             </dialog>
 
-            {% macro overview_kpi(label, value, icon, tone='brand', description='', change_key='', link='', record_links=none) %}
-            <article class="dashboard-kpi overview-kpi" data-tone="{{ tone }}">
+            {% macro overview_kpi(label, value, icon, tone='brand', description='', change_key='', link='', record_links=none, percent=false, method='') %}
+            <article class="dashboard-kpi overview-kpi" data-tone="{{ tone }}"{% if value is not none %} data-kpi="{{ change_key }}" data-value="{{ value }}"{% if percent %} data-format="percent"{% endif %}{% endif %}{% if method %} title="{{ method }}"{% endif %}>
                 <span class="overview-kpi-icon" aria-hidden="true"><i class="fa-solid {{ icon }}"></i></span>
                 <span class="dashboard-kpi-label">{{ label }}</span>
-                <strong>{{ "{:,}".format(value) }}</strong>
+                <strong{% if value is none %} class="overview-kpi-unavailable"{% endif %}>{{ 'Not available' if value is none else ('%.1f%%'|format(value) if percent else "{:,}".format(value)) }}</strong>
                 {% if link %}<a class="overview-kpi-link" href="{{ link }}" aria-label="Open {{ label|lower }}"></a>{% endif %}
                 {% if description %}<small>{{ description }}</small>{% endif %}
                 {% if record_links %}
@@ -248,11 +268,13 @@
                 <small class="overview-kpi-change" title="{{ 'Change in ' ~ change.unit ~ ' compared with ' if change.unit else 'Compared with ' }}{{ prior_period }}" data-direction="{{ 'up' if change.value > 0 else 'down' if change.value < 0 else 'flat' }}">
                     {{ change.label }} vs prior period
                 </small>
+                {% else %}
+                <small class="overview-kpi-change" title="No comparable previous-period data" aria-label="Previous-period comparison unavailable">—</small>
                 {% endif %}
             </article>
             {% endmacro %}
             <div class="dashboard-kpi-grid overview-kpis" aria-label="Filtered dashboard metrics">
-                {% macro record_kpi(label, value, icon, description, key, kind) %}
+                {% macro record_kpi(label, value, icon, description, key, kind, method) %}
                     {% set main_url = url_for('data_collection', kind=kind, platform=dashboard_filters.platform,
                         published_from=dashboard_filters.start, published_to=dashboard_filters.end,
                         sentiment=dashboard_filters.sentiment, _anchor='saved-records') %}
@@ -261,94 +283,105 @@
                         record_published_to=dashboard_filters.end, record_sentiment=dashboard_filters.sentiment, _anchor='saved-records') %}
                     {% if dashboard_filters.business %}
                         {{ overview_kpi(label, value, icon, 'brand', description, key,
-                            main_url if dashboard_filters.business == main_business else competitor_url) }}
+                            main_url if dashboard_filters.business == main_business else competitor_url, method=method) }}
                     {% else %}
                         {{ overview_kpi(label, value, icon, 'brand', description, key,
-                            record_links=[('Main business', main_url), ('Competitors', competitor_url)]) }}
+                            method=method, record_links=[('Main business', main_url), ('Competitors', competitor_url)]) }}
                     {% endif %}
                 {% endmacro %}
-                {{ record_kpi('Total posts collected', total_posts_collected, 'fa-layer-group', 'Posts in the current view', 'posts', 'post') }}
-                {{ record_kpi('Total comments', total_comments, 'fa-comments', 'Saved customer comments', 'comments', 'comment') }}
-                {{ overview_kpi('Total competitors', total_competitors, 'fa-store', 'brand', 'Competitors with matching records', 'competitors') }}
-                {% for key, label, icon in [('positive', 'Positive sentiment', 'fa-face-smile'), ('negative', 'Negative sentiment', 'fa-face-frown'), ('neutral', 'Neutral sentiment', 'fa-face-meh')] %}
-                    {% set description = ('%.1f'|format(sentiment_percentages[key])) ~ '% of analysed items' if sentiment_total else 'No analysed items' %}
-                    {% set negative_link = url_for('sentiment_analysis', business=dashboard_filters.business, platform=dashboard_filters.platform,
-                        start=dashboard_filters.start, end=dashboard_filters.end, kind='comment', sentiment='negative', _anchor='sentimentResultTable')
-                        if key == 'negative' and sentiment_counts[key] else '' %}
-                    {{ overview_kpi(label, sentiment_counts[key], icon, key, description, key, negative_link) }}
-                {% endfor %}
+                {{ record_kpi('Total posts collected', total_posts_collected, 'fa-layer-group', 'Posts in the current view', 'posts', 'post',
+                    'Unique saved posts. Multiple saved snapshots of the same post count once.') }}
+                {{ record_kpi('Total comments', total_comments, 'fa-comments', 'Saved customer comments', 'comments', 'comment',
+                    'Saved comment records, including comments awaiting sentiment analysis.') }}
+                {{ overview_kpi('Total interactions', total_interactions, 'fa-arrow-trend-up', 'brand',
+                    'Partial records · likes, shares & comments' if interactions_partial else 'Recorded likes, shares & comments', 'interactions',
+                    method='Recorded post likes and shares plus post comment totals. Saved comments count only when they are not covered by a recorded post total.') }}
+                {{ overview_kpi('Analysed comments', sentiment_total, 'fa-comment-dots', 'neutral',
+                    'Successfully classified comments', 'analysed_comments',
+                    method='Saved comments classified as positive, negative or neutral. Pending comments and post captions are excluded.') }}
+                {{ overview_kpi('Positive sentiment', sentiment_percentages.positive if sentiment_total else none, 'fa-face-smile', 'positive',
+                    'Share of analysed comments', 'positive_share', percent=true,
+                    method='Positive comments divided by all classified comments in this view.') }}
             </div>
 
                 <div class="overview-analysis-grid{% if not has_dashboard_data %} sot-only{% endif %}" aria-label="Performance charts and ranked content">
                 {% include "dashboard_sentiment_trend.html" %}
                 {% if has_dashboard_data %}
-                <article class="dashboard-panel overview-distribution-panel" aria-labelledby="overview-distribution-title">
-                    <div class="dashboard-panel-heading">
-                        <div><h2 id="overview-distribution-title">Sentiment distribution</h2><p>Share of analysed items</p></div>
-                    </div>
-                    {% if sentiment_total %}
-                    <div class="sb-distribution-summary">
-                        <strong id="sentiment-total-count">{{ '{:,}'.format(sentiment_total) }}</strong><span>Analysed items</span>
-                    </div>
-                    <div class="sb-sentiment-stack" id="sentimentDistributionChart" role="group" aria-label="Sentiment shares" data-values='{{ sentiment_counts|tojson }}'>
-                        {% for key in ('positive', 'negative', 'neutral') if sentiment_counts[key] %}
-                        <span class="sb-segment sb-{{ key }}" style="flex: {{ sentiment_counts[key] }}" tabindex="0"
-                            title="{{ key|title }} · {{ '{:,}'.format(sentiment_counts[key]) }} ({{ '%.1f'|format(sentiment_percentages[key]) }}%)"
-                            aria-label="{{ key|title }} · {{ '{:,}'.format(sentiment_counts[key]) }} ({{ '%.1f'|format(sentiment_percentages[key]) }}%)"></span>
-                        {% endfor %}
-                    </div>
-                    {% else %}<p class="overview-inline-empty">No sentiment results in this view.</p>{% endif %}
-                    <ul class="overview-donut-legend">
-                        {% for key in ('positive', 'negative', 'neutral') %}
-                        <li data-tone="{{ key }}">
-                            <span class="overview-legend-dot" aria-hidden="true"></span><span>{{ key|title }}</span>
-                            <strong><span id="sentiment-{{ key }}-count">{{ sentiment_counts[key] }}</span><small id="sentiment-{{ key }}-percentage">{{ "%.1f"|format(sentiment_percentages[key]) }}%</small></strong>
-                        </li>
-                        {% endfor %}
-                    </ul>
-                </article>
+                <div class="overview-summary-column">
+                    <article class="dashboard-panel overview-distribution-panel" aria-labelledby="overview-distribution-title">
+                        <div class="dashboard-panel-heading">
+                            <div><h2 id="overview-distribution-title">Sentiment distribution</h2><p>Share of classified comments</p></div>
+                        </div>
+                        {% if sentiment_total %}
+                        <div class="overview-donut" data-motion-chart>
+                            <canvas id="sentimentDistributionChart" role="img" aria-label="Sentiment distribution for analysed comments" aria-describedby="overview-distribution-legend"
+                                    data-values='{{ sentiment_counts|tojson }}'></canvas>
+                            <div class="overview-donut-total" aria-hidden="true"><strong id="sentiment-total-count">{{ '{:,}'.format(sentiment_total) }}</strong><span>Analysed comments</span></div>
+                        </div>
+                        <ul id="overview-distribution-legend" class="overview-donut-legend">
+                            {% for key in ('positive', 'negative', 'neutral') %}
+                            <li data-tone="{{ key }}">
+                                <span class="overview-legend-dot" aria-hidden="true"></span>
+                                <a href="{{ url_for('sentiment_analysis', business=dashboard_filters.business, platform=dashboard_filters.platform, start=dashboard_filters.start, end=dashboard_filters.end, kind='comment', sentiment=key, _anchor='sentimentResultTable') }}">{{ key|title }}</a>
+                                <strong><span id="sentiment-{{ key }}-count">{{ sentiment_counts[key] }}</span><small id="sentiment-{{ key }}-percentage">{{ "%.1f"|format(sentiment_percentages[key]) }}%</small></strong>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                        {% else %}<p class="overview-chart-empty">No classified comments match this view. Analyse saved comments to see the breakdown.</p>{% endif %}
+                    </article>
+
+
+                </div>
 
                 <article class="dashboard-panel overview-platform-panel" aria-labelledby="overview-platform-title">
                     <div class="dashboard-panel-heading">
-                        <div><h2 id="overview-platform-title">Platform comparison</h2><p>Record counts and available engagement metrics</p></div>
+                        <div><h2 id="overview-platform-title">Platform Performance</h2><p>Compare recorded metrics across Facebook, Instagram and TikTok</p></div>
                         <label class="dashboard-chart-select" for="platformMetricSelect">
                             <span class="sr-only">Platform metric</span>
                             <select id="platformMetricSelect">
                                 <option value="posts_comments">Posts and comments</option>
                                 <option value="posts">Posts</option>
-                                <option value="comments">Comments</option>
+                                <option value="comments">Comments on posts</option>
                                 <option value="likes">Likes</option>
                                 <option value="shares">Shares</option>
                                 <option value="views">Views</option>
-                                <option value="interactions">Recorded interactions</option>
                             </select>
                         </label>
                     </div>
-                    <div class="dashboard-chart-frame overview-chart-frame">
+                    <div class="dashboard-chart-frame overview-chart-frame" data-motion-chart>
                         <canvas id="platformPerformanceChart" role="img" aria-label="Social media platform comparison"
                             data-values='{{ platform_performance|tojson }}'></canvas>
-                        <p class="dashboard-chart-empty" id="platformMetricUnavailable" role="status" hidden>This metric is not recorded in the matching data.</p>
                     </div>
+                    <p class="sb-chart-note" id="platformMetricUnavailable" role="status" hidden>This metric is not recorded in the matching data.</p>
+                    <p class="sb-chart-note" id="platformMetricCoverage"></p>
+                    <nav class="overview-platform-links" aria-label="Filter dashboard by platform">
+                        {% for key in dashboard_platforms %}
+                        <a href="{{ url_for('dashboard', **dict(dashboard_filters, platform=key)) }}"{% if dashboard_filters.platform == key %} aria-current="true"{% endif %}>{{ platform_labels[key] }}</a>
+                        {% endfor %}
+                    </nav>
                 </article>
 
-                <article class="dashboard-panel overview-engagement-panel" aria-labelledby="overview-engagement-title">
-                    <div class="dashboard-panel-heading">
-                        <div><h2 id="overview-engagement-title">Engagement over time</h2><p>Recorded likes and shares by publication date</p></div>
-                    </div>
-                    {% if engagement_timeline %}
-                    <div class="dashboard-chart-frame overview-chart-frame">
-                        <canvas id="dashboardEngagementTimeline" role="img" aria-label="Recorded interactions by publication date"
-                            data-values='{{ engagement_timeline|tojson }}' data-period="{{ dashboard_filters.period }}"></canvas>
-                    </div>
-                    <p class="sb-chart-note">Includes posts and comments with a publication date and at least one recorded metric.</p>
-                    {% else %}
-                    <p class="overview-inline-empty">No dated records with likes or shares match these filters.</p>
-                    {% endif %}
-                </article>
+                {% include "dashboard_engagement_calendar.html" %}
+
+                {% include "dashboard_performance.html" %}
 
                 <article class="dashboard-panel overview-content-panel" aria-labelledby="overview-content-title">
                     <div class="dashboard-panel-heading">
-                        <div><h2 id="overview-content-title">Top performing posts</h2><p>Recorded likes and shares. The line shows each post’s total relative to the highest shown.</p></div>
+                        <div><h2 id="overview-content-title">Top Performing Posts</h2><p>{{ ranking_basis }} · {{ ranked_posts }} eligible posts</p></div>
+                        {% set records_filters = dict(platform=dashboard_filters.platform, published_from=dashboard_filters.start,
+                            published_to=dashboard_filters.end, sentiment=dashboard_filters.sentiment, _anchor='saved-records') %}
+                        {% set main_posts_url = url_for('data_collection', kind='post', **records_filters) %}
+                        {% set competitor_posts_url = url_for('competitor_benchmarking', record_kind='post', record_business=dashboard_filters.business,
+                            record_platform=dashboard_filters.platform, record_published_from=dashboard_filters.start,
+                            record_published_to=dashboard_filters.end, record_sentiment=dashboard_filters.sentiment, _anchor='saved-records') %}
+                        {% if dashboard_filters.business %}
+                            <a class="ui-action secondary-button" href="{{ main_posts_url if dashboard_filters.business == main_business else competitor_posts_url }}">View all posts</a>
+                        {% else %}
+                            <details class="overview-post-links">
+                                <summary>View all posts</summary>
+                                <div><a href="{{ main_posts_url }}">Main business posts</a><a href="{{ competitor_posts_url }}">Competitor posts</a></div>
+                            </details>
+                        {% endif %}
                     </div>
                     {% if top_content %}
                     <div class="dashboard-table-wrap overview-content-wrap" tabindex="0" role="region" aria-label="Top performing posts table">
@@ -358,15 +391,17 @@
                                     <th scope="col">Content</th>
                                     <th scope="col" class="numeric-cell">Likes</th>
                                     <th scope="col" class="numeric-cell">Shares</th>
+                                    <th scope="col" class="numeric-cell">Comments</th>
                                     <th scope="col" class="numeric-cell" aria-sort="descending"><button type="button" class="dashboard-sort-button" id="sortTopContent">Interactions <i class="fa-solid fa-sort" aria-hidden="true"></i></button></th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {% for item in top_content %}
                                 <tr data-engagement="{{ item.engagement }}">
-                                    <td><strong class="overview-content-label" title="{{ item.post_info }}">{{ item.post_info|truncate(85, true) }}</strong><small>{{ item.platform }} · {{ item.business_name|business_label }}</small></td>
-                                    <td class="numeric-cell">{{ "{:,}".format(item.likes) if item.likes_available else '—' }}</td>
-                                    <td class="numeric-cell">{{ "{:,}".format(item.shares) if item.shares_available else '—' }}</td>
+                                    <td><strong class="overview-content-label" title="{{ item.post_info }}">{{ item.post_info|truncate(85, true) if item.post_info else 'Caption unavailable' }}</strong><small>{{ item.platform }} · {{ item.business_name|business_label }} · <time datetime="{{ item.date }}" data-user-date="{{ item.date }}">{{ item.date }}</time></small></td>
+                                    <td class="numeric-cell">{{ "{:,}".format(item.likes) }}</td>
+                                    <td class="numeric-cell">{{ "{:,}".format(item.shares) }}</td>
+                                    <td class="numeric-cell">{{ "{:,}".format(item.recorded_comments) if item.recorded_comments is not none else '—' }}</td>
                                     <td class="numeric-cell">
                                         <div class="sb-lollipop-value" title="{{ '{:,}'.format(item.engagement) }} recorded interactions">
                                             <span class="sb-lollipop" aria-hidden="true" style="--point: {{ 100 * item.engagement / top_content[0].engagement if top_content[0].engagement else 0 }}%"><i></i></span>
@@ -379,9 +414,22 @@
                         </table>
                     </div>
                     {% else %}
-                    <p class="overview-inline-empty">No posts with recorded interactions match these filters.</p>
+                    <p class="overview-inline-empty">No dated posts have both likes and shares recorded in this view.</p>
                     {% endif %}
                 </article>
+                <section class="overview-coverage dashboard-panel" aria-labelledby="overview-coverage-title">
+                    <div class="dashboard-panel-heading"><div><h2 id="overview-coverage-title">Platform data coverage</h2><p>Saved records in the current filter scope</p></div></div>
+                    <div class="overview-coverage-grid">
+                        {% for row in coverage %}
+                        <div class="overview-coverage-item"><a href="{{ url_for('dashboard', **dict(dashboard_filters, platform=row.key)) }}">{{ row.label }}</a><strong>{{ '{:,}'.format(row.posts + row.comments) }}</strong>
+                            <small>{{ '{:,}'.format(row.posts) }} posts · {{ '{:,}'.format(row.comments) }} comments</small></div>
+                        {% endfor %}
+                    </div>
+                    <p class="overview-coverage-note"><span>Total competitors</span> <strong>{{ total_competitors }}</strong></p>
+                    {% if dashboard_sources %}
+                    <p class="overview-coverage-note">Sources {% for source, count in dashboard_sources %}· {{ source }} {{ '{:,}'.format(count) }} {% endfor %}</p>
+                    {% endif %}
+                </section>
                 {% if has_competitor_sentiment or platform_sentiment|selectattr('total')|list|length > 1 %}
                 <details class="dashboard-panel sb-splits">
                     <summary>Sentiment by business and platform</summary>
@@ -412,26 +460,15 @@
                     </div>
                 </details>
                 {% endif %}
+                {% else %}
+                {% include "dashboard_engagement_calendar.html" %}
                 {% endif %}
             </div>
 
             {% if has_dashboard_data %}
-            <section class="overview-coverage dashboard-panel" aria-labelledby="overview-coverage-title">
-                <div class="dashboard-panel-heading"><div><h2 id="overview-coverage-title">Platform data coverage</h2><p>Saved records in the current filter scope</p></div></div>
-                <div class="overview-coverage-grid">
-                    {% for row in coverage %}
-                    <div class="overview-coverage-item"><span>{{ row.label }}</span><strong>{{ '{:,}'.format(row.posts + row.comments) }}</strong>
-                        <small>{{ '{:,}'.format(row.posts) }} posts · {{ '{:,}'.format(row.comments) }} comments</small></div>
-                    {% endfor %}
-                </div>
-                {% if dashboard_sources %}
-                <p class="overview-coverage-note">Sources {% for source, count in dashboard_sources %}· {{ source }} {{ '{:,}'.format(count) }} {% endfor %}</p>
-                {% endif %}
-            </section>
-
             <section class="overview-insights" aria-labelledby="overview-insights-title">
                 <div class="dashboard-panel-heading">
-                    <div><h2 id="overview-insights-title">AI-Powered Insights</h2><p>Sentiment model results and feedback themes from the current view</p></div>
+                    <div><h2 id="overview-insights-title">AI-Powered Insights</h2><p>Findings supported by the records in your current view</p></div>
                     {% if provider_ready %}
                     <form method="post" action="{{ url_for('dashboard', **dashboard_filters) }}#overview-insights-title">
                         <input type="hidden" name="insights_token" value="{{ insights_token }}">
@@ -446,23 +483,18 @@
                 <p class="overview-inline-empty">Local insights are available. An external summary provider has not been configured.</p>
                 {% endif %}
                 <div class="overview-insight-grid">
-                    <article class="dashboard-panel overview-insight">
-                        <span class="overview-kpi-icon" aria-hidden="true"><i class="fa-solid fa-chart-pie"></i></span>
-                        <div><h3>Sentiment mix</h3><strong>{{ '{:,}'.format(sentiment_total) }} analysed items</strong>
-                            {% if sentiment_total %}
-                            <p>{% for key in ('positive', 'negative', 'neutral') %}{{ '%.1f'|format(sentiment_percentages[key]) }}% {{ key }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
-                            {% endif %}
-                        </div>
-                    </article>
                     {% for insight in dashboard_insights %}
                     <article class="dashboard-panel overview-insight">
                         <span class="overview-kpi-icon" aria-hidden="true"><i class="fa-solid {{ insight.icon }}"></i></span>
                         <div><h3>{{ insight.title }}</h3><strong>{{ insight.value }}</strong><p>{{ insight.detail }}</p></div>
                     </article>
+                    {% else %}
+                    <p class="overview-chart-empty">No findings are available for this view. Try a wider publication range or analyse saved comments.</p>
                     {% endfor %}
                 </div>
-                <article class="dashboard-panel">
-                    <div class="dashboard-panel-heading"><div><h2>Recurring feedback themes</h2><p>Keyword matches in comments. A comment can mention several themes.</p></div></div>
+                <details class="dashboard-panel overview-evidence">
+                    <summary>Recurring feedback themes</summary>
+                    <p class="sb-chart-note">Keyword matches in saved comments. A comment can mention several themes.</p>
                     {% if feedback_themes %}
                     <ul class="overview-evidence-list">
                         {% for item in feedback_themes %}
@@ -470,7 +502,7 @@
                         {% endfor %}
                     </ul>
                     {% else %}<p class="overview-inline-empty">No theme matched at least two comments in this view.</p>{% endif %}
-                </article>
+                </details>
             </section>
 
             {% if sentiment_model_metrics %}
@@ -658,6 +690,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const search = $("dashboardSearch");
     const searchStatus = $("dashboardSearchStatus");
+    const searchAnnouncement = $("dashboardSearchAnnouncement");
+    const welcome = document.querySelector(".dashboard-welcome");
 
     if (search) {
         const searchableSelector =
@@ -674,6 +708,7 @@ document.addEventListener("DOMContentLoaded", () => {
         search.addEventListener("input", () => {
             const query = search.value.trim().toLowerCase();
             let matchCount = 0;
+            if (welcome) welcome.hidden = Boolean(query);
 
             searchableItems.forEach((element) => {
                 const isMatch = element.textContent.toLowerCase().includes(query);
@@ -682,10 +717,9 @@ document.addEventListener("DOMContentLoaded", () => {
             });
 
             if (searchStatus) {
-                searchStatus.hidden = !query || matchCount > 0;
-                searchStatus.textContent = query && matchCount === 0
-                    ? "No matching sections found. Try another phrase or clear the search."
-                    : "";
+                const noMatches = Boolean(query) && matchCount === 0;
+                searchStatus.hidden = !noMatches;
+                searchAnnouncement.textContent = noMatches ? "No matching sections found." : "";
             }
         });
     }
@@ -709,7 +743,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const dashboardChartOptions = {
         responsive: true,
         maintainAspectRatio: false,
-        animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 180 },
+        animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 620, easing: "easeOutCubic" },
         plugins: {
             legend: {
                 position: "bottom",
@@ -721,126 +755,85 @@ document.addEventListener("DOMContentLoaded", () => {
             y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: chartTheme.border } }
         }
     };
+    const counts = new Intl.NumberFormat();
+    const distributionCanvas = $("sentimentDistributionChart");
+    if (chartLibraryAvailable && distributionCanvas) {
+        const distribution = JSON.parse(distributionCanvas.dataset.values);
+        const total = Object.values(distribution).reduce((sum, value) => sum + value, 0);
+        const keys = ["positive", "negative", "neutral"];
+        new Chart(distributionCanvas, {
+            type: "doughnut",
+            data: {
+                labels: keys.map(displayLabel),
+                datasets: [{ data: keys.map(key => distribution[key]),
+                    backgroundColor: keys.map(key => sentimentColors[key]), borderWidth: 2, borderRadius: 3 }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, cutout: "76%",
+                animation: dashboardChartOptions.animation,
+                plugins: { legend: { display: false }, tooltip: { callbacks: {
+                    label: ({ label, raw }) => label + ": " + counts.format(raw) + " (" + (raw / total * 100).toFixed(1) + "%)"
+                } } }
+            }
+        });
+    }
+
     const platformCanvas = $("platformPerformanceChart");
     const platformMetricSelect = $("platformMetricSelect");
     const platformValues = JSON.parse(platformCanvas?.dataset.values || "[]");
     const platformMetricUnavailable = $("platformMetricUnavailable");
-    function platformMetricData(metric) {
-        const isCountMetric = metric === "posts" || metric === "comments";
-        const available = isCountMetric || platformValues.some(
-            (item) => item[`${metric}_available`]
-        );
-        if (platformMetricUnavailable) {
-            platformMetricUnavailable.hidden = available;
-        }
-        return platformValues.map((item) => {
-            if (isCountMetric) return item.has_records ? Number(item[metric]) : null;
-            return item[`${metric}_available`] ? Number(item[metric]) : null;
-        });
-    }
-    function platformChartDatasets(metric) {
-        if (metric === "posts_comments") {
-            if (platformMetricUnavailable) platformMetricUnavailable.hidden = true;
-            return [
-                {
-                    label: "Posts",
-                    data: platformMetricData("posts"),
-                    backgroundColor: chartTheme.blue,
-                    borderRadius: 4,
-                    maxBarThickness: 34
-                },
-                {
-                    label: "Comments",
-                    data: platformMetricData("comments"),
-                    backgroundColor: chartTheme.purple,
-                    borderRadius: 4,
-                    maxBarThickness: 34
-                }
-            ];
-        }
-        const colors = { likes: chartTheme.blue, shares: chartTheme.purple, views: chartTheme.sky };
-        return [{
-            label: metric[0].toUpperCase() + metric.slice(1),
-            data: platformMetricData(metric),
-            backgroundColor: colors[metric] || chartTheme.blue,
-            borderRadius: 4,
-            maxBarThickness: 42
-        }];
-    }
-    if (chartLibraryAvailable && platformCanvas) {
-        const metric = platformMetricSelect?.value || "posts_comments";
-        chartRegistry.platformPerformance = new Chart(platformCanvas, {
-            type: "bar",
-            data: {
-                labels: platformValues.map((item) => item.platform),
-                datasets: platformChartDatasets(metric)
-            },
-            options: {
-                ...dashboardChartOptions,
-                scales: {
-                    x: { ...dashboardChartOptions.scales.x, title: { display: true, text: "Platform" } },
-                    y: { ...dashboardChartOptions.scales.y, title: { display: true, text: "Records" } }
-                }
-            }
-        });
-    }
-    platformMetricSelect?.addEventListener("change", () => {
-        const chart = chartRegistry.platformPerformance;
-        if (!chart) return;
-        const metric = platformMetricSelect.value;
-        chart.data.datasets = platformChartDatasets(metric);
-        chart.options.scales.y.title.text = ["likes", "shares", "views", "interactions"].includes(metric)
-            ? "Recorded " + metric : "Records";
-        chart.update();
-    });
+    const platformMetricCoverage = $("platformMetricCoverage");
+    const platformColors = { facebook: chartTheme.blue, instagram: chartTheme.purple, tiktok: chartTheme.sky };
 
-    const engagementCanvas = $("dashboardEngagementTimeline");
-    if (chartLibraryAvailable && engagementCanvas) {
-        const rows = JSON.parse(engagementCanvas.dataset.values);
-        const day = 86400000;
-        const period = engagementCanvas.dataset.period;
-        const span = { day: 1, week: 7, month: 31 }[period];
-        const dates = rows.map(row => Date.parse(row.date) / day);
-        const first = dates[0];
-        const last = dates.at(-1);
-        const longRange = dates.at(-1) - dates[0] > 180;
-        const formatter = new Intl.DateTimeFormat(undefined, { month: "short", timeZone: "UTC",
-            ...(longRange ? { year: "2-digit" } : { day: "numeric" })
-        });
-        const counts = new Intl.NumberFormat();
-        new Chart(engagementCanvas, {
-            type: "line",
-            data: { datasets: [{
-                data: rows.map((row, index) => ({ x: dates[index], y: row.interactions })),
-                label: "Recorded interactions", spanGaps: span, fill: "origin",
-                borderColor: chartTheme.indigo, backgroundColor: chartTheme.indigo + "29",
-                borderWidth: 2, pointRadius: 2, pointHoverRadius: 5
-            }] },
+    function platformChartDatasets(metric) {
+        const grouped = metric === "posts_comments";
+        const matches = row => grouped ? row.has_records : row[metric] !== null;
+        platformMetricUnavailable.hidden = platformValues.some(matches);
+        platformMetricCoverage.textContent = grouped ? "Counts of saved posts and saved comments." :
+            platformValues.map(row => row.platform + ": " + (matches(row)
+                ? counts.format(row.coverage[metric] || 0) + "/" + counts.format(row.posts) + " posts measured"
+                : "unavailable")).join(" · ");
+        if (grouped) return [
+            { label: "Posts", data: platformValues.map(item => item.posts), backgroundColor: chartTheme.blue,
+                borderRadius: 4, maxBarThickness: 16 },
+            { label: "Saved comments", data: platformValues.map(item => item.saved_comments), backgroundColor: chartTheme.purple,
+                borderRadius: 4, maxBarThickness: 16 },
+        ];
+        return [{ label: platformMetricSelect.selectedOptions[0].textContent,
+            data: platformValues.map(item => item[metric]), backgroundColor: platformValues.map(item => platformColors[item.key]),
+            borderRadius: 4, maxBarThickness: 23 }];
+    }
+
+    if (chartLibraryAvailable && platformCanvas) {
+        const chart = new Chart(platformCanvas, {
+            type: "bar",
+            data: { labels: platformValues.map(item => item.platform), datasets: platformChartDatasets(platformMetricSelect.value) },
             options: {
-                ...dashboardChartOptions,
-                interaction: { mode: "nearest", axis: "x", intersect: false },
+                ...dashboardChartOptions, indexAxis: "y",
                 scales: {
-                    x: {
-                        ...dashboardChartOptions.scales.x, type: "linear",
-                        min: first === last ? first - 1 : first,
-                        max: first === last ? last + 1 : last,
-                        afterBuildTicks: axis => {
-                            if (first === last) axis.ticks = [{ value: first }];
-                        },
-                        ticks: { ...dashboardChartOptions.scales.x.ticks, maxTicksLimit: 6,
-                            callback: value => formatter.format(value * day) }
-                    },
-                    y: { ...dashboardChartOptions.scales.y, title: { display: true, text: "Interactions" } }
+                    x: { beginAtZero: true, grid: { color: chartTheme.border },
+                        ticks: { precision: 0, maxTicksLimit: 5 } },
+                    y: { grid: { display: false }, ticks: { autoSkip: false } }
                 },
-                plugins: { legend: { display: false }, tooltip: { callbacks: {
-                    title: items => rows[items[0].dataIndex].date,
-                    label: item => counts.format(item.raw.y) + " recorded likes and shares",
-                    afterLabel: item => {
-                        const row = rows[item.dataIndex];
-                        return counts.format(row.complete) + " of " + counts.format(row.records) + " measured records have both metrics";
-                    }
-                } } }
+                plugins: {
+                    legend: { ...dashboardChartOptions.plugins.legend, display: platformMetricSelect.value === "posts_comments" },
+                    tooltip: { callbacks: {
+                        label: item => item.dataset.label + ": " + counts.format(item.parsed.x),
+                        afterLabel: item => {
+                            const metric = platformMetricSelect.value;
+                            if (metric === "posts_comments" || metric === "posts") return;
+                            const row = platformValues[item.dataIndex];
+                            return counts.format(row.coverage[metric]) + " of " + counts.format(row.posts) + " posts measured";
+                        }
+                    } }
+                }
             }
+        });
+        platformMetricSelect.addEventListener("change", () => {
+            const metric = platformMetricSelect.value;
+            chart.data.datasets = platformChartDatasets(metric);
+            chart.options.plugins.legend.display = metric === "posts_comments";
+            chart.update();
         });
     }
 
@@ -1061,18 +1054,22 @@ document.addEventListener("socialbench:settings-panel", (event) => formatWorkspa
     const previewButton = form.querySelector("[data-preview-import]");
     const importButton = form.querySelector("[data-import-submit]");
     const previewBox = form.querySelector("[data-import-preview]");
+    const uploadProgress = form.querySelector("[data-upload-progress]");
+    const importProgress = form.querySelector("[data-import-progress]");
     let approvedFile = null;
+    let previewRequest = null;
     const fileLabel = form.querySelector("[data-file-name]");
     const uploadBusiness = form.querySelector("[data-upload-business]");
+    const dropArea = form.querySelector("[data-csv-drop]");
 
-    function clearPreview(message = "") {
+    function clearPreview(message = "", tone = "") {
         approvedFile = null;
         importButton.disabled = true;
         previewBox.replaceChildren();
         previewBox.hidden = !message;
         if (message) {
             const notice = document.createElement("p");
-            notice.className = "collection-preview-notice";
+            notice.className = `collection-preview-notice ${tone}`;
             notice.textContent = message;
             previewBox.append(notice);
         }
@@ -1083,7 +1080,7 @@ document.addEventListener("socialbench:settings-panel", (event) => formatWorkspa
         previewBox.hidden = false;
 
         const notice = document.createElement("p");
-        notice.className = `collection-preview-notice${result.error ? " is-error" : ""}`;
+        notice.className = `collection-preview-notice ${result.can_import ? "is-valid" : "is-error"}`;
         notice.textContent = result.error || (result.can_import ? "Review the first 10 rows before importing." : "Correct the listed rows, then preview the file again.");
         previewBox.append(notice);
 
@@ -1158,24 +1155,32 @@ document.addEventListener("socialbench:settings-panel", (event) => formatWorkspa
     }
 
     fileInput.addEventListener("change", () => {
+        previewRequest?.abort();
         const file = fileInput.files?.[0];
         fileLabel.textContent = file?.name || "Drop a CSV here";
+        dropArea?.toggleAttribute("data-file-selected", Boolean(file));
         previewButton.disabled = !file;
         clearPreview();
     });
-    uploadBusiness?.addEventListener("change", () => clearPreview());
-    const dropArea = form.querySelector("[data-csv-drop]");
+    uploadBusiness?.addEventListener("change", () => {
+        previewRequest?.abort();
+        clearPreview();
+    });
     dropArea?.addEventListener("dragover", (event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
         dropArea.classList.add("is-dragging");
     });
-    dropArea?.addEventListener("dragleave", () => dropArea.classList.remove("is-dragging"));
+    dropArea?.addEventListener("dragleave", (event) => {
+        if (!dropArea.contains(event.relatedTarget)) dropArea.classList.remove("is-dragging");
+    });
     dropArea?.addEventListener("drop", (event) => {
         event.preventDefault();
         dropArea.classList.remove("is-dragging");
         const files = event.dataTransfer.files;
         if (files.length !== 1 || !files[0].name.toLowerCase().endsWith(".csv")) {
-            clearPreview("Drop one CSV file.");
+            previewRequest?.abort();
+            clearPreview("Drop one CSV file.", "is-error");
             return;
         }
         fileInput.files = files;
@@ -1185,46 +1190,73 @@ document.addEventListener("socialbench:settings-panel", (event) => formatWorkspa
     previewButton?.addEventListener("click", async () => {
         const file = fileInput?.files?.[0];
         if (!file) {
-            clearPreview("Choose a CSV file first.");
+            clearPreview("Choose a CSV file first.", "is-error");
             return;
         }
 
         if (!file.name.toLowerCase().endsWith(".csv") || file.size > 5 * 1024 * 1024) {
-            clearPreview("Choose a CSV file no larger than 5 MB.");
+            clearPreview("Choose a CSV file no larger than 5 MB.", "is-error");
             return;
         }
-        const selectedBusiness = uploadBusiness?.value;
-        clearPreview("Checking the file and its rows…");
+        const request = new XMLHttpRequest();
+        previewRequest = request;
+        clearPreview("Uploading file for preview…");
+        previewBox.setAttribute("data-preview-loading", "");
+        uploadProgress.removeAttribute("value");
+        uploadProgress.hidden = false;
         previewButton.disabled = true;
         previewButton.setAttribute("aria-busy", "true");
         try {
-            const response = await fetch(form.dataset.previewUrl, {
-                method: "POST",
-                body: new FormData(form),
-                credentials: "same-origin",
-                headers: { "Accept": "application/json" },
+            const result = await new Promise((resolve, reject) => {
+                request.open("POST", form.dataset.previewUrl);
+                request.responseType = "json";
+                request.timeout = 90000;
+                request.setRequestHeader("Accept", "application/json");
+                request.upload.addEventListener("progress", event => {
+                    if (!event.lengthComputable) return;
+                    uploadProgress.max = event.total;
+                    uploadProgress.value = event.loaded;
+                });
+                request.upload.addEventListener("load", () => {
+                    uploadProgress.hidden = true;
+                    clearPreview("Checking uploaded rows…");
+                });
+                request.addEventListener("load", () => resolve(request.response));
+                request.addEventListener("abort", () => resolve(null));
+                request.addEventListener("error", reject);
+                request.addEventListener("timeout", reject);
+                request.send(new FormData(form));
             });
-            const result = await response.json();
-            if (fileInput.files?.[0] !== file || uploadBusiness?.value !== selectedBusiness) return;
+            if (previewRequest !== request || fileInput.files?.[0] !== file) return;
+            if (!result) {
+                if (request.status) clearPreview("The file could not be previewed. Choose Preview file to retry.", "is-error");
+                return;
+            }
             renderPreview(result);
-            approvedFile = response.ok && result.can_import ? file : null;
+            approvedFile = request.status >= 200 && request.status < 300 && result.can_import ? file : null;
             importButton.disabled = !approvedFile;
-        } catch (error) {
-            clearPreview(error.message || "The file could not be previewed.");
+        } catch (_) {
+            if (previewRequest === request) clearPreview("The file could not be previewed. Choose Preview file to retry.", "is-error");
         } finally {
-            previewButton.disabled = !fileInput.files?.length;
-            previewButton.removeAttribute("aria-busy");
+            if (previewRequest === request) {
+                previewRequest = null;
+                previewBox.removeAttribute("data-preview-loading");
+                previewButton.disabled = !fileInput.files?.length;
+                previewButton.removeAttribute("aria-busy");
+                uploadProgress.hidden = true;
+            }
         }
     });
 
     form.addEventListener("submit", (event) => {
         if (!approvedFile || fileInput.files?.[0] !== approvedFile) {
             event.preventDefault();
-            clearPreview("Preview the selected file before importing.");
+            clearPreview("Preview the selected file before importing.", "is-error");
             return;
         }
-        form.querySelector("[data-import-progress]").hidden = false;
+        importProgress.hidden = false;
     });
+    window.addEventListener("pageshow", () => { importProgress.hidden = true; });
     });
 })();
 </script>

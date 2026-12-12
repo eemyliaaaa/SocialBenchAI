@@ -1,9 +1,10 @@
+{% from 'empty_state.html' import empty_state %}
 {% set trend = sentiment_trend %}
 <article class="dashboard-panel overview-trend-panel sentiment-time-card" id="sentiment-over-time" aria-labelledby="overview-trend-title">
     <header class="sot-heading">
         <div>
             <h2 id="overview-trend-title">Sentiment Over Time</h2>
-            <p>Track how customer sentiment changes over time.</p>
+            <p>Positive, negative and neutral comments by publication date.</p>
         </div>
         <nav class="sot-ranges" aria-label="Sentiment chart date range">
             {% for key, label, days in sentiment_trend_ranges %}
@@ -49,14 +50,20 @@
             <time datetime="{{ trend.start }}" data-user-date="{{ trend.start }}">{{ trend.start }}</time>
             {% if trend.start != trend.end %}<span aria-hidden="true">–</span>
             <time datetime="{{ trend.end }}" data-user-date="{{ trend.end }}">{{ trend.end }}</time>{% endif %}
+            {% if trend.days %}
+            <button type="button" class="ui-action sot-expand" data-sot-expand aria-label="Expand Sentiment Over Time" title="Expand chart" hidden>
+                <i class="fa-solid fa-expand" aria-hidden="true"></i>
+            </button>
+            {% endif %}
         </p>
     </div>
     {% if trend.days %}
     <p class="sr-only" id="sot-keyboard-help">Use the left and right arrow keys to inspect dated comments. Use Home or End to jump to the first or last date.</p>
-    <div class="sot-plot">
+    <div class="sot-chart-content">
+    <div class="sot-plot" data-motion-chart>
         <canvas id="sentimentTrendChart" tabindex="0" aria-label="Daily positive, negative and neutral comment counts"
             aria-describedby="sot-keyboard-help" data-points='{{ trend.days|tojson }}'
-            data-start="{{ trend.start }}" data-end="{{ trend.end }}" data-period="{{ dashboard_filters.period }}"></canvas>
+            data-start="{{ trend.start }}" data-end="{{ trend.end }}"></canvas>
         <div class="sot-tooltip" hidden aria-hidden="true">
             <p data-sot-tooltip-date></p>
             <dl>
@@ -73,9 +80,21 @@
         {% for key in ('positive', 'negative', 'neutral') %}
         <li><span class="sot-dot sot-{{ key }}"></span>{{ key|title }}</li>
         {% endfor %}
+        <li id="sot-gap-key" hidden><span class="sot-gap-swatch" aria-hidden="true"></span>Dates without analysed comments</li>
     </ul>
+    </div>
+    <dialog class="sot-expanded" aria-labelledby="sot-expanded-title">
+        <header><h2 id="sot-expanded-title">Sentiment Over Time</h2>
+            <button type="button" class="ui-action" data-sot-close aria-label="Close expanded chart" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+        </header>
+        <div data-sot-expanded-content></div>
+    </dialog>
     {% else %}
-    <p id="overviewTrendEmpty" class="sot-empty" role="status">No analysed comments with publication dates in this period.</p>
+    <div id="overviewTrendEmpty" class="sot-empty">
+        {{ empty_state('kl-city-empty', 'No analysed comments with publication dates in this period.',
+                       'Try a wider date range or review the items awaiting analysis.',
+                       url_for('sentiment_analysis'), 'Open Sentiment Analysis') }}
+    </div>
     {% endif %}
     {% endif %}
 </article>

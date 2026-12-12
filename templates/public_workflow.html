@@ -1,0 +1,21 @@
+<section class="public-section public-process" id="how-it-works" data-public-nav-parent="features" tabindex="-1" aria-labelledby="public-workflow-title">
+    <div class="public-wrap" data-home-reveal>
+        <h2 id="public-workflow-title">How SocialBench AI works</h2>
+        {% set steps = [
+            ('Collect data', 'Bring posts, comments and engagement metrics into one workspace.'),
+            ('Analyse sentiment', 'Use AI to group comments as positive, neutral or negative.'),
+            ('Compare competitors', 'Compare your engagement and sentiment with competitors.'),
+            ('Generate insights', 'Use charts and reports to spot trends and share findings.')
+        ] %}
+        <ol class="public-workflow" role="list">
+            {% for title, description in steps %}
+            <li>
+                <span class="public-step" aria-hidden="true">0{{ loop.index }}</span>
+                <h3>{{ title }}</h3>
+                <p>{{ description }}</p>
+            </li>
+            {% endfor %}
+        </ol>
+        <a class="public-section-link public-workflow-link" href="{{ url_for('home', _anchor='dashboard-showcase') }}">See the dashboard preview <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a>
+    </div>
+</section>

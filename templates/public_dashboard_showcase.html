@@ -1,0 +1,66 @@
+<section class="public-section public-showcase" id="dashboard-showcase" data-public-nav-parent="features" tabindex="-1" aria-labelledby="public-showcase-title">
+    <div class="public-wrap" data-home-reveal>
+        <div class="public-showcase-intro">
+            <h2 id="public-showcase-title">A look inside the dashboard</h2>
+            <p>See engagement, sentiment and competitor performance together.</p>
+        </div>
+        <figure class="showcase-board" aria-labelledby="showcase-caption">
+            <figcaption class="showcase-header" id="showcase-caption">
+                <img src="{{ url_for('static', filename='brand/icon.svg') }}" width="33" height="33" loading="lazy" alt="">
+                <div><strong>Dashboard overview</strong><span>All platforms · Last 7 days</span></div>
+                <span class="showcase-demo">Demo data</span>
+            </figcaption>
+
+            <dl class="showcase-kpis">
+                <div><dt>Published posts</dt><dd>42</dd></div>
+                <div><dt>Total interactions</dt><dd>1,846</dd></div>
+                <div><dt>Analysed comments</dt><dd>342</dd></div>
+                <div><dt>Positive sentiment</dt><dd>58<span>%</span></dd></div>
+            </dl>
+
+            <div class="showcase-charts">
+                <section class="showcase-tile showcase-trend" aria-labelledby="showcase-trend-title">
+                    <h3 id="showcase-trend-title">Sentiment over time</h3>
+                    <svg viewBox="0 0 420 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                        <path class="showcase-gridlines" d="M0 10H420M0 30H420M0 50H420M0 70H420M0 90H420"/>
+                        <path class="showcase-line showcase-line--positive" d="M0 58 70 46 140 54 210 34 280 41 350 23 420 25"/>
+                        <path class="showcase-line showcase-line--neutral" d="M0 75 70 70 140 66 210 73 280 62 350 70 420 60"/>
+                        <path class="showcase-line showcase-line--negative" d="M0 83 70 79 140 84 210 77 280 81 350 74 420 78"/>
+                    </svg>
+                    <div class="showcase-days" aria-hidden="true"><span>Mon</span><span>Wed</span><span>Fri</span><span>Sun</span></div>
+                    <ul class="showcase-legend showcase-legend--inline" aria-label="Chart series">
+                        <li>Positive</li><li>Neutral</li><li>Negative</li>
+                    </ul>
+                    <p class="sr-only">In this demo, positive comments rise over the week while neutral and negative comments stay lower.</p>
+                </section>
+                <section class="showcase-tile" aria-labelledby="showcase-sentiment-title">
+                    <h3 id="showcase-sentiment-title">Sentiment distribution</h3>
+                    <div class="showcase-distribution">
+                        <div class="showcase-ring" aria-hidden="true"></div>
+                        <ul class="showcase-legend">
+                            <li><span>Positive</span><strong>58%</strong></li>
+                            <li><span>Neutral</span><strong>24%</strong></li>
+                            <li><span>Negative</span><strong>18%</strong></li>
+                        </ul>
+                    </div>
+                </section>
+                <section class="showcase-tile" aria-labelledby="showcase-platform-title">
+                    <h3 id="showcase-platform-title">Platform comparison</h3>
+                    <ul class="showcase-bars">
+                        <li style="--value:100%"><span>Instagram</span><strong>760 interactions</strong></li>
+                        <li style="--value:83%"><span>TikTok</span><strong>630 interactions</strong></li>
+                        <li style="--value:60%"><span>Facebook</span><strong>456 interactions</strong></li>
+                    </ul>
+                </section>
+                <section class="showcase-tile" aria-labelledby="showcase-competitor-title">
+                    <h3 id="showcase-competitor-title">Competitor performance</h3>
+                    <ul class="showcase-bars showcase-bars--competitors">
+                        <li style="--value:100%"><span>Your brand</span><strong>1,846 interactions</strong></li>
+                        <li style="--value:77%"><span>Competitor A</span><strong>1,420 interactions</strong></li>
+                        <li style="--value:59%"><span>Competitor B</span><strong>1,092 interactions</strong></li>
+                    </ul>
+                </section>
+            </div>
+        </figure>
+    </div>
+</section>

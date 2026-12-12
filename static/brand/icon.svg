@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img">
+  <title>SocialBench AI mark</title>
+  <defs>
+    <linearGradient id="tile" x1="2" y1="1" x2="46" y2="45" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6485F5"/>
+      <stop offset=".52" stop-color="#5368C5"/>
+      <stop offset="1" stop-color="#9950B5"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="46" height="46" rx="12" fill="url(#tile)"/>
+  <path d="M12 31v-8l9.5-8H27m-6 18h5.5l9.5-8v-8"
+        fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="24" cy="24" r="2.65" fill="#FFFFFF"/>
+</svg>

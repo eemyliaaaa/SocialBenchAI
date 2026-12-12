@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ report.title }} | SocialBench AI</title>
     {% include 'ui_typography.html' %}
-    <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css') }}">
+    {% include 'brand_head.html' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='shared-palette') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css', v='shared-palette') }}">
     <style>
         @page {
             @top-right { content: {{ report.title|tojson }}; font: 8pt Arial, sans-serif; color: #5e6580; }
@@ -20,7 +21,8 @@
         <a class="rp-button rp-secondary" href="{{ url_for('reports', generated=report.generation_id, _anchor='report-summary' if report.generation_id else none, **report.filters) }}">Back to Reports</a>
         {% if document %}
         <button class="rp-button rp-primary" type="button" data-print-report{% if auto_print %} data-auto-print{% endif %}>Print</button>
-        <a class="rp-button rp-secondary" href="{{ url_for('export_report_pdf', generated=report.generation_id, **report.filters) }}">Save as PDF</a>
+        <a class="rp-button rp-secondary" href="{{ url_for('export_report_pdf', generated=report.generation_id, **report.filters) }}" data-report-download="PDF">Save as PDF</a>
+        <span role="status" class="rp-status" data-report-download-status></span>
         {% endif %}
     </header>
     <main>

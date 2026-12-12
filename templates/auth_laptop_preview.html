@@ -1,0 +1,59 @@
+<figure class="auth-laptop" data-access-scene="dashboard preview" aria-label="Illustrative SocialBench AI dashboard showing platform performance, competitor comparison, sentiment and engagement.">
+    <div class="auth-laptop-device" aria-hidden="true">
+        <img class="auth-laptop-shell" src="{{ url_for('static', filename='auth/silver-laptop.webp') }}" width="1260" height="840" alt="" loading="lazy">
+        <div class="laptop-dashboard">
+            <header class="laptop-toolbar">
+                <img src="{{ url_for('static', filename='brand/icon.svg') }}" width="21" height="21" alt="">
+                <strong>SocialBench AI</strong>
+                <span class="laptop-demo-label">Illustrative preview</span>
+                <span class="laptop-ai"><i class="fa-solid fa-microchip"></i> AI</span>
+            </header>
+            <div class="laptop-panels">
+                <div class="laptop-panel laptop-performance">
+                    <strong>Platform performance</strong>
+                    <svg viewBox="0 0 200 55" preserveAspectRatio="none" focusable="false">
+                        <path class="laptop-gridlines" d="M2 12H198M2 27H198M2 42H198"/>
+                        <path class="laptop-line laptop-line--facebook" d="m2 44 25-7 26 3 26-13 26 4 26-12 25 2 26-13 16 3"/>
+                        <path class="laptop-line laptop-line--instagram" d="m2 49 25-5 26 5 26-14 26 5 26-10 25 4 26-13 16 1"/>
+                        <path class="laptop-line laptop-line--tiktok" d="m2 37 25-8 26 5 26-13 26 3 26-12 25 5 26-10 16-2"/>
+                    </svg>
+                    <div class="laptop-legend laptop-platform-legend">
+                        <span>Facebook</span><span>Instagram</span><span>TikTok</span>
+                    </div>
+                </div>
+                <div class="laptop-panel laptop-comparison">
+                    <strong>Competitor comparison</strong>
+                    <div class="laptop-ranking">
+                        <div><span>Your business</span><i></i></div>
+                        <div><span>Competitor A</span><i></i></div>
+                        <div><span>Competitor B</span><i></i></div>
+                    </div>
+                </div>
+                <div class="laptop-panel laptop-sentiment">
+                    <strong>Sentiment overview</strong>
+                    <div class="laptop-sentiment-summary">
+                        <i class="laptop-donut"></i>
+                        <div class="laptop-legend laptop-sentiment-legend">
+                            <span>Positive</span><span>Neutral</span><span>Negative</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="laptop-panel laptop-engagement">
+                    <strong>Engagement trend</strong>
+                    <svg viewBox="0 0 130 44" preserveAspectRatio="none" focusable="false">
+                        <path class="laptop-gridlines" d="M2 10H128M2 24H128M2 38H128"/>
+                        <path fill="#e8edff" d="m2 37 18-6 19 4 18-12 18 1 18-12 19 3 16-9v37H2Z"/>
+                        <path class="laptop-line laptop-line--facebook" d="m2 37 18-6 19 4 18-12 18 1 18-12 19 3 16-9"/>
+                    </svg>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="auth-laptop-platforms" aria-hidden="true">
+        <span class="auth-platform-instagram"><i class="fa-brands fa-instagram preview-instagram"></i> Instagram</span>
+        <span class="auth-platform-tiktok"><i class="fa-brands fa-tiktok preview-tiktok"></i> TikTok</span>
+        <span class="auth-platform-facebook"><i class="fa-brands fa-facebook-f preview-facebook"></i> Facebook</span>
+    </div>
+    <button class="preview-motion" type="button" data-motion-control aria-label="Pause dashboard preview"
+            title="Pause dashboard preview" hidden><i class="fa-solid fa-pause" aria-hidden="true"></i></button>
+</figure>

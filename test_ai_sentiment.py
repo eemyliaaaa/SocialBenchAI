@@ -1306,7 +1306,7 @@ class AISentimentTests(unittest.TestCase):
         )
         self.assertRegex(
             dashboard_text,
-            r'id="sentiment-total-count">2</strong>',
+            r'id="sentiment-total-count">1</strong>',
         )
         positive_only = client.get(
             "/dashboard?range=all&platform=instagram&business=Suwarin+Jinda+Cafe&sentiment=positive"
@@ -1320,6 +1320,7 @@ class AISentimentTests(unittest.TestCase):
             positive_only.get_data(as_text=True),
             r"Total comments</span>\s*<strong>0</strong>",
         )
+        self.assertNotIn(b'id="sentiment-total-count"', positive_only.data)
         benchmark = client.get(
             "/competitor-benchmarking?start=2026-12-01&end=2026-12-02&platform=instagram&business=Suwarin+Jinda+Cafe"
         )
@@ -1515,10 +1516,10 @@ class AISentimentTests(unittest.TestCase):
 
         client = self.logged_in_client()
         dashboard = client.get("/dashboard?range=custom&start=2026-09-06&end=2026-09-07").get_data(as_text=True)
-        chart = re.search(r'id="dashboardEngagementTimeline"[^>]*data-values=\'([^\']+)\'', dashboard).group(1)
+        chart = re.search(r'id="engagementCalendar"[^>]*data-values=\'([^\']+)\'', dashboard).group(1)
         self.assertEqual(json.loads(chart), [
-            {"date": "2026-09-06", "interactions": 48, "records": 24, "complete": 0},
-            {"date": "2026-09-07", "interactions": 202, "records": 21, "complete": 20},
+            {"date": "2026-09-07", "posts": 20, "interactions": 200, "likes": 190,
+             "shares": 10, "comments": None, "coverage": {"interactions": 20, "likes": 20, "shares": 20}},
         ])
         page = client.get("/sentiment-analysis?platform=facebook").get_data(as_text=True)
         bins = json.loads(re.search(r"data-bins='([^']+)'", page).group(1))
@@ -1600,7 +1601,7 @@ class AISentimentTests(unittest.TestCase):
         query = "range=custom&start=2024-02-29&end=2024-02-29&platform=facebook&period=week"
         dashboard = client.get("/dashboard?" + query).get_data(as_text=True)
         self.assertRegex(dashboard, r"Total comments</span>\s*<strong>2</strong>")
-        for text in ("+100.0% vs prior period", "+100.0 pp vs prior period", "2024-02-28 to 2024-02-28",
+        for text in ("+100.0% vs prior period", "-100.0 pp vs prior period", "2024-02-28 to 2024-02-28",
                      "2024-03-02T10:15:00Z", "2 comments · 0 positive · 2 negative", "AI-Powered Insights"):
             self.assertIn(text, dashboard)
         self.assertNotIn("Recommendations for Suwarin Jinda Cafe", dashboard)
@@ -1764,13 +1765,14 @@ class AISentimentTests(unittest.TestCase):
         self.assertIn(b'"date": "2026-11-10", "negative": 1', competitor.data)
         dashboard = client.get("/dashboard?range=custom&start=2026-11-10&end=2026-11-11&platform=tiktok&sentiment=unanalysed")
         self.assertRegex(dashboard.get_data(as_text=True), r"Total comments</span>\s*<strong>1</strong>")
-        monthly = client.get(
+        calendar = client.get(
             "/dashboard?range=all&period=month&platform=tiktok"
             "&sentiment_range=custom&sentiment_start=2026-11-01&sentiment_end=2026-11-30"
         )
-        self.assertIn(b'data-period="month"', monthly.data)
-        self.assertIn(b'"date": "2026-11-10"', monthly.data)
-        self.assertIn(b'data-engagement="15"', monthly.data)
+        chart = re.search(rb'id="engagementCalendar"[^>]*data-values=\'([^\']+)\'', calendar.data).group(1)
+        self.assertEqual([row["date"] for row in json.loads(chart)], ["2026-11-09"])
+        self.assertIn(b'"date": "2026-11-10"', calendar.data)
+        self.assertIn(b'data-engagement="15"', calendar.data)
 
         benchmark = client.get("/competitor-benchmarking?platform=tiktok&start=2026-11-09&end=2026-11-10")
         self.assertIn(b'"platformKeys": ["tiktok"]', benchmark.data)
@@ -1812,7 +1814,7 @@ class AISentimentTests(unittest.TestCase):
 
         missing = client.get("/dashboard?range=all&platform=facebook")
         self.assertEqual(missing.status_code, 200)
-        self.assertIn(b"Platform comparison", missing.data)
+        self.assertIn(b"Platform Performance", missing.data)
         self.assertIn(b'"likes_available": false', missing.data)
         self.assertIn(b"This metric is not recorded in the matching data.", missing.data)
         self.assertIn(b'data-values=\'[', missing.data)
@@ -1865,6 +1867,74 @@ class AISentimentTests(unittest.TestCase):
         self.assertIn(b'<option value="Test Bakery" selected>', website_captions.data)
         self.assertIn(b'data-sa-count="neutral">1<', website_captions.data)
         self.assertIn(b"1 analysed caption<", website_captions.data)
+
+    def test_dashboard_counts_post_snapshots_and_linked_comments_once(self):
+        main = socialbench.MAIN_BUSINESS
+        first_url = "https://www.facebook.com/cafe/posts/100"
+        with socialbench.app.app_context():
+            db = socialbench.get_db()
+            posts = [
+                ("First post", "100", first_url, 10, 2, 4),
+                ("Incomplete snapshot", None, first_url + "?utm_source=csv", 999, None, None),
+                ("Second post", "200", None, 4, 0, None),
+            ]
+            db.executemany(
+                """INSERT INTO social_media_data (user_id, platform, business_name, competitor_name,
+                       record_type, published_at, post_caption, post_id, post_url, likes, shares, comment_count)
+                   VALUES (1, 'facebook', ?, ?, 'post', '2026-09-07', ?, ?, ?, ?, ?, ?)""",
+                [(main, main, *post) for post in posts],
+            )
+            db.executemany(
+                """INSERT INTO social_media_data (user_id, platform, business_name, competitor_name,
+                       record_type, published_at, comment_text, post_id)
+                   VALUES (1, 'facebook', ?, ?, 'comment', '2026-09-08', ?, ?)""",
+                [(main, main, f"Review {index}", post_id) for index, post_id in enumerate(("100", "100", "200", None))],
+            )
+            db.commit()
+
+        html = self.logged_in_client().get("/dashboard?range=all").get_data(as_text=True)
+        self.assertRegex(html, r"Total posts collected</span>\s*<strong>2</strong>")
+        self.assertRegex(html, r"Total comments</span>\s*<strong>4</strong>")
+        self.assertRegex(html, r"Total interactions</span>\s*<strong>22</strong>")
+        chart = re.search(r'id="engagementCalendar"[^>]*data-values=\'([^\']+)\'', html).group(1)
+        self.assertEqual(json.loads(chart), [
+            {"date": "2026-09-07", "posts": 2, "interactions": 21, "likes": 14,
+             "shares": 2, "comments": 5, "coverage": {"interactions": 2, "likes": 2, "shares": 2, "comments": 2}},
+        ])
+        self.assertIn('data-engagement="16"', html)
+        self.assertNotIn("Incomplete snapshot", html)
+
+    def test_engagement_calendar_keeps_recorded_zero_and_unavailable_days_distinct(self):
+        main = socialbench.MAIN_BUSINESS
+        with socialbench.app.app_context():
+            db = socialbench.get_db()
+            db.executemany(
+                """INSERT INTO social_media_data (user_id, platform, business_name, competitor_name,
+                       record_type, published_at, collected_at, likes, shares, comment_count, views)
+                   VALUES (1, ?, ?, ?, 'post', ?, '2026-10-10', ?, ?, ?, ?)""",
+                [
+                    ("facebook", main, main, "2026-09-07T23:50:00-07:00", 0, 0, 0, 100),
+                    ("facebook", main, main, "2026-09-09", None, None, None, 250),
+                    ("facebook", main, main, None, 5, 6, 3, 300),
+                    ("instagram", main, main, "2026-09-07", 8, 2, 3, 500),
+                    ("facebook", "Lepark Thai", "Lepark Thai", "2026-09-07", 10, 3, 4, 500),
+                ],
+            )
+            db.commit()
+
+        client = self.logged_in_client()
+        scope = {"range": "custom", "start": "2026-09-07", "end": "2026-09-09", "business": main, "platform": "facebook"}
+        html = client.get("/dashboard", query_string=scope).get_data(as_text=True)
+        chart = re.search(r'id="engagementCalendar"[^>]*data-values=\'([^\']+)\'', html).group(1)
+        self.assertEqual(json.loads(chart), [
+            {"date": "2026-09-07", "posts": 1, "interactions": 0, "likes": 0, "shares": 0, "comments": 0,
+             "coverage": {"interactions": 1, "likes": 1, "shares": 1, "comments": 1}},
+            {"date": "2026-09-09", "posts": 1, "interactions": None, "likes": None, "shares": None,
+             "comments": None, "coverage": {}},
+        ])
+        empty = client.get("/dashboard", query_string={**scope, "start": "2026-09-08", "end": "2026-09-08"})
+        self.assertIn(b"No posts with publication dates match these filters.", empty.data)
+        self.assertNotIn(b'id="engagementCalendar"', empty.data)
 
     def test_sentiment_filters_share_the_same_counts_and_use_publication_dates(self):
         main = socialbench.MAIN_BUSINESS

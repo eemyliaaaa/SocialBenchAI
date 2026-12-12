@@ -1,7 +1,10 @@
 <meta name="theme-color" content="#E8EAF8">
+{% include 'brand_head.html' %}
 {% include 'ui_typography.html' %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='saas-type') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='shared-palette') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css', v='shared-palette') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/analytics-visuals.css') }}">
-<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png', v='blue-benchmark') }}">
-<script src="{{ url_for('static', filename='js/script.js', v='collection-benchmark') }}" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css', v='auth-layout') }}">
+<script src="{{ url_for('static', filename='js/script.js', v='auth-layout') }}" defer></script>
+<script src="{{ url_for('static', filename='js/motion.js') }}" defer></script>

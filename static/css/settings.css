@@ -224,10 +224,11 @@
     border-radius: 50%;
     background: var(--theme-paper);
     box-shadow: 0 1px 3px #292d4550;
+    justify-self: start;
     content: "";
 }
 .settings-switch:checked { border-color: var(--theme-indigo); background: var(--theme-indigo); }
-.settings-switch:checked::before { justify-self: end; }
+.settings-switch:checked::before { translate: 20px 0; }
 .settings-switch:focus-visible { outline: 2px solid var(--theme-indigo); outline-offset: 3px; }
 
 .settings-actions {
@@ -274,7 +275,6 @@
 .settings-data-totals + .settings-card-note { margin-top: var(--space-2); }
 .settings-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--theme-border); border-radius: var(--control-radius); }
 .settings-table { width: 100%; border-collapse: collapse; font-size: var(--type-small); text-align: left; }
-.settings-table thead { background: var(--theme-surface); }
 .settings-table th, .settings-table td { padding: 9px 10px; }
 .settings-table tbody tr { border-top: 1px solid var(--theme-border); }
 .settings-table small { display: block; margin-top: 2px; color: var(--theme-muted-ink); font-weight: var(--weight-body); }

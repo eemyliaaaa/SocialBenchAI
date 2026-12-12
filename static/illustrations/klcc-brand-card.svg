@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 156" fill="none">
+  <defs>
+    <radialGradient id="sky" cx="0" cy="0" r="1" gradientTransform="translate(137 96) rotate(90) scale(65 122)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FCF9FF"/><stop offset=".56" stop-color="#E7E5FD" stop-opacity=".9"/><stop offset="1" stop-color="#CFD9FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="buildings" x1="0" x2="0" y1="83" y2="140" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8595E8" stop-opacity=".61"/><stop offset="1" stop-color="#9E8CD3" stop-opacity=".18"/>
+    </linearGradient>
+    <linearGradient id="tower-face" x1="80" y1="0" x2="122" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#97A8EE"/><stop offset=".29" stop-color="#E7ECFF"/><stop offset=".59" stop-color="#CFD9FA"/><stop offset="1" stop-color="#8799E1"/>
+    </linearGradient>
+    <linearGradient id="reflect" x1="22" y1="0" x2="236" y2="0" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8595EC" stop-opacity=".18"/><stop offset=".52" stop-color="#667ACD" stop-opacity=".62"/><stop offset="1" stop-color="#B182CB" stop-opacity=".19"/>
+    </linearGradient>
+    <g id="tower" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M83 137V75h4V61h4V49h3V39h3v-8l5-6 5 6v8h3v10h3v12h4v14h4v62Z" fill="url(#tower-face)" stroke="#5165BB" stroke-width="1.45"/>
+      <path d="M102 25V12m-3 20h6m-9 8h12m-15 9h18m-20 10h22m-26 12h30m-33 10h36m-36 10h36m-36 10h36m-36 10h36m-36 10h36m-36 9h36" stroke="#6074C3" stroke-width="1.05"/>
+      <path d="M94 137V64l4-19m12 92V64l-4-19m-4-7v99" stroke="#6276CA" stroke-width=".75" stroke-opacity=".75"/>
+      <path d="M95 84h5m5 0h4m-20 10h10m7 0h8m-24 10h8m8 0h8m-24 10h8m8 0h8m-24 10h8m8 0h8" stroke="#FFF" stroke-width=".85" stroke-opacity=".8"/>
+      <path d="M83 137v-9l-4 4v5m42 0v-9l4 4v5" fill="#99AAED" stroke="#687BCD" stroke-width=".9"/>
+      <circle cx="102" cy="12" r="1.45" fill="#AC80CF"/>
+    </g>
+  </defs>
+  <ellipse cx="134" cy="94" rx="125" ry="58" fill="url(#sky)"/>
+  <path d="M13 128C44 82 122 63 183 73c31 5 69 26 72 42M22 116c16-37 110-74 167-53 19 7 41 19 49 38" stroke="#8295E1" stroke-opacity=".27" stroke-width=".9" stroke-dasharray="2 4"/>
+  <path d="M25 136v-18h11v-13h13v31h7V96h14v-8h11v48h99v-34h11v-6h11v40h7v-21h13v-7h11v28h5v-15h10v15Z" fill="url(#buildings)"/>
+  <path d="M55 137v-36m-3-4-3-7h12l-3 7h-6Zm3-7V71m3 11h-6m12 23h11m-11 7h11m-11 7h11m111-14h11m-11 7h11m-11 7h11m18 8h9m-9 5h9" stroke="#7487D8" stroke-opacity=".55" stroke-width="1" stroke-linecap="round"/>
+  <path d="M114 77h31v12h-31Z" fill="#CFDAFD" stroke="#5368C5" stroke-width="1.25"/>
+  <path d="M119 81h21m-20 8 10 14m9-14-9 14" stroke="#6579CA" stroke-width="1.2" stroke-linecap="round"/>
+  <use href="#tower"/><use href="#tower" x="54"/>
+  <path d="M11 138h237m-209 5h182m-159 5h138m-104 4h68" stroke="url(#reflect)" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="M19 85h19l14-16h23m117-3h13l16-18h23m-209 6 13-11h24m119 54h23l14-13h16" stroke="#7088E1" stroke-width=".95" stroke-opacity=".65" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 101h22m170-30h18m-176-14h13m116-20h10" stroke="#AC91D6" stroke-width=".9" stroke-dasharray="2 3"/>
+  <g fill="#F2F2FF" stroke="#8698E8" stroke-width="1.2">
+    <circle cx="19" cy="85" r="2.6"/><circle cx="52" cy="69" r="2.2"/><circle cx="221" cy="48" r="2.8"/><circle cx="228" cy="84" r="2.2"/>
+  </g>
+  <circle cx="72" cy="43" r="2.5" fill="#B68BD3"/><circle cx="199" cy="25" r="2" fill="#C491D3"/><circle cx="244" cy="48" r="2.4" fill="#9CACEF"/>
+  <path d="m29 34 3.3 3.3L29 41l-3.3-3.7Zm196 67 2.8 2.8-2.8 2.8-2.8-2.8ZM135 16l2.5 2.5-2.5 2.5-2.5-2.5Z" fill="#BEA8E4"/>
+</svg>

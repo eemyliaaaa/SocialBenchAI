@@ -1,8 +1,25 @@
 {% from 'brand.html' import brand_link %}
 
+{% macro sidebar_icon(name) -%}
+    {% set icons = {
+        'overview': 'M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z',
+        'collection': 'M20 7c0 2.2-3.6 4-8 4S4 9.2 4 7s3.6-4 8-4 8 1.8 8 4ZM4 7v5c0 2.2 3.6 4 8 4s8-1.8 8-4V7M4 12v5c0 2.2 3.6 4 8 4s8-1.8 8-4v-5',
+        'comparison': 'M5 20v-6m7 6V9m7 11V5M3 20h18M5 10l7-6 3 2 4-3',
+        'sentiment': 'M20 11a7 7 0 0 1-7 7H9l-5 3v-5a7 7 0 0 1 0-10 7 7 0 0 1 5-2h4a7 7 0 0 1 7 7ZM8 11h1m3 0h1m3 0h1',
+        'report': 'M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M8 14h8m-8 3h6',
+        'settings': 'M9.5 3h5l.5 2.5 2 .9 2.4-.8 2.1 3.6-1.8 1.8v2l1.8 1.8-2.1 3.6-2.4-.8-2 .9-.5 2.5h-5l-.5-2.5-2-.9-2.4.8-2.1-3.6 1.8-1.8v-2L2.5 9.2l2.1-3.6 2.4.8 2-.9ZM15 12a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z',
+        'logout': 'M10 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5m6 5 4 4-4 4M8 12h12',
+        'collapse': 'm15 6-6 6 6 6',
+        'search': 'M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.8 4.3L20 20',
+        'clear': 'm6 6 12 12M18 6 6 18'
+    } %}
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="{{ icons[name] }}"/></svg>
+{%- endmacro %}
+
 {% macro navigation_item(endpoint, page, label, icon) %}
-    <a class="workspace-link" href="{{ url_for(endpoint) }}" title="{{ label }}"{% if active_page == page %} aria-current="page"{% endif %}>
-        <span class="workspace-link-icon" aria-hidden="true"><i class="fa-solid {{ icon }}"></i></span>
+    <a class="workspace-link" href="{{ url_for(endpoint) }}" aria-label="{{ label }}" data-sidebar-tip="{{ label }}" data-navigation-item{% if active_page == page %} aria-current="page"{% endif %}>
+        <span class="workspace-link-icon" aria-hidden="true">{{ sidebar_icon(icon) }}</span>
         <span class="workspace-link-label">{{ label }}</span>
     </a>
 {% endmacro %}
@@ -100,31 +117,41 @@
 {% macro workspace_sidebar() %}
 <aside class="workspace-sidebar" id="workspaceSidebar" aria-label="Workspace navigation">
     <div class="workspace-brand-row">
-        {{ brand_link('dashboard', 'workspace-brand', 'Competitor AI') }}
+        {{ brand_link('dashboard', 'workspace-brand', compact=true) }}
         <button class="workspace-collapse-button" type="button" id="workspaceCollapseButton"
                 aria-label="Collapse sidebar" aria-controls="workspaceSidebar" aria-expanded="true">
-            <i class="fa-solid fa-angles-left" aria-hidden="true"></i>
+            {{ sidebar_icon('collapse') }}
         </button>
     </div>
 
-    <nav class="workspace-nav" aria-label="Main navigation">
-        <span class="workspace-nav-heading">Analytics</span>
+    <form class="workspace-navigation-search" role="search" aria-label="Search navigation" hidden>
+        {{ sidebar_icon('search') }}
+        <label class="sr-only" for="workspaceNavigationSearch">Search navigation</label>
+        <input id="workspaceNavigationSearch" type="search" placeholder="Search navigation..." autocomplete="off"
+               aria-controls="workspacePrimaryNav workspaceAccountItems">
+        <button class="workspace-navigation-clear" type="button" aria-label="Clear navigation search" hidden>{{ sidebar_icon('clear') }}</button>
+    </form>
+    <p class="workspace-navigation-empty" hidden>No matching navigation items.</p>
+    <span class="sr-only" data-navigation-status role="status"></span>
+
+    <nav class="workspace-nav" aria-label="Main navigation" id="workspacePrimaryNav">
+        <span class="workspace-nav-heading">Workspace</span>
         <div class="workspace-nav-group">
-            {{ navigation_item('dashboard', 'dashboard', 'Dashboard', 'fa-table-cells-large') }}
-            {{ navigation_item('data_collection', 'collection', 'Data Collection', 'fa-database') }}
-            {{ navigation_item('competitor_benchmarking', 'competitors', 'Competitor Benchmarking', 'fa-chart-column') }}
-            {{ navigation_item('sentiment_analysis', 'sentiment', 'Sentiment Analysis', 'fa-chart-pie') }}
-            {{ navigation_item('reports', 'reports', 'Reports', 'fa-file-lines') }}
+            {{ navigation_item('dashboard', 'dashboard', 'Dashboard', 'overview') }}
+            {{ navigation_item('data_collection', 'collection', 'Data Collection', 'collection') }}
+            {{ navigation_item('competitor_benchmarking', 'competitors', 'Competitor Benchmarking', 'comparison') }}
+            {{ navigation_item('sentiment_analysis', 'sentiment', 'Sentiment Analysis', 'sentiment') }}
+            {{ navigation_item('reports', 'reports', 'Reports', 'report') }}
         </div>
     </nav>
 
     <div class="workspace-sidebar-footer" aria-label="Workspace settings and session">
         <span class="workspace-nav-heading">Account</span>
-        <div class="workspace-utility-group">
-            {{ navigation_item('settings', 'settings', 'Settings', 'fa-gear') }}
+        <div class="workspace-utility-group" id="workspaceAccountItems">
+            {{ navigation_item('settings', 'settings', 'Settings', 'settings') }}
             <form method="post" class="workspace-logout" action="{{ url_for('logout') }}">
-                <button class="workspace-link workspace-logout-button" type="submit" title="Logout" data-submit-label="Signing out…">
-                    <span class="workspace-link-icon" aria-hidden="true"><i class="fa-solid fa-arrow-right-from-bracket"></i></span>
+                <button class="workspace-link workspace-logout-button" type="submit" aria-label="Logout" data-sidebar-tip="Logout" data-submit-label="Signing out…">
+                    <span class="workspace-link-icon" aria-hidden="true">{{ sidebar_icon('logout') }}</span>
                     <span class="workspace-link-label" data-action-label>Logout</span>
                 </button>
             </form>

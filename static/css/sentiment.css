@@ -1,12 +1,12 @@
 .sentiment-workspace {
-    --sa-text: #292d45;
+    --sa-text: var(--theme-text);
     --sa-muted: #656b85;
-    --sa-blue: #6485f5;
-    --sa-indigo: #5368c5;
-    --sa-purple: #9950b5;
-    --sa-border: #e5e7f0;
-    --sa-paper: #fff;
-    --sa-soft: #f5f6fd;
+    --sa-blue: var(--theme-blue);
+    --sa-indigo: var(--theme-indigo);
+    --sa-purple: var(--theme-purple);
+    --sa-border: var(--theme-border);
+    --sa-paper: var(--theme-paper);
+    --sa-soft: var(--theme-blue-surface);
     --sa-positive: var(--sentiment-positive);
     --sa-negative: var(--sentiment-negative);
     --sa-neutral: var(--sentiment-neutral);
@@ -112,7 +112,7 @@
     font-weight: var(--weight-control);
     white-space: nowrap;
 }
-.sa-switch a:hover, .sa-switch a[aria-current] { background: white; color: #4459ad; }
+.sa-switch a:hover, .sa-switch a[aria-current] { background: var(--surface-white); color: #4459ad; }
 .sa-switch a[aria-current] { border-color: #e1e5f5; box-shadow: 0 1px 3px #343a5912; }
 
 .sa-filterbar {
@@ -135,7 +135,7 @@
 }
 .sa-field {
     padding: 0 9px;
-    background: #fafaff;
+    background: var(--surface-white);
     color: var(--sa-muted);
 }
 .sa-field > i:first-child { flex: none; color: var(--sa-indigo); }
@@ -168,7 +168,7 @@
     padding: 13px;
     border: 1px solid var(--sa-border);
     border-radius: 13px;
-    background: white;
+    background: var(--surface-white);
     color: var(--sa-muted);
     box-shadow: 0 12px 30px #292d4526;
     font-size: 12px;
@@ -186,13 +186,13 @@
     white-space: nowrap;
 }
 #sentiment-analysis .sa-primary {
-    border-color: #4c61bd;
+    border-color: var(--sa-indigo);
     background: var(--sa-indigo);
     color: #fff;
     box-shadow: none;
 }
-#sentiment-analysis .sa-primary:hover { background: #4257ad; }
-#sentiment-analysis :is(.sa-secondary, .sa-quiet) { background: #fff; color: #4a5eae; }
+#sentiment-analysis .sa-primary:hover { background: var(--theme-indigo-hover); }
+#sentiment-analysis :is(.sa-secondary, .sa-quiet) { background: var(--surface-white); color: #4a5eae; }
 #sentiment-analysis .sa-quiet { border-color: transparent; }
 #sentiment-analysis :is(.sa-secondary, .sa-quiet):hover { background: #eff2ff; }
 .sa-action:disabled { opacity: .8; cursor: wait; }
@@ -208,9 +208,9 @@
 .sa-overview-actions .sa-pending strong { color: var(--sa-text); font-variant-numeric: tabular-nums; }
 .sa-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .sa-total { --sa-accent: var(--sa-indigo); --sa-accent-ink: #4659ad; --sa-tint: #eef0ff; }
-.sa-positive { --sa-accent: var(--sa-positive); --sa-accent-ink: #137655; --sa-tint: #e9f8f1; }
-.sa-negative { --sa-accent: var(--sa-negative); --sa-accent-ink: #a53855; --sa-tint: #ffedf1; }
-.sa-neutral { --sa-accent: var(--sa-neutral); --sa-accent-ink: #425bb2; --sa-tint: #edf1ff; }
+.sa-positive { --sa-accent: var(--sa-positive); --sa-accent-ink: var(--sentiment-positive-ink); --sa-tint: var(--sentiment-positive-soft); }
+.sa-negative { --sa-accent: var(--sa-negative); --sa-accent-ink: var(--sentiment-negative-ink); --sa-tint: var(--sentiment-negative-soft); }
+.sa-neutral { --sa-accent: var(--sa-neutral); --sa-accent-ink: var(--sentiment-neutral-ink); --sa-tint: var(--sentiment-neutral-soft); }
 .sa-pending { --sa-accent: var(--sa-pending); --sa-accent-ink: #555b73; --sa-tint: #eef0f5; }
 .sa-kpi {
     display: grid;
@@ -218,8 +218,6 @@
     gap: 5px;
     min-height: 126px;
     padding: 12px 14px;
-    border-top: 2px solid color-mix(in srgb, var(--sa-accent) 65%, white);
-    border-radius: 15px;
     color: var(--sa-text);
     background: var(--sa-paper);
 }
@@ -332,11 +330,10 @@ a.sa-kpi:hover { border-color: var(--sa-accent); box-shadow: var(--theme-shadow)
 .sa-tag .sa-dot { width: 6px; height: 6px; }
 .sa-feedback-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
 .sa-feedback-table :is(th, td) { padding: 10px 7px; border-bottom: 1px solid var(--sa-border); text-align: left; }
-.sa-feedback-table thead th { background: var(--sa-soft); color: #4a526e; font-size: 11px; font-weight: var(--weight-control); }
+.sa-feedback-table thead th { color: #4a526e; font-size: 11px; font-weight: var(--weight-control); }
 .sa-feedback-table th:first-child { border-radius: 8px 0 0 8px; }
 .sa-feedback-table th:last-child { border-radius: 0 8px 8px 0; }
 .sa-feedback-table td { color: var(--sa-text); vertical-align: top; overflow-wrap: anywhere; }
-.sa-feedback-table tr:hover td { background: #fafaff; }
 .sa-feedback-table td:first-child { width: 35%; }
 .sa-feedback-table td:nth-child(2) { max-width: 160px; }
 .sa-feedback-table time, .sa-platform-name, .sa-row-status { white-space: nowrap; }
@@ -359,7 +356,7 @@ a.sa-kpi:hover { border-color: var(--sa-accent); box-shadow: var(--theme-shadow)
 #sentiment-analysis .sa-pagination .sa-action { min-height: 35px; }
 
 .sa-theme-grid, .sentiment-workspace .sa-insight-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
-.sa-theme, .sa-insight-grid > div, .sa-generated { padding: 12px; border: 1px solid var(--sa-border); border-radius: 11px; background: #fafaff; }
+.sa-theme, .sa-insight-grid > div, .sa-generated { padding: 12px; border: 1px solid var(--sa-border); border-radius: 12px; background: var(--surface-white); }
 .sa-theme { color: var(--sa-text); }
 .sa-theme:hover { border-color: var(--sa-blue); background: #f6f7ff; }
 .sa-theme > div:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px; align-items: baseline; }
@@ -367,7 +364,7 @@ a.sa-kpi:hover { border-color: var(--sa-accent); box-shadow: var(--theme-shadow)
 .sa-theme > div:first-child span, .sa-theme-link { font-size: 11px; }
 .sa-theme > div:first-child span { color: var(--sa-muted); }
 .sa-theme-link { display: block; margin-top: 7px; color: #4659ad; font-weight: var(--weight-control); }
-.sa-insight-grid > div:first-child { grid-column: 1 / -1; background: #eeedff; }
+.sa-insight-grid > div:first-child { grid-column: 1 / -1; }
 .sa-insight-grid dd, .sa-generated p { margin-top: 4px; color: var(--sa-muted); font-size: 12px; line-height: 1.55; }
 .sa-generated, .sa-insights .sa-alert { margin-top: 12px; }
 .sa-generated p { white-space: pre-wrap; overflow-wrap: anywhere; }

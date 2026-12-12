@@ -1,3 +1,4 @@
+{% from 'empty_state.html' import empty_state %}
 {% set filters = sentiment_filters %}
 {% set comments = filters.kind == 'comment' %}
 {% set item = 'comment' if comments else 'caption' %}
@@ -189,7 +190,7 @@
                 </nav>
             </header>
             {% if sentiment_timeline %}
-            <div class="sa-chart-frame"><canvas id="sa-trend" role="img" aria-label="Stacked counts of positive, negative and neutral {{ item_plural }} by publication date" data-period="{{ filters.period }}" data-points='{{ sentiment_timeline|tojson }}'></canvas></div>
+            <div class="sa-chart-frame" data-motion-chart><canvas id="sa-trend" role="img" aria-label="Stacked counts of positive, negative and neutral {{ item_plural }} by publication date" data-period="{{ filters.period }}" data-points='{{ sentiment_timeline|tojson }}'></canvas></div>
             {{ legend() }}
             <details class="sa-chart-details">
                 <summary>View trend data</summary>
@@ -381,7 +382,8 @@
             </div>
         </nav>
         {% else %}
-            {{ empty('No ' ~ item_plural ~ ' match this view. Try adjusting the filters or search.', 'fa-magnifying-glass') }}
+            {{ empty_state('search' if feedback_query else 'sentiment', 'No ' ~ item_plural ~ ' match this view.', 'Try adjusting the filters or search.',
+                           '#sentiment-filters', 'Adjust filters') }}
         {% endif %}
     </article>
 

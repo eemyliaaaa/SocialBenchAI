@@ -1,0 +1,51 @@
+<article class="dashboard-panel overview-engagement-panel" aria-labelledby="overview-engagement-title">
+    <div class="dashboard-panel-heading">
+        <div>
+            <h2 id="overview-engagement-title">Engagement Activity Calendar</h2>
+            <p>Explore daily social media interactions based on post publication dates.</p>
+        </div>
+    </div>
+    {% if engagement_days %}
+    <div class="engagement-calendar" id="engagementCalendar" data-values='{{ engagement_days|tojson }}'
+        data-start="{{ dashboard_filters.start }}" data-end="{{ dashboard_filters.end }}" hidden>
+        <div class="engagement-month-nav">
+            <button class="ui-action" type="button" data-month-step="-1" aria-label="Previous month" aria-controls="engagementCalendarDays">
+                <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+            </button>
+            <div class="engagement-month-label" role="status" aria-atomic="true">
+                <strong data-calendar-month></strong><small data-calendar-summary></small>
+            </div>
+            <button class="ui-action" type="button" data-month-step="1" aria-label="Next month" aria-controls="engagementCalendarDays">
+                <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+            </button>
+        </div>
+        <div class="engagement-calendar-plot">
+            <div class="engagement-weekdays" aria-hidden="true">
+                <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+            </div>
+            <div class="engagement-calendar-days" id="engagementCalendarDays" role="group" aria-label="Publication dates"></div>
+            <div class="engagement-tooltip" id="engagementCalendarTooltip" role="tooltip" hidden>
+                <strong data-calendar-date></strong>
+                <dl>
+                    <div><dt>Published posts</dt><dd data-calendar-metric="posts"></dd></div>
+                    <div><dt>Recorded interactions</dt><dd data-calendar-metric="interactions"></dd></div>
+                    <div><dt>Likes</dt><dd data-calendar-metric="likes"></dd></div>
+                    <div><dt>Comments</dt><dd data-calendar-metric="comments"></dd></div>
+                    <div><dt>Shares</dt><dd data-calendar-metric="shares"></dd></div>
+                </dl>
+            </div>
+        </div>
+        <div class="engagement-calendar-legend">
+            <span class="engagement-scale" aria-label="Activity scale from low to high within the filtered range">
+                Low <span class="engagement-swatch" data-level="1" aria-hidden="true"></span><span class="engagement-swatch" data-level="2" aria-hidden="true"></span><span class="engagement-swatch" data-level="3" aria-hidden="true"></span><span class="engagement-swatch" data-level="4" aria-hidden="true"></span><span class="engagement-swatch" data-level="5" aria-hidden="true"></span> High
+            </span>
+            <span><i class="engagement-swatch" data-level="zero" aria-hidden="true"></i> Zero recorded</span>
+            <span><i class="engagement-swatch" data-level="unknown" aria-hidden="true"></i> Unavailable</span>
+            <span data-calendar-partial hidden><i class="engagement-partial-mark" aria-hidden="true"></i> Partial total</span>
+        </div>
+    </div>
+    <noscript><p class="overview-chart-empty">Enable JavaScript to explore daily interactions in the calendar.</p></noscript>
+    {% else %}
+    <p class="overview-chart-empty">No posts with publication dates match these filters.</p>
+    {% endif %}
+</article>

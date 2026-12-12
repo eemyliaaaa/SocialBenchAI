@@ -64,7 +64,7 @@
     cursor: pointer;
 }
 .profile-setting-summary::-webkit-details-marker { display: none; }
-.profile-setting-summary:hover, .profile-setting[open] > summary { background: #f7f8fd; }
+.profile-setting-summary:is(:hover, :focus-visible), .profile-setting[open] > summary { background: var(--theme-blue-surface); }
 .profile-setting:last-child:not([open]) > summary {
     border-radius: 0 0 calc(var(--panel-radius) - 1px) calc(var(--panel-radius) - 1px);
 }
@@ -116,7 +116,7 @@
     background: #aaafc1;
     cursor: pointer;
 }
-.profile-switch::before { content: ""; width: 17px; height: 17px; border-radius: 50%; background: white; }
+.profile-switch::before { content: ""; width: 17px; height: 17px; border-radius: 50%; background: var(--surface-white); }
 .profile-switch:checked { background: var(--theme-indigo); border-color: var(--theme-indigo); }
 .profile-switch:checked::before { justify-self: end; }
 

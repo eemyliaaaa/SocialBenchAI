@@ -1,0 +1,38 @@
+<div class="benchbot-widget" data-benchbot data-endpoint="{{ url_for('benchbot_message') }}">
+    <button class="benchbot-launcher" type="button" data-benchbot-open aria-label="Chat with BenchBot"
+            aria-controls="benchbot-chat" aria-expanded="false" hidden>
+        <img src="{{ url_for('static', filename='brand/benchbot.svg', v='refined') }}" width="54" height="64" alt="">
+        <span aria-hidden="true">Chat with BenchBot</span>
+    </button>
+    <dialog class="benchbot-chat" id="benchbot-chat" aria-labelledby="benchbot-title">
+        <header class="benchbot-header">
+            <img src="{{ url_for('static', filename='brand/benchbot.svg') }}" width="30" height="36" alt="">
+            <h2 id="benchbot-title">BenchBot</h2>
+            <button type="button" data-benchbot-close aria-label="Close BenchBot" autofocus>
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+        <div class="benchbot-thread">
+            <div class="benchbot-log" role="log" aria-label="Conversation with BenchBot" aria-live="polite">
+                <div class="benchbot-message"><span class="sr-only">BenchBot:</span><p>Hi! Ask me about SocialBench AI, benchmarking, or getting started.</p></div>
+            </div>
+            <details class="benchbot-suggestions">
+                <summary>Suggested questions</summary>
+                <ul>
+                    {% for question in benchbot_questions %}
+                    <li><button type="button" data-benchbot-question>{{ question }}</button></li>
+                    {% endfor %}
+                </ul>
+            </details>
+            <p class="benchbot-typing" role="status" hidden><i aria-hidden="true"></i> BenchBot is typing…</p>
+        </div>
+        <form class="benchbot-form">
+            <label class="sr-only" for="benchbot-message">Ask BenchBot</label>
+            <input id="benchbot-message" name="message" placeholder="Ask about SocialBench AI…" maxlength="500" autocomplete="off" required>
+            <button type="submit" aria-label="Send message"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button>
+        </form>
+        {% if benchbot_hosted %}
+        <p class="benchbot-note">Questions may be sent to an AI provider. Keep account details out of chat.</p>
+        {% endif %}
+    </dialog>
+</div>

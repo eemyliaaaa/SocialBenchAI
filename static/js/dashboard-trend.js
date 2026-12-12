@@ -30,6 +30,11 @@
     const dayMs = 86400000;
     const dayNumber = date => Date.parse(date) / dayMs;
     const rows = JSON.parse(canvas.dataset.points);
+    const hasGaps = rows.some((row, index) => index && dayNumber(row.date) - dayNumber(rows[index - 1].date) > 1);
+    if (hasGaps) {
+        card.querySelector("#sot-gap-key").hidden = false;
+        canvas.setAttribute("aria-describedby", "sot-keyboard-help sot-gap-key");
+    }
     const keys = ["positive", "negative", "neutral"];
     const labels = ["Positive", "Negative", "Neutral"];
     const style = getComputedStyle(card);
@@ -42,27 +47,13 @@
     });
     const start = dayNumber(canvas.dataset.start);
     const end = dayNumber(canvas.dataset.end);
-    const period = canvas.dataset.period;
-    const dateLabel = new Intl.DateTimeFormat(undefined, end - start > 90 || period === "month"
+    const dateLabel = new Intl.DateTimeFormat(undefined, end - start > 90
         ? { timeZone: "UTC", month: "short", year: "2-digit" }
         : { timeZone: "UTC", month: "short", day: "numeric" });
 
     function dateTicks(limit) {
         if (start === end) return [start];
-        if (period === "month") {
-            const day = new Date(start * dayMs);
-            if (day.getUTCDate() !== 1) day.setUTCMonth(day.getUTCMonth() + 1, 1);
-            const months = (new Date(end * dayMs).getUTCFullYear() - day.getUTCFullYear()) * 12
-                + new Date(end * dayMs).getUTCMonth() - day.getUTCMonth() + 1;
-            const step = Math.max(1, Math.ceil(months / limit));
-            const ticks = [];
-            for (; day.getTime() <= end * dayMs; day.setUTCMonth(day.getUTCMonth() + step)) {
-                ticks.push(day.getTime() / dayMs);
-            }
-            if (ticks.length) return ticks;
-        }
-        const interval = period === "week" ? 7 : 1;
-        const step = Math.max(interval, Math.ceil((end - start) / ((limit - 1) * interval)) * interval);
+        const step = Math.ceil((end - start) / (limit - 1));
         const ticks = [];
         for (let day = start; day <= end; day += step) ticks.push(day);
         if (ticks.length === 1 || end - ticks.at(-1) >= step / 2) ticks.push(end);
@@ -92,8 +83,26 @@
     const valueNodes = keys.map(key => tooltip.querySelector(`[data-sot-tooltip-value="${key}"]`));
     const live = card.querySelector("[data-sot-live]");
     const describe = row => keys.map(key => row[key]);
+    const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const chart = new Chart(canvas, {
         type: "line",
+        plugins: [{
+            id: "selectedSentimentDate",
+            afterDatasetsDraw(chart) {
+                const active = chart.getActiveElements()[0];
+                if (!active) return;
+                const { ctx, chartArea } = chart;
+                const { x } = active.element;
+                ctx.save();
+                ctx.strokeStyle = style.getPropertyValue("--sot-border").trim();
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(x, chartArea.top);
+                ctx.lineTo(x, chartArea.bottom);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }],
         data: {
             datasets: keys.map((key, index) => ({
                 label: labels[index],
@@ -110,11 +119,21 @@
                 pointHoverBorderWidth: 1.5,
                 pointStyle: "circle",
                 fill: "origin",
-                spanGaps: 1
+                segment: {
+                    borderDash: ({ p0, p1 }) => p1.parsed.x - p0.parsed.x > 1 ? [4, 4] : undefined,
+                    borderColor: ({ p0, p1 }) => p1.parsed.x - p0.parsed.x > 1 ? colours[index] + "99" : undefined,
+                    backgroundColor: ({ p0, p1 }) => p1.parsed.x - p0.parsed.x > 1 ? "transparent" : undefined
+                }
             }))
         },
         options: {
-            responsive: true, maintainAspectRatio: false, animation: false,
+            responsive: true, maintainAspectRatio: false,
+            animation: reduceMotion ? false : { duration: 670, easing: "easeOutCubic" },
+            animations: {
+                x: { type: "number", from: ({ chart }) => chart.chartArea?.left },
+                y: { duration: 0 }
+            },
+            transitions: { active: { animation: { duration: reduceMotion ? 0 : 170 } } },
             normalized: true, parsing: false,
             interaction: { mode: "index", axis: "x", intersect: false },
             layout: { padding: { left: 2, right: 5, top: 4 } },
@@ -191,4 +210,24 @@
         chart.update("none");
         live.textContent = "";
     });
+
+    const expand = card.querySelector("[data-sot-expand]");
+    const dialog = card.querySelector(".sot-expanded");
+    const content = card.querySelector(".sot-chart-content");
+    if (expand && dialog?.showModal) {
+        const anchor = document.createComment("Sentiment chart position");
+        content.before(anchor);
+        expand.hidden = false;
+        expand.addEventListener("click", () => {
+            dialog.querySelector("[data-sot-expanded-content]").append(content);
+            dialog.showModal();
+            chart.resize();
+        });
+        dialog.querySelector("[data-sot-close]").addEventListener("click", () => dialog.close());
+        dialog.addEventListener("close", () => {
+            anchor.after(content);
+            chart.resize();
+            expand.focus();
+        });
+    }
 })();

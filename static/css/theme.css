@@ -1,0 +1,33 @@
+:root {
+    --surface-white: #FFFFFF;
+    --theme-paper: var(--surface-white);
+    --theme-background: #E8EAF8;
+    --theme-text: #292D45;
+    --theme-muted: #7B8098;
+    --theme-muted-ink: color-mix(in srgb, var(--theme-muted) 73%, var(--theme-text));
+    --theme-border: #E0E3F0;
+    --theme-surface: #F3F2FC;
+    --theme-blue-surface: #F0F4FF;
+    --theme-blue: #6485F5;
+    --theme-indigo: #5368C5;
+    --theme-indigo-hover: color-mix(in srgb, var(--theme-indigo) 82%, var(--theme-text));
+    --theme-focus-ring: color-mix(in srgb, var(--theme-blue) 25%, transparent);
+    --theme-pink: #E956A0;
+    --theme-purple: #9950B5;
+    --theme-sky: #38A5E8;
+    --theme-pink-ink: color-mix(in srgb, var(--theme-pink) 55%, var(--theme-text));
+    --theme-selected: color-mix(in srgb, var(--theme-blue) 12%, var(--surface-white));
+    --theme-purple-soft: color-mix(in srgb, var(--theme-purple) 11%, var(--surface-white));
+    --theme-pink-soft: color-mix(in srgb, var(--theme-pink) 10%, var(--surface-white));
+    --sentiment-positive: #27A879;
+    --sentiment-negative: #E65B78;
+    --sentiment-neutral: var(--theme-blue);
+    --sentiment-positive-ink: #137655;
+    --sentiment-negative-ink: #A53855;
+    --sentiment-neutral-ink: #425BB2;
+    --sentiment-positive-soft: color-mix(in srgb, var(--sentiment-positive) 12%, var(--surface-white));
+    --sentiment-negative-soft: color-mix(in srgb, var(--sentiment-negative) 12%, var(--surface-white));
+    --sentiment-neutral-soft: var(--theme-selected);
+    --theme-shadow: 0 2px 8px #292d4509, 0 1px 2px #292d4505;
+    --panel-radius: 16px;
+}

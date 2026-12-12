@@ -1,0 +1,41 @@
+<article class="dashboard-panel overview-performance-panel" aria-labelledby="overview-performance-title">
+    <div class="dashboard-panel-heading">
+        <div>
+            <h2 id="overview-performance-title">Competitor Performance</h2>
+            <p>Average recorded likes and shares per post across matching platforms</p>
+        </div>
+        <a class="ui-action secondary-button" href="{{ url_for('competitor_benchmarking', platform=dashboard_filters.platform, start=dashboard_filters.start, end=dashboard_filters.end, _anchor='bm-gap-title') }}">
+            Open benchmarking <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+        </a>
+    </div>
+    {% if performance_comparison %}
+    {% set maximum = [1, performance_comparison|map(attribute='main')|max, performance_comparison|map(attribute='other')|max]|max %}
+    <p class="overview-performance-key"><span><i aria-hidden="true"></i>{{ main_business }}</span>
+        <span>Each comparison uses at least five posts per business and complete likes and shares.</span>
+    </p>
+    <div class="sb-plot-list overview-performance-plot" aria-label="Average recorded likes and shares per post">
+        {% for row in performance_comparison %}
+        {% set left = 100 * row.main / maximum %}
+        {% set right = 100 * row.other / maximum %}
+        <div class="overview-performance-row" data-series="{{ (business_options.index(row.name) - 1) % 4 }}" tabindex="0"
+             aria-label="{{ row.label }} {{ '%.1f'|format(row.other) }} from {{ row.other_sample }} posts. {{ main_business }} {{ '%.1f'|format(row.main) }} from {{ row.main_sample }} posts. Platforms {{ row.platforms }}.">
+            <strong><i class="overview-peer-dot" aria-hidden="true"></i>{{ row.label }}</strong>
+            <span class="sb-plot-track" aria-hidden="true">
+                <span class="sb-dumbbell-line" style="--left: {{ [left, right]|min }}%; --right: {{ [left, right]|max }}%"></span>
+                <span class="sb-dumbbell-point{% if left == right %} sb-tie{% endif %}" style="--point: {{ left }}%"></span>
+                {% if left != right %}<span class="sb-dumbbell-point sb-other" style="--point: {{ right }}%"></span>{% endif %}
+            </span>
+            <span class="overview-comparison-values"><span title="{{ main_business }}">{{ '%.1f'|format(row.main) }}</span>
+                <span class="overview-peer-value" title="{{ row.label }}">{{ '%.1f'|format(row.other) }}</span></span>
+            <span class="overview-comparison-tooltip" aria-hidden="true">{{ row.platforms }} · {{ row.main_sample }} main business posts · {{ row.other_sample }} competitor posts</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="overview-chart-empty">
+        {% if dashboard_filters.business %}Choose All businesses to compare your main business with competitors.
+        {% elif business_options|length < 2 %}Add competitor records to start a comparison.
+        {% else %}No comparable post samples match these filters. Each business needs at least five posts across the same platforms, with likes and shares recorded on all included posts.{% endif %}
+    </p>
+    {% endif %}
+</article>

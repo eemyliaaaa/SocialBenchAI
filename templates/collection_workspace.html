@@ -1,3 +1,5 @@
+{% from 'empty_state.html' import empty_state %}
+{% from 'illustration.html' import illustration %}
 {% macro record_date(value) -%}
     {% if value %}<time datetime="{{ value }}" data-user-date="{{ value[:10] }}">{{ value[:10] }}</time>{% else %}—{% endif %}
 {%- endmacro %}
@@ -10,7 +12,12 @@
     <div id="collection-feedback" class="collection-notices" aria-live="polite">
         {% for category, message in get_flashed_messages(with_categories=true) %}
         <p class="ui-notice" data-notice-tone="{{ category }}" {% if category == 'error' %}role="alert"{% endif %}>
-            <i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else 'fa-circle-check' if category == 'success' else 'fa-circle-info' }}" aria-hidden="true"></i>{{ message }}
+            {% if category == 'success' %}
+            {{ illustration('success', 38, 26, 'inline-illustration') }}
+            {% else %}
+            <i class="fa-solid {{ 'fa-circle-exclamation' if category == 'error' else 'fa-circle-info' }}" aria-hidden="true"></i>
+            {% endif %}
+            {{ message }}
         </p>
         {% endfor %}
     </div>
@@ -64,7 +71,7 @@
                 <label class="workspace-drop" data-csv-drop for="workspace-csv">
                     <input class="sr-only" type="file" id="workspace-csv" name="data_file" accept=".csv,text/csv"
                            data-import-file aria-describedby="csv-file-hint" required>
-                    <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i>
+                    {{ illustration('upload', 124, 84, 'csv-upload-art') }}
                     <strong data-file-name>Drop a CSV here</strong>
                     <span>Browse files</span>
                 </label>
@@ -79,6 +86,7 @@
                 </div>
             </div>
             <progress class="csv-import-progress" data-import-progress hidden aria-label="Import in progress"></progress>
+            <progress data-upload-progress hidden aria-label="CSV preview upload"></progress>
             <div class="collection-import-preview" data-import-preview aria-live="polite" hidden></div>
         </form>
     </section>
@@ -316,13 +324,14 @@
         </dialog>
         {% else %}
         <div class="empty-collection workspace-record-empty">
-            <i class="fa-solid fa-inbox" aria-hidden="true"></i>
             {% if manage_competitors %}
-            <strong>No competitor records match these filters.</strong>
-            <p>Add a record, upload a CSV or change the filters.</p>
+            {{ empty_state('collection', 'No competitor records match these filters.', 'Add a record, upload a CSV or change the filters.',
+                           '#csvImportForm-' ~ group, 'Upload a CSV') }}
+            {% elif collection_overview.records %}
+            {{ empty_state('collection', 'No records match these filters.', 'Try a wider date range or clear a filter.') }}
             {% else %}
-            <strong>{{ 'No records match these filters.' if collection_overview.records else 'No social media records yet.' }}</strong>
-            <p>{{ 'Try a wider date range or clear a filter.' if collection_overview.records else 'Upload a CSV or add a social media record above.' }}</p>
+            {{ empty_state('collection', 'No social media records yet.', 'Upload a CSV or add a social media record.',
+                           '#csvImportForm-' ~ group, 'Upload a CSV') }}
             {% endif %}
         </div>
         {% endif %}

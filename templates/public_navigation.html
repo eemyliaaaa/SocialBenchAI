@@ -1,0 +1,37 @@
+{% macro public_actions(signed_in, mode='', extra_class='') -%}
+    <div class="public-actions{{ ' ' ~ extra_class if extra_class else '' }}">
+        {% if signed_in %}
+        <a class="public-button public-button--primary" href="{{ url_for('dashboard') }}">Dashboard</a>
+        {% else %}
+        <a class="public-button public-button--quiet" href="{{ url_for('login') }}"{% if mode == 'signin' %} aria-current="page"{% endif %}>Sign In</a>
+        <a class="public-button public-button--primary" href="{{ url_for('login', mode='signup') }}"{% if mode == 'signup' %} aria-current="page"{% endif %}>Get Started</a>
+        {% endif %}
+    </div>
+{%- endmacro %}
+
+{% macro public_navigation(current, signed_in=false) -%}
+    <header class="public-header" data-public-nav{% if current == 'home' %} data-public-home{% endif %}>
+        <div class="public-header-inner">
+            <a class="public-logo" href="{{ url_for('home') }}">
+                <img src="{{ url_for('static', filename='brand/logo-dark.svg') }}" width="218" height="48" alt="SocialBench AI">
+            </a>
+            {% if signed_in %}
+            <a class="public-button public-button--primary public-mobile-action" href="{{ url_for('dashboard') }}">Dashboard</a>
+            {% else %}
+            <a class="public-button public-button--primary public-mobile-action" href="{{ url_for('login', mode='signup') }}"{% if current == 'signup' %} aria-current="page"{% endif %}>Get Started</a>
+            {% endif %}
+            <button class="public-menu-toggle" type="button" aria-controls="public-menu" aria-expanded="false" aria-label="Website menu" hidden>
+                <i class="fa-solid fa-bars" aria-hidden="true"></i>
+            </button>
+            <nav class="public-menu" id="public-menu" aria-label="Public navigation">
+                <ul class="public-links">
+                    <li><a href="{{ url_for('home', _anchor='home') if current == 'home' else url_for('home') }}" data-public-section="home"{% if current == 'home' %} aria-current="page"{% endif %}><i class="fa-solid fa-house" aria-hidden="true"></i> Home</a></li>
+                    <li><a href="{{ url_for('home', _anchor='about') }}" data-public-section="about"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> About</a></li>
+                    <li><a href="{{ url_for('home', _anchor='features') }}" data-public-section="features"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> Features</a></li>
+                    <li><a href="{{ url_for('home', _anchor='contact') }}" data-public-section="contact"><i class="fa-regular fa-envelope" aria-hidden="true"></i> Contact</a></li>
+                </ul>
+                {{ public_actions(signed_in, current) }}
+            </nav>
+        </div>
+    </header>
+{%- endmacro %}

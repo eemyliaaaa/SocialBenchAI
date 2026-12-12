@@ -1,0 +1,10 @@
+{% from 'illustration.html' import illustration %}
+{% macro empty_state(kind, title, message='', href='', action='') -%}
+{% set asset = {'collection': 'upload', 'reports': 'report'}.get(kind, kind) %}
+<div class="motion-empty">
+    {{ illustration(asset, 94, 64, 'empty-state-art') }}
+    <strong>{{ title }}</strong>
+    {% if message %}<p>{{ message }}</p>{% endif %}
+    {% if href %}<a class="ui-action secondary-button" href="{{ href }}">{{ action }}</a>{% endif %}
+</div>
+{%- endmacro %}

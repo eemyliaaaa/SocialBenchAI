@@ -13,14 +13,18 @@
                 return;
             }
             form.setAttribute("aria-busy", "true");
+            button.setAttribute("aria-busy", "true");
             label.textContent = form.dataset.busyLabel;
             liveStatus.textContent = label.textContent;
+            if (form.dataset.busyLabel === "Analysing…") liveStatus.classList.remove("sr-only");
             button.disabled = true;
         });
         window.addEventListener("pageshow", () => {
             form.removeAttribute("aria-busy");
+            button.removeAttribute("aria-busy");
             label.textContent = idleLabel;
             liveStatus.textContent = "";
+            liveStatus.classList.add("sr-only");
             button.disabled = false;
         });
     });
@@ -67,12 +71,7 @@
     const frame = {
         responsive: true,
         maintainAspectRatio: false,
-        animation: matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 220 }
-    };
-    const tooltip = {
-        padding: 10,
-        displayColors: true,
-        backgroundColor: style.getPropertyValue("--sa-text").trim()
+        animation: matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 610, easing: "easeOutCubic" }
     };
     const xAxis = {
         grid: { display: false },
@@ -115,7 +114,6 @@
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        ...tooltip,
                         callbacks: {
                             label: (point) => pointLabel(point.label, point.raw, summary.total)
                         }
@@ -193,7 +191,6 @@
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        ...tooltip,
                         callbacks: {
                             title: (points) => {
                                 const date = points[0].parsed.x * dayMs;
@@ -242,7 +239,6 @@
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        ...tooltip,
                         callbacks: {
                             label: (point) => pointLabel(point.dataset.label, point.parsed.x, rows[point.dataIndex].total)
                         }
@@ -269,7 +265,7 @@
                     x: { ...xAxis, title: { display: true, text: "Characters per comment" } },
                     y: yAxis
                 },
-                plugins: { legend: { display: false }, tooltip: { ...tooltip, callbacks: {
+                plugins: { legend: { display: false }, tooltip: { callbacks: {
                     title: points => points[0].label + " characters",
                     label: point => number.format(point.raw) + " analysed comments"
                 } } }

@@ -1,8 +1,11 @@
-{% from 'brand.html' import brand_link %}
-
-{% macro credential_field(id, label, name, type, autocomplete, icon, placeholder='', value='', minlength=none, maxlength=none, hint='') %}
+{% macro credential_field(id, label, name, type, autocomplete, icon, placeholder='', value='', minlength=none, maxlength=none, hint='', length_indicator=false) %}
 <div class="access-field">
-    <label for="{{ id }}">{{ label }}</label>
+    <div class="access-field-label">
+        <label for="{{ id }}">{{ label }}</label>
+        {% if length_indicator %}
+        <small id="{{ id }}-length" class="access-password-length" data-password-length>8+ characters</small>
+        {% endif %}
+    </div>
     <div class="access-input">
         <i class="fa-solid {{ icon }}" aria-hidden="true"></i>
         <input id="{{ id }}" name="{{ name }}" type="{{ type }}" autocomplete="{{ autocomplete }}"
@@ -10,27 +13,51 @@
                {% if value %}value="{{ value }}"{% endif %}
                {% if minlength %}minlength="{{ minlength }}"{% endif %}
                {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
-               {% if hint %}aria-describedby="{{ id }}-hint"{% endif %} required>
+               aria-describedby="{{ id }}-error{% if hint %} {{ id }}-hint{% endif %}{% if length_indicator %} {{ id }}-length{% endif %}" required>
         {% if type == 'password' %}
         <button type="button" class="access-password-toggle" data-auth-password-toggle="{{ id }}"
-                aria-label="Show {{ label|lower }}" aria-controls="{{ id }}" hidden>Show</button>
+                aria-label="Show {{ label|lower }}" aria-controls="{{ id }}" hidden>
+            <i class="fa-solid fa-eye" aria-hidden="true"></i><span>Show</span>
+        </button>
         {% endif %}
     </div>
     {% if hint %}<small class="access-field-hint" id="{{ id }}-hint">{{ hint }}</small>{% endif %}
+    <small class="access-field-error" id="{{ id }}-error" hidden></small>
 </div>
 {% endmacro %}
 
 {% macro access_submit(label, pending) %}
 <button class="access-action" type="submit" data-submit-label="{{ pending }}">
-    <span data-action-label>{{ label }}</span><span class="access-action-arrow" aria-hidden="true">→</span>
+    <span data-action-label>{{ label }}</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
 </button>
+{% endmacro %}
+
+{% macro access_link(href, label) %}
+<a class="access-action" href="{{ href }}">
+    {{ label }}<i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+</a>
 {% endmacro %}
 
 {% macro access_notice(tone, message) %}
 <div class="access-notice" data-tone="{{ tone }}" role="{{ 'alert' if tone == 'error' else 'status' }}">
-    <span aria-hidden="true">{{ '!' if tone == 'error' else '✓' if tone == 'success' else 'i' }}</span>
+    <i class="fa-solid {{ 'fa-circle-exclamation' if tone == 'error' else 'fa-circle-check' if tone == 'success' else 'fa-circle-info' }}" aria-hidden="true"></i>
     <p>{{ message }}</p>
 </div>
+{% endmacro %}
+
+{% macro access_notices(messages) %}
+{% for category, message in messages %}
+    {% if category == 'dev-reset' %}
+    <div class="access-notice" data-tone="info" role="status">
+        <i class="fa-solid fa-link" aria-hidden="true"></i>
+        <p><strong>Development recovery link</strong><br>
+            <a href="{{ message.split('Development recovery link: ', 1)[1] }}">Open password reset</a>
+        </p>
+    </div>
+    {% elif category != 'recovery-requested' %}
+        {{ access_notice(category, message) }}
+    {% endif %}
+{% endfor %}
 {% endmacro %}
 
 <!DOCTYPE html>
@@ -40,75 +67,62 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ access_title }} | SocialBench AI</title>
     {% include 'ui_head.html' %}
+    {% include 'public_assets.html' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css', v='shared-palette') }}">
+    <script src="{{ url_for('static', filename='js/auth.js', v='benchmark') }}" defer></script>
 </head>
 <body class="access-body">
-<main class="access-page">
-    <div class="access-card access-card--{{ access_mode }}">
-        <section class="access-form-side" aria-labelledby="access-title">
-            <div class="access-form-content">
-                {{ brand_link('home', 'access-brand', 'Social media benchmarking') }}
-                {% block access_intro %}{% endblock %}
+{% from 'public_navigation.html' import public_navigation %}
+<div class="public-masthead access-masthead">
+{% include 'public_backdrop.html' %}
+{{ public_navigation(access_mode) }}
+<div class="access-page public-wrap">
+    {% include 'auth_brand.html' %}
+    <main class="access-form-side">
+        {% set messages = get_flashed_messages(with_categories=true) %}
+        {% set recovery_confirmation = messages | selectattr('0', 'equalto', 'recovery-requested') | map(attribute='1') | first if access_mode == 'recovery' else none %}
+        <section class="access-card" aria-labelledby="access-title">
+            <div class="access-card-content">
+                <header class="access-intro">
+                    <img class="access-card-logo" src="{{ url_for('static', filename='brand/icon.svg') }}" width="44" height="44" alt="">
+                    <h1 id="access-title">{{ access_heading }}</h1>
+                    <p>{{ access_description }}</p>
+                </header>
 
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                    <div class="access-notices">
-                        {% for category, message in messages %}
-                            {% if category != 'dev-reset' %}
-                                {{ access_notice(category, message) }}
-                            {% elif access_mode == 'recovery' %}
-                                <div class="access-notice" data-tone="info" role="status">
-                                    <span aria-hidden="true">i</span>
-                                    <p><strong>Development recovery link</strong><br>
-                                        <a href="{{ message.split('Development recovery link: ', 1)[1] }}">Open password reset</a>
-                                    </p>
-                                </div>
-                            {% endif %}
-                        {% endfor %}
+                {% if token_invalid or recovery_confirmation %}
+                <div class="access-form">
+                    <div class="access-fields">
+                        {% if token_invalid %}
+                            {{ access_notice('error', error_message|default('This password reset link is invalid or expired.')) }}
+                        {% else %}
+                            <div class="access-mail-note access-mail-note--complete" role="status">
+                                <i class="fa-solid fa-envelope-circle-check" aria-hidden="true"></i>
+                                <div><strong>Recovery request received</strong><p>{{ recovery_confirmation }}</p></div>
+                            </div>
+                        {% endif %}
+                        {{ access_notices(messages) }}
                     </div>
+                    {% if token_invalid %}
+                        {{ access_link(url_for('forgot_password'), 'Request New Reset Link') }}
+                    {% else %}
+                        {{ access_link(url_for('login'), 'Back to Sign In') }}
                     {% endif %}
-                {% endwith %}
+                </div>
+                {% else %}
+                <form class="access-form" id="{{ access_form_id }}" method="post"{% if access_form_action %} action="{{ access_form_action }}"{% endif %} data-auth-form>
+                    <div class="access-fields">
+                        {{ access_notices(messages) }}
+                        {% block access_fields %}{% endblock %}
+                    </div>
+                    {{ access_submit(access_button, access_pending) }}
+                </form>
+                {% endif %}
 
-                {% block access_form %}{% endblock %}
+                <p class="access-switch">{% block access_switch %}{% endblock %}</p>
             </div>
         </section>
-
-        <aside class="access-visual" aria-labelledby="access-visual-title">
-            <header class="access-visual-copy">
-                <h2 id="access-visual-title">{{ visual_heading }}</h2>
-                <p>{{ visual_description }}</p>
-            </header>
-
-            <div class="access-art">
-                <img src="{{ url_for('static', filename='auth/' ~ access_art ~ '.webp') }}"
-                     width="1010" height="673" decoding="async" alt="">
-                {% if access_mode == 'signin' or access_mode == 'signup' %}
-                <div class="access-art-note access-art-note--sentiment" aria-hidden="true">
-                    <span class="access-art-symbol"><i class="fa-solid fa-chart-pie"></i></span>
-                    <div><strong>{{ 'Sentiment' if access_mode == 'signin' else 'Customer feedback' }}</strong>
-                        <small>{{ 'Positive · Neutral · Negative' if access_mode == 'signin' else 'Review comments by sentiment' }}</small></div>
-                </div>
-                <div class="access-art-note access-art-note--engagement" aria-hidden="true">
-                    <span class="access-art-symbol"><i class="fa-solid fa-chart-simple"></i></span>
-                    <div><strong>{{ 'Engagement' if access_mode == 'signin' else 'Competitor comparison' }}</strong>
-                        <small>{{ 'Compare likes and shares' if access_mode == 'signin' else 'Track businesses by platform' }}</small></div>
-                </div>
-                {% endif %}
-            </div>
-
-            {% if access_mode == 'signin' %}
-            <ul class="access-visual-list" aria-label="Supported platforms">
-                <li><i class="fa-brands fa-facebook-f" aria-hidden="true"></i>Facebook</li>
-                <li><i class="fa-brands fa-instagram" aria-hidden="true"></i>Instagram</li>
-                <li><i class="fa-brands fa-tiktok" aria-hidden="true"></i>TikTok</li>
-            </ul>
-            {% elif access_mode == 'recovery' %}
-            <ul class="access-visual-list" aria-label="Recovery link details">
-                <li><i class="fa-solid fa-key" aria-hidden="true"></i>Single-use link</li>
-                <li><i class="fa-solid fa-clock" aria-hidden="true"></i>Expires in 30 minutes</li>
-            </ul>
-            {% endif %}
-        </aside>
-    </div>
-</main>
+    </main>
+</div>
+</div>
 </body>
 </html>

@@ -1,0 +1,57 @@
+<figure class="benchmark-board" data-benchmark-preview aria-label="Interactive example of SocialBench AI benchmarking">
+    <figcaption class="benchmark-board-heading">
+        <span class="benchmark-mark"><img src="{{ url_for('static', filename='brand/icon.svg') }}" width="23" height="23" alt=""></span>
+        <div><strong>Competitor overview</strong><span>Cross-platform analytics</span></div>
+        <span class="benchmark-demo"><i aria-hidden="true"></i> Demo data</span>
+    </figcaption>
+
+    <div class="benchmark-platforms" role="group" aria-label="Demo platform" hidden>
+        <button type="button" data-platform="Instagram" aria-pressed="true"><i class="fa-brands fa-instagram" aria-hidden="true"></i> Instagram</button>
+        <button type="button" data-platform="TikTok" aria-pressed="false"><i class="fa-brands fa-tiktok" aria-hidden="true"></i> TikTok</button>
+        <button type="button" data-platform="Facebook" aria-pressed="false"><i class="fa-brands fa-facebook" aria-hidden="true"></i> Facebook</button>
+    </div>
+
+    <div class="benchmark-tile benchmark-chart">
+        <div class="benchmark-chart-header">
+            <div><strong>Engagement over time</strong><span data-benchmark-platform aria-live="polite">Instagram sample · Last 7 days</span></div>
+            <ul class="benchmark-lines-legend" aria-label="Chart series">
+                <li>Your brand</li><li>Competitor A</li>
+            </ul>
+        </div>
+        <div class="benchmark-plot" aria-hidden="true">
+            <svg viewBox="0 0 420 100" preserveAspectRatio="none" focusable="false">
+                <defs>
+                    <linearGradient id="benchmark-preview-fill" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox">
+                        <stop stop-color="#a3a6ff" stop-opacity=".26"/>
+                        <stop offset="1" stop-color="#a3a6ff" stop-opacity="0"/>
+                    </linearGradient>
+                </defs>
+                <path class="benchmark-gridlines" d="M0 20H420M0 45H420M0 70H420M0 95H420M0 20V95M70 20V95M140 20V95M210 20V95M280 20V95M350 20V95M420 20V95"/>
+                <path data-benchmark-area fill="url(#benchmark-preview-fill)" d="M0 82L70 66L140 73L210 37L280 48L350 25L420 13V100H0Z"/>
+                <polyline data-benchmark-line="competitor" class="benchmark-series benchmark-series--competitor" points="0,89 70,77 140,81 210,58 280,63 350,46 420,40"/>
+                <polyline data-benchmark-line="brand" class="benchmark-series benchmark-series--brand" points="0,82 70,66 140,73 210,37 280,48 350,25 420,13"/>
+            </svg>
+            <div class="benchmark-days"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        </div>
+    </div>
+
+    <div class="benchmark-summary">
+        <div class="benchmark-tile benchmark-sentiment">
+            <strong>Audience sentiment</strong>
+            <div class="benchmark-sentiment-body">
+                <div class="benchmark-ring" aria-hidden="true"></div>
+                <ul class="benchmark-sentiment-legend">
+                    <li>Positive</li><li>Neutral</li><li>Negative</li>
+                </ul>
+            </div>
+        </div>
+        <div class="benchmark-tile benchmark-ranking">
+            <strong>Competitor comparison</strong>
+            <ul aria-label="Example rankings">
+                <li><span>Your brand</span><i data-benchmark-bar style="--benchmark-value:82%" aria-hidden="true"></i></li>
+                <li><span>Competitor A</span><i data-benchmark-bar style="--benchmark-value:64%" aria-hidden="true"></i></li>
+                <li><span>Competitor B</span><i data-benchmark-bar style="--benchmark-value:46%" aria-hidden="true"></i></li>
+            </ul>
+        </div>
+    </div>
+</figure>

@@ -1,0 +1,222 @@
+/* Workspace surfaces sit above the shared canvas and below menus and dialogs. */
+.dashboard-body {
+    --workspace-gap: 14px;
+    --workspace-section-gap: 20px;
+    --workspace-card-pad: clamp(14px, 1.35vw, 18px);
+    --workspace-table-hover: var(--theme-blue-surface);
+}
+
+body.dashboard-body {
+    --workspace-heading-wash: radial-gradient(ellipse 49% 110px at 39% 120px,
+        color-mix(in srgb, var(--theme-background) 82%, transparent) 20%, transparent 100%);
+    background-color: var(--theme-background);
+    background-image: var(--workspace-heading-wash), url("../illustrations/workspace-batik.svg"), url("../illustrations/workspace-floral.svg");
+    background-repeat: no-repeat, repeat, no-repeat;
+    background-position: left top, center top, right -22px bottom -22px;
+    background-size: 100% 260px, 64px 64px, clamp(190px, 22vw, 310px) auto;
+    background-attachment: scroll, scroll, fixed;
+}
+
+.workspace-shell { gap: 16px; }
+.workspace-content { gap: var(--workspace-gap); }
+.workspace-sidebar { gap: 12px; }
+.workspace-nav { flex: 0 0 auto; }
+.workspace-brand-row { padding-bottom: 11px; }
+.workspace-header { min-height: 54px; }
+.workspace-header .workspace-context-badge,
+.workspace-header .workspace-business-pill { background: var(--theme-blue-surface); }
+
+#main-content :is(.panel, .account-card, .dashboard-panel) {
+    background: var(--surface-white);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--panel-radius);
+    box-shadow: var(--theme-shadow);
+}
+#main-content :is(.workspace-panel, .sa-panel, .bm-panel, .settings-card, .rp-config, .rp-summary) {
+    padding: var(--workspace-card-pad);
+    border-radius: var(--panel-radius);
+}
+#main-content :is(.workspace-panel-heading, .dashboard-panel-heading, .sa-panel-heading, .bm-panel-header, .settings-card-heading) h2 {
+    font-weight: var(--weight-card);
+}
+#main-content :is(.workspace-panel-heading, .bm-panel-header, .settings-card-heading) { margin-bottom: 10px; }
+#main-content :is(.dashboard-panel-heading, .sa-panel-heading, .bm-panel-header, .settings-card-heading) p {
+    margin-top: 3px;
+}
+
+/* Filters and supporting surfaces use the lavender and blue tiers. */
+#overview .overview-filter-toolbar,
+#main-content :is(.bm-filters, .sa-filterbar, .workspace-competitor-picker) {
+    border-color: var(--theme-border);
+    background: var(--theme-surface);
+}
+#main-content .workspace-competitor-picker { --panel-surface: var(--theme-surface); }
+#main-content :is(.bm-filters, .sa-filterbar, .workspace-competitor-picker) { padding: 9px; }
+#main-content :is(.bm-field, .sa-field) { background: var(--theme-paper); }
+#main-content :is(.ui-action, .bm-button, .sa-action, .rp-button) { border-radius: var(--control-radius); }
+#main-content :is(.bm-field, .sa-field, .overview-filter-control):focus-within,
+#main-content :is(.settings-field, .manual-field, .rp-fields, .account-field)
+    :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not(.date-value-hidden), textarea):focus {
+    border-color: var(--theme-indigo);
+    box-shadow: 0 0 0 2px var(--theme-focus-ring);
+}
+#main-content input:is([type="checkbox"], [type="radio"]) { accent-color: var(--theme-indigo); }
+#main-content :is(.sa-date-popover, .sot-date-form) { border-color: var(--theme-border); box-shadow: var(--theme-shadow); }
+
+.workspace-record-table .sentiment-label {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-weight: var(--weight-label);
+}
+.sentiment-label.sentiment-positive { color: var(--sentiment-positive-ink); background: var(--sentiment-positive-soft); }
+.sentiment-label.sentiment-negative { color: var(--sentiment-negative-ink); background: var(--sentiment-negative-soft); }
+.sentiment-label.sentiment-neutral { color: var(--sentiment-neutral-ink); background: var(--sentiment-neutral-soft); }
+
+#main-content :is(.workspace-business-tag, .sa-scope) {
+    background: var(--theme-blue-surface);
+}
+#main-content :is(.workspace-overview-grid > div, .workspace-coverage-grid > div, .sa-business,
+    .bm-sentiment-row, .settings-data-totals > div, .overview-coverage-item, .rp-summary-meta > div) {
+    background: var(--surface-white);
+}
+#main-content :is(.workspace-panel-icon, .sa-panel-icon, .bm-panel-icon, .bm-heading-icon,
+    .sa-heading-icon, .settings-heading-icon) { border-radius: 10px; }
+#main-content :is(.bm-heading-icon, .sa-heading-icon, .settings-heading-icon) {
+    width: 39px;
+    height: 39px;
+    font-size: 16px;
+    border-color: var(--theme-border);
+    background: var(--theme-blue-surface);
+}
+
+/* Tighten the vertical rhythm around the existing content and align KPI rows. */
+#overview { --overview-gap: var(--workspace-gap); }
+#overview .overview-heading { margin-bottom: 12px; }
+#overview .overview-filter-toolbar { margin-bottom: var(--workspace-gap); padding: 8px; }
+#overview .overview-kpi {
+    grid-template-rows: minmax(34px, auto) auto 1fr;
+    min-height: 103px;
+    background: var(--theme-paper);
+}
+#overview .overview-record-count { background: var(--theme-blue-surface); }
+#overview .overview-analysis-grid > .dashboard-panel,
+#overview .overview-insights .dashboard-panel { padding: var(--workspace-card-pad); }
+.overview-summary-column {
+    grid-column: span 5;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    align-content: start;
+    gap: var(--workspace-gap);
+}
+#overview .overview-summary-column .dashboard-panel {
+    grid-column: 1;
+    margin: 0;
+    padding: var(--workspace-card-pad);
+}
+#overview .overview-coverage-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+#overview .overview-coverage-item { padding: 7px 8px; font-size: 12px; }
+#overview .overview-coverage-item small { font-size: 11px; }
+#overview .overview-coverage-note { margin-top: 8px; }
+#overview .overview-chart-frame { height: 208px; }
+#overview .overview-donut-frame { height: 172px; }
+#overview .overview-donut-legend { margin-top: 10px; padding-top: 8px; }
+#overview .overview-inline-empty { margin: 8px 0 2px; }
+#overview .overview-insights { margin-top: var(--workspace-section-gap); }
+.sot-plot { height: clamp(188px, 17vw, 225px); }
+.sot-tooltip { border-color: var(--theme-border); }
+
+#main-content :is(.collection-workspace, .benchmark-workspace, .sentiment-workspace,
+    .reports-workspace, .profile-workspace, #settings-panel) { gap: var(--workspace-gap); }
+#main-content #data-collection { gap: var(--workspace-gap); padding-bottom: var(--workspace-section-gap); }
+#main-content .collection-workspace .workspace-drop { min-height: 92px; }
+#main-content .workspace-record-filters {
+    padding: 10px;
+    border: 1px solid var(--theme-border);
+    border-radius: var(--control-radius);
+    background: var(--theme-surface);
+}
+#main-content .workspace-coverage-grid { gap: 9px; }
+#main-content .bm-kpi,
+#main-content .sa-kpi { min-height: 110px; }
+#main-content .bm-chart-frame:not(.bm-business-chart) { height: 204px; }
+#main-content .sa-chart-frame { height: 208px; margin-top: 11px; }
+#main-content .sa-platform-frame { height: 174px; }
+#main-content .sa-donut-frame { width: min(100%, 170px); height: 170px; margin-top: 10px; }
+#main-content .sa-primary-charts .sa-empty { min-height: 120px; }
+#main-content .sa-feedback-tools { margin-block: 10px; }
+#main-content .rp-summary-meta > div {
+    padding: 7px 9px;
+    border: 1px solid var(--theme-border);
+    border-radius: 8px;
+}
+#main-content .rp-config { gap: 11px; }
+#main-content .motion-empty { padding-block: 14px; }
+
+#main-content .profile-workspace { --account-spacing: var(--workspace-card-pad); margin-top: 0; }
+#main-content .profile-setting-summary { padding-block: 9px; }
+#main-content .settings-heading { margin-bottom: var(--workspace-gap); }
+#main-content .settings-layout { gap: var(--workspace-gap); }
+
+/* Matrix cells carry their own data colors. */
+#main-content :is(.ui-data-table, .bm-table, .sa-chart-table, .sa-feedback-table, .settings-table) {
+    background: var(--surface-white);
+}
+#main-content :is(.ui-data-table, .bm-table, .sa-chart-table, .sa-feedback-table, .settings-table) thead th {
+    background: var(--surface-white);
+    border-bottom: 1px solid var(--theme-border);
+}
+#main-content :is(.ui-data-table, .bm-table:not(.bm-coverage-table), .sa-chart-table, .sa-feedback-table, .settings-table) tbody tr {
+    background: var(--surface-white);
+}
+#main-content :is(.ui-data-table, .bm-table:not(.bm-coverage-table), .sa-chart-table, .settings-table) tbody tr:is(:hover, :focus-within) {
+    background: var(--workspace-table-hover);
+}
+#main-content :is(.workspace-record-table, .bm-table) :is(th, td) { padding-block: 7px; }
+#main-content .sa-chart-table :is(th, td):not(:first-child),
+#main-content .settings-table :is(th, td):nth-child(n+3) {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+@media (min-width: 761px) {
+    #main-content .sa-feedback-table :is(th, td) { padding-block: 8px; }
+    #main-content .sa-feedback-table :is(th, td):nth-child(6) {
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+@media (min-width: 901px) {
+    .workspace-shell { padding-inline: clamp(16px, 1.55vw, 26px); }
+}
+@media (min-width: 1180px) {
+    #overview .overview-heading {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 14px;
+    }
+    #overview .overview-heading-actions { justify-content: flex-end; gap: 7px; }
+    #main-content .workspace-manual-form > .workspace-form-grid {
+        grid-template-columns: minmax(0, .75fr) minmax(0, 1fr) minmax(0, 1.4fr);
+    }
+    #main-content .workspace-manual-form > .workspace-form-grid > :has(input[name="post_url"]) {
+        grid-column: auto;
+    }
+}
+@media (max-width: 810px) {
+    .overview-summary-column { grid-column: 1 / -1; }
+}
+@media (max-width: 640px) {
+    body.dashboard-body {
+        --workspace-heading-wash: radial-gradient(ellipse 83% 106px at 36% 163px,
+            color-mix(in srgb, var(--theme-background) 82%, transparent) 20%, transparent 100%);
+        background-size: 100% 280px, 48px 48px, 160px auto;
+        background-attachment: scroll;
+    }
+    .dashboard-body { --workspace-gap: 11px; --workspace-card-pad: 12px; --workspace-section-gap: 16px; }
+    .workspace-shell { gap: 10px; }
+    .workspace-header { min-height: 0; }
+    #overview .overview-kpi { padding: 10px; }
+    #main-content .workspace-record-filters { padding: 8px; }
+}

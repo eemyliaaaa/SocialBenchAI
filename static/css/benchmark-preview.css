@@ -1,0 +1,186 @@
+.benchmark-board {
+    --board-pad: clamp(12px, 2.3vw, 21px);
+    --board-gap: 10px;
+    --chart-height: 130px;
+    --preview-positive-share: 61%;
+    --preview-neutral-end: 84%;
+    --preview-positive-color: color-mix(in srgb, var(--sentiment-positive) 58%, var(--surface-white));
+    --preview-neutral-color: color-mix(in srgb, var(--sentiment-neutral) 58%, var(--surface-white));
+    --preview-negative-color: color-mix(in srgb, var(--sentiment-negative) 58%, var(--surface-white));
+    display: grid;
+    gap: var(--board-gap);
+    container-type: inline-size;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+    padding: var(--board-pad);
+    border: 1px solid #53578c;
+    border-radius: 20px;
+    background: radial-gradient(ellipse at 100% 0%, #3e4175, transparent 68%), #232645;
+    color: #f6f5ff;
+    box-shadow: 0 22px 52px #36336636, 0 4px 12px #24284d25;
+    font-size: 13px;
+    line-height: 1.35;
+}
+.benchmark-board-heading {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    margin-bottom: 1px;
+}
+.benchmark-mark {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 37px;
+    height: 37px;
+    border: 1px solid #ffffff24;
+    border-radius: 9px;
+    background: #ffffff10;
+}
+.benchmark-mark img { display: block; }
+.benchmark-board-heading strong { display: block; font-size: 15px; font-weight: 650; }
+.benchmark-board-heading div > span,
+.benchmark-chart-header div > span {
+    display: block;
+    margin-top: 2px;
+    color: #c0c4e5;
+    font-size: 11px;
+}
+.benchmark-demo {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-inline-start: auto;
+    padding: 4px 7px;
+    border: 1px solid #d4c9ff45;
+    border-radius: 6px;
+    background: #d9cfff19;
+    color: #ede8ff;
+    font-size: 10px;
+    white-space: nowrap;
+}
+.benchmark-demo i { width: 5px; height: 5px; border-radius: 50%; background: #cec2ff; }
+.benchmark-platforms:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; }
+.benchmark-board .benchmark-platforms button {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 34px;
+    padding: 4px 8px;
+    border: 1px solid #7479a66b;
+    border-radius: 7px;
+    background: #282c50;
+    color: #e6e7ff;
+    font-size: 11px;
+    font-weight: 550;
+    cursor: pointer;
+}
+.benchmark-board .benchmark-platforms button:is([aria-pressed="true"], :hover) {
+    border-color: #afaaff;
+    background: #4b4e86;
+    color: #fff;
+}
+.benchmark-board button:focus-visible { outline: 2px solid #d9caff; outline-offset: 2px; }
+.benchmark-tile {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #7277a26b;
+    border-radius: 11px;
+    background: #292e51;
+}
+.benchmark-chart-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    flex-wrap: wrap;
+    gap: 7px 11px;
+    margin-bottom: 8px;
+}
+.benchmark-tile strong { color: #fff; font-size: 12px; font-weight: 650; }
+.benchmark-lines-legend, .benchmark-sentiment-legend, .benchmark-ranking ul {
+    display: grid;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: #e1e2fa;
+    font-size: 11px;
+}
+.benchmark-lines-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
+.benchmark-lines-legend li, .benchmark-sentiment-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.benchmark-lines-legend li::before, .benchmark-sentiment-legend li::before {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #b4b1ff;
+    content: "";
+}
+.benchmark-lines-legend li:nth-child(2)::before { background: #e69fcf; }
+.benchmark-plot svg { display: block; width: 100%; height: var(--chart-height); overflow: visible; }
+.benchmark-gridlines {
+    fill: none;
+    stroke: #aeb5ec34;
+    stroke-dasharray: 3 5;
+    vector-effect: non-scaling-stroke;
+}
+.benchmark-series {
+    fill: none;
+    stroke: #b4b1ff;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+.benchmark-series--competitor { stroke: #e69fcf; stroke-dasharray: 5 4; stroke-width: 2; }
+.benchmark-days { display: flex; justify-content: space-between; gap: 4px; margin-top: 3px; color: #c3c6e8; font-size: 10px; }
+.benchmark-summary {
+    display: grid;
+    grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+    gap: var(--board-gap);
+}
+.benchmark-sentiment-body { display: flex; align-items: center; gap: 10px; margin-top: 9px; }
+.benchmark-ring {
+    flex: none;
+    width: 48px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #292e51 69%, transparent 72%),
+        conic-gradient(var(--preview-positive-color) 0 var(--preview-positive-share),
+            var(--preview-neutral-color) var(--preview-positive-share) var(--preview-neutral-end),
+            var(--preview-negative-color) var(--preview-neutral-end));
+}
+.benchmark-sentiment-legend li:first-child::before { background: var(--preview-positive-color); }
+.benchmark-sentiment-legend li:nth-child(2)::before { background: var(--preview-neutral-color); }
+.benchmark-sentiment-legend li:last-child::before { background: var(--preview-negative-color); }
+.benchmark-ranking ul { gap: 4px; margin-top: 8px; }
+.benchmark-ranking li {
+    display: grid;
+    grid-template-columns: minmax(66px, auto) minmax(10px, 1fr);
+    align-items: center;
+    gap: 5px;
+}
+.benchmark-ranking li i {
+    height: 5px;
+    border-radius: 5px;
+    background: linear-gradient(90deg, #b4b1ff, #8586df) left / var(--benchmark-value) 100% no-repeat, #434973;
+}
+.benchmark-ranking li:not(:first-child) i { background-image: linear-gradient(90deg, #b592d0, #8d76c3); }
+
+@container (max-width: 300px) {
+    .benchmark-board-heading strong { font-size: 13px; }
+    .benchmark-board-heading div > span { font-size: 10px; }
+    .benchmark-tile { padding: 9px; }
+    .benchmark-platforms:not([hidden]) { gap: 4px; }
+    .benchmark-board .benchmark-platforms button { padding-inline: 5px; }
+    .benchmark-summary { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .benchmark-board .benchmark-platforms button { transition: background-color 160ms ease, border-color 160ms ease; }
+}

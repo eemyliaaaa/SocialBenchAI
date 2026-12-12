@@ -1,8 +1,9 @@
+{% from 'brand.html' import brand_logo %}
 <article class="report-paper" aria-labelledby="document-title">
     <header class="rd-cover">
         <div class="rd-brand">
-            <img src="{{ url_for('static', filename='favicon.png') }}" width="36" height="36" alt="">
-            <div><strong>SocialBench AI</strong><span>Cross-Platform Competitor Benchmarking</span></div>
+            {{ brand_logo() }}
+            <span>Cross-Platform Competitor Benchmarking</span>
         </div>
         <div class="rd-title-block">
             <h1 id="document-title">{{ document.title }}</h1>

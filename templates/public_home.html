@@ -1,0 +1,185 @@
+{% from 'public_navigation.html' import public_navigation, public_actions %}
+{% set signed_in = session.get('user_id') %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <meta name="description" content="Compare social media performance and understand audience sentiment across Facebook, Instagram and TikTok with SocialBench AI.">
+    <title>SocialBench AI | Social Media Competitor Benchmarking</title>
+    {% include 'ui_head.html' %}
+    {% include 'public_assets.html' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/public-home.css', v='compact-flow') }}">
+    <script src="{{ url_for('static', filename='js/public-home.js', v='1') }}" defer></script>
+    {% if not signed_in %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/benchbot.css', v='homepage-guide') }}">
+    <script src="{{ url_for('static', filename='js/benchbot.js', v='homepage-guide') }}" defer></script>
+    {% endif %}
+</head>
+<body class="access-body public-home">
+{{ public_navigation('home', signed_in) }}
+<main>
+    <section class="public-masthead public-hero" id="home" tabindex="-1" aria-labelledby="public-hero-title">
+        {% include 'public_backdrop.html' %}
+        <div class="public-wrap public-hero-inner">
+            <div class="public-hero-copy">
+                <div class="public-topic"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> AI-powered competitor benchmarking</div>
+                <h1 id="public-hero-title">See where <em>your brand stands.</em></h1>
+                <p>Compare engagement across Facebook, Instagram and TikTok, understand what customers are saying, and discover how your business performs against competitors.</p>
+                {% if not signed_in %}
+                <div class="public-actions">
+                    <a class="public-button public-button--primary" href="{{ url_for('login', mode='signup') }}">Get Started</a>
+                    <a class="public-button public-button--quiet" href="{{ url_for('home', _anchor='features') }}">Explore Features</a>
+                </div>
+                {% else %}
+                {{ public_actions(signed_in) }}
+                {% endif %}
+                <ul class="public-capabilities" aria-label="SocialBench AI capabilities">
+                    <li><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Cross-platform analytics</li>
+                    <li><i class="fa-regular fa-comments" aria-hidden="true"></i> AI sentiment analysis</li>
+                    <li><i class="fa-solid fa-code-compare" aria-hidden="true"></i> Competitor benchmarking</li>
+                </ul>
+            </div>
+            {% include 'benchmark_preview.html' %}
+        </div>
+    </section>
+
+    <section class="public-section public-about" id="about" tabindex="-1" aria-labelledby="public-about-title">
+        <div class="public-wrap public-about-grid" data-home-reveal>
+            <div class="public-section-copy">
+                <h2 id="public-about-title">About SocialBench AI</h2>
+                <p>SocialBench AI is an AI-powered benchmark for social media performance. It brings together what people do with your posts, what they say about them, and how those patterns compare with competitors.</p>
+                <a class="public-section-link" href="{{ url_for('home', _anchor='how-it-works') }}">See how it works <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a>
+            </div>
+            <div class="public-benefits">
+                <img src="{{ url_for('static', filename='illustrations/benchmark.svg') }}" width="124" height="84" loading="lazy" alt="">
+                <ul aria-label="Benefits">
+                    <li>See engagement across platforms in one place.</li>
+                    <li>Find patterns in customer feedback.</li>
+                    <li>Put your performance in context with competitor comparisons.</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <section class="public-section public-features" id="features" tabindex="-1" aria-labelledby="public-features-title">
+        <div class="public-wrap" data-home-reveal>
+            <h2 id="public-features-title">Features</h2>
+            <div class="public-feature-grid">
+                <article class="public-feature-card">
+                    <div class="public-feature-art public-feature-art--analytics" aria-hidden="true">
+                        <div class="feature-platform-icons"><i class="fa-brands fa-facebook"></i><i class="fa-brands fa-instagram"></i><i class="fa-brands fa-tiktok"></i></div>
+                        <div class="feature-plot"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                    </div>
+                    <h3>Cross-Platform Analytics</h3>
+                    <p>Bring Facebook, Instagram and TikTok records together to compare likes, comments and shares.</p>
+                    <ul class="public-feature-example" aria-label="Supported platforms">
+                        <li><i class="fa-brands fa-facebook" aria-hidden="true"></i> Facebook</li>
+                        <li><i class="fa-brands fa-instagram" aria-hidden="true"></i> Instagram</li>
+                        <li><i class="fa-brands fa-tiktok" aria-hidden="true"></i> TikTok</li>
+                    </ul>
+                </article>
+                <article class="public-feature-card">
+                    <div class="public-feature-art public-feature-art--sentiment" aria-hidden="true">
+                        <div class="feature-comment"><i class="fa-regular fa-comment-dots"></i><span>“Sedap, will order again!”</span></div>
+                        <span class="feature-sentiment-pill">Positive sentiment</span>
+                    </div>
+                    <h3>AI Sentiment Analysis</h3>
+                    <p>Group comments by sentiment. The model considers common Malay variants in mixed Malay–English comments.</p>
+                    <ul class="public-feature-example public-sentiments" aria-label="Sentiment labels">
+                        <li>Positive</li><li>Neutral</li><li>Negative</li>
+                    </ul>
+                </article>
+                <article class="public-feature-card">
+                    <div class="public-feature-art public-feature-art--benchmark" aria-hidden="true">
+                        <div class="feature-comparison"><span>Your brand</span><i></i><span>Competitor A</span><i></i></div>
+                    </div>
+                    <h3>Competitor Benchmarking</h3>
+                    <p>Compare engagement and audience sentiment with competitors using the records in your workspace.</p>
+                    <div class="public-feature-example public-comparison">
+                        <span>Your business</span><i class="fa-solid fa-arrows-left-right" aria-hidden="true"></i><span>Competitor</span>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
+    {% include 'public_workflow.html' %}
+    {% include 'public_dashboard_showcase.html' %}
+
+    {% if not signed_in %}
+    <section class="public-section public-guide" aria-labelledby="public-guide-title">
+        <div class="public-wrap public-guide-card" data-home-reveal>
+            <div class="public-guide-art">
+                <img src="{{ url_for('static', filename='brand/benchbot.svg', v='refined') }}" width="108" height="129" loading="lazy" alt="">
+            </div>
+            <div>
+                <h2 id="public-guide-title">Meet BenchBot</h2>
+                <p>Ask the SocialBench AI guide how benchmarking works, what the sentiment results mean, or where to start.</p>
+                <button class="public-button public-button--primary" type="button" data-benchbot-open aria-controls="benchbot-chat" aria-expanded="false" hidden>
+                    <i class="fa-regular fa-comment-dots" aria-hidden="true"></i> Chat with BenchBot
+                </button>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    <div class="public-wrap public-home-end" data-home-reveal>
+        <section class="public-contact-panel" id="contact" tabindex="-1" aria-labelledby="public-contact-title">
+            <span class="public-contact-icon" aria-hidden="true"><i class="fa-regular fa-life-ring"></i></span>
+            <div>
+                <h2 id="public-contact-title">Contact</h2>
+                {% if contact_email %}
+                <p>Contact SocialBench AI for help or to share feedback.</p>
+                <a class="public-section-link" href="mailto:{{ contact_email | urlencode | replace('%40', '@') }}"><i class="fa-regular fa-envelope" aria-hidden="true"></i> {{ contact_email }}</a>
+                {% else %}
+                <p>Need help signing in?</p>
+                <a class="public-section-link" href="{{ url_for('forgot_password') }}">Reset your password</a>
+                {% endif %}
+            </div>
+        </section>
+
+        <section class="public-final-card public-final" aria-labelledby="public-final-title">
+            <div>
+                <h2 id="public-final-title">Ready to benchmark your brand?</h2>
+                <p>Compare performance and track audience sentiment in your workspace.</p>
+            </div>
+            {% if signed_in %}
+            <a class="public-button public-button--primary" href="{{ url_for('dashboard') }}">Open Dashboard <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            {% else %}
+            <a class="public-button public-button--primary" href="{{ url_for('login', mode='signup') }}">Get Started <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+            {% endif %}
+        </section>
+    </div>
+</main>
+<footer class="public-footer">
+    <div class="public-wrap public-footer-content">
+        <div class="public-footer-brand">
+            <a href="{{ url_for('home', _anchor='home') }}"><img src="{{ url_for('static', filename='brand/logo.svg') }}" width="218" height="48" alt="SocialBench AI"></a>
+            <p>Cross-platform social media analytics and AI-powered competitor benchmarking.</p>
+        </div>
+        <nav aria-label="Footer navigation">
+            <a href="{{ url_for('home', _anchor='home') }}">Home</a>
+            <a href="{{ url_for('home', _anchor='about') }}">About</a>
+            <a href="{{ url_for('home', _anchor='features') }}">Features</a>
+            <a href="{{ url_for('home', _anchor='contact') }}">Contact</a>
+        </nav>
+        <nav aria-label="Footer account links">
+            {% if signed_in %}
+            <a href="{{ url_for('dashboard') }}">Dashboard</a>
+            {% else %}
+            <a href="{{ url_for('login') }}">Sign In</a>
+            <a href="{{ url_for('login', mode='signup') }}">Get Started</a>
+            {% endif %}
+        </nav>
+    </div>
+    <div class="public-wrap public-footer-bottom">
+        <small>© {{ copyright_year }} SocialBench AI</small>
+        <a href="{{ url_for('home', _anchor='home') }}">Back to top <i class="fa-solid fa-arrow-up" aria-hidden="true"></i></a>
+    </div>
+</footer>
+{% if not signed_in %}
+{% include 'benchbot.html' %}
+{% endif %}
+</body>
+</html>

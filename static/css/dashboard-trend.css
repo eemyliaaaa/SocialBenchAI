@@ -1,8 +1,8 @@
 #overview .overview-analysis-grid > .sentiment-time-card {
-    --sot-ink: #292d45;
+    --sot-ink: var(--theme-text);
     --sot-muted: #626985;
-    --sot-border: #e5e7f0;
-    --sot-blue: #6485f5;
+    --sot-border: var(--theme-border);
+    --sot-blue: var(--theme-blue);
     --sot-positive: var(--sentiment-positive);
     --sot-negative: var(--sentiment-negative);
     --sot-neutral: var(--sentiment-neutral);
@@ -13,7 +13,7 @@
     overflow: visible;
     padding: clamp(13px, 2vw, 19px);
     border-radius: var(--panel-radius);
-    background: #fff;
+    background: var(--surface-white);
     box-shadow: var(--theme-shadow);
     color: var(--sot-ink);
     scroll-margin-top: 96px;
@@ -78,12 +78,12 @@
     padding: 12px;
     border: 1px solid var(--sot-border);
     border-radius: 11px;
-    background: #fff;
+    background: var(--surface-white);
     box-shadow: 0 8px 20px #292d4518;
 }
 .sot-date-form label { display: grid; gap: 4px; color: var(--sot-muted); font-size: 11px; font-weight: var(--weight-label); }
 #sentiment-over-time .sot-date-form :is(input, button) { min-height: 34px; padding: 4px 8px; border-radius: 7px; font-size: 12px; }
-#sentiment-over-time .sot-date-form button { border: none; background: #5368c5; color: white; font-weight: var(--weight-control); }
+#sentiment-over-time .sot-date-form button { border: none; background: var(--theme-indigo); color: var(--surface-white); font-weight: var(--weight-control); }
 .sot-summary { align-items: flex-end; padding-bottom: 10px; border-bottom: 1px solid var(--sot-border); }
 .sot-summary > div > p { margin-top: 0; font-weight: var(--weight-label); }
 .sot-metric { display: flex; flex-wrap: wrap; align-items: center; column-gap: 7px; row-gap: 3px; }
@@ -111,7 +111,7 @@
     padding: 9px 10px;
     border: 1px solid var(--sot-border);
     border-radius: 11px;
-    background: #fff;
+    background: var(--surface-white);
     box-shadow: 0 6px 18px #292d451c;
     pointer-events: none;
     color: var(--sot-ink);

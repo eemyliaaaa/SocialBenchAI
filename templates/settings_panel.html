@@ -1,4 +1,6 @@
 {% from 'account_password.html' import password_form %}
+{% from 'brand.html' import brand_logo %}
+{% from 'illustration.html' import illustration %}
 {% macro select_field(key, label, choices, description='') %}
 <label class="settings-field" for="settings-{{ key }}">
     <span>{{ label }}</span>
@@ -194,7 +196,13 @@
 
     {% elif settings_section == 'about' %}
     <section class="settings-card" aria-labelledby="settings-about-title">
-        {{ header('SocialBench AI', 'AI-powered Cross-Platform Competitor Benchmarking.', 'settings-about-title') }}
+        <header class="settings-card-heading settings-about-heading">
+            <div>
+                <h2 id="settings-about-title">{{ brand_logo() }}</h2>
+                <p>AI-powered Cross-Platform Competitor Benchmarking.</p>
+            </div>
+            {{ illustration('bunga-raya', 84, 57) }}
+        </header>
         <dl class="settings-facts settings-about">
             <div><dt>Workspace purpose</dt><dd>Compare social media activity, engagement and customer sentiment.</dd></div>
             <div><dt>Supported platforms</dt><dd>Facebook, Instagram and TikTok</dd></div>

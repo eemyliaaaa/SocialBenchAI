@@ -1,46 +1,37 @@
 {% extends 'auth_layout.html' %}
-{% set access_mode = 'signup' if mode == 'signup' else 'signin' %}
-{% set access_title = 'Create Account' if access_mode == 'signup' else 'Sign In' %}
-{% set access_art = access_mode %}
-{% set visual_heading = 'A clearer view of your competition' if access_mode == 'signup' else 'Turn social conversations into business intelligence' %}
-{% set visual_description = 'Start a workspace to compare businesses and understand what customers are saying across platforms.' if access_mode == 'signup' else 'Understand customer sentiment and compare how businesses perform across social platforms.' %}
+{% set signup = mode == 'signup' %}
+{% set access_mode = 'signup' if signup else 'signin' %}
+{% set access_title = 'Create Account' if signup else 'Sign In' %}
+{% set access_heading = 'Create your account' if signup else 'Welcome back' %}
+{% set access_description = 'Set up your SocialBench AI workspace.' if signup else 'Sign in to continue to your analytics workspace.' %}
+{% set access_form_id = 'signupForm' if signup else 'signinForm' %}
+{% set access_form_action = url_for('register' if signup else 'login') %}
+{% set access_button = 'Create Account' if signup else 'Sign In' %}
+{% set access_pending = 'Creating account…' if signup else 'Signing in…' %}
 
-{% block access_intro %}
-<header class="access-heading">
-    {% if access_mode == 'signup' %}
-    <h1 id="access-title">Create an account</h1>
-    <p>Set up your SocialBench AI workspace.</p>
-    {% else %}
-    <h1 id="access-title">Sign in</h1>
-    <p>Welcome back to your SocialBench AI workspace.</p>
-    {% endif %}
-</header>
-{% endblock %}
-
-{% block access_form %}
-{% if access_mode == 'signup' %}
-<form class="access-fields" id="signupForm" action="{{ url_for('register') }}" method="post">
+{% block access_fields %}
+{% if signup %}
     {{ credential_field('signupName', 'Full name', 'name', 'text', 'name', 'fa-user',
                         'Your full name', signup_name, minlength=2, maxlength=100) }}
     {{ credential_field('signupEmail', 'Email address', 'email', 'email', 'email', 'fa-envelope',
                         'you@example.com', signup_email, maxlength=254) }}
     {{ credential_field('signupPassword', 'Password', 'password', 'password', 'new-password',
-                        'fa-lock', 'Create a password', minlength=8, hint='Use at least 8 characters.') }}
-    {{ access_submit('Create Account', 'Creating account…') }}
-</form>
-<p class="access-switch">Already have an account? <a href="{{ url_for('login') }}">Sign in</a></p>
+                        'fa-lock', 'Create a password', minlength=8, length_indicator=true) }}
+    {{ credential_field('signupConfirm', 'Confirm password', 'confirm_password', 'password', 'new-password',
+                        'fa-lock', 'Retype your password', minlength=8) }}
 {% else %}
-<form class="access-fields" id="signinForm" action="{{ url_for('login') }}" method="post">
-    {{ credential_field('signinEmail', 'Email address', 'email', 'email', 'username', 'fa-envelope',
+    {{ credential_field('signinEmail', 'Your email', 'email', 'email', 'username', 'fa-envelope',
                         'you@example.com', signin_email, maxlength=254) }}
-    {{ credential_field('signinPassword', 'Password', 'password', 'password', 'current-password',
-                        'fa-lock', 'Enter your password') }}
+    {{ credential_field('signinPassword', 'Password', 'password', 'password', 'current-password', 'fa-lock',
+                        'Enter your password') }}
     <div class="access-options">
-        <label class="access-remember"><input type="checkbox" name="remember"> Remember me</label>
+        <label class="access-remember"><input type="checkbox" name="remember"{% if request.form.get('remember') == 'on' %} checked{% endif %}> Remember me</label>
         <a href="{{ url_for('forgot_password') }}">Forgot password?</a>
     </div>
-    {{ access_submit('Sign In', 'Signing in…') }}
-</form>
-<p class="access-switch">New to SocialBench AI? <a href="{{ url_for('login', mode='signup') }}">Sign up</a></p>
 {% endif %}
+{% endblock %}
+
+{% block access_switch %}
+    {% if signup %}Already have an account? <a href="{{ url_for('login') }}">Sign In</a>
+    {% else %}Don’t have an account? <a href="{{ url_for('login', mode='signup') }}">Register</a>{% endif %}
 {% endblock %}

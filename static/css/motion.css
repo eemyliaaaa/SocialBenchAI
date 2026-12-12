@@ -1,0 +1,228 @@
+:root {
+    --motion-quick: 170ms;
+    --motion-control: 210ms;
+    --motion-modal: 240ms;
+    --motion-page: 310ms;
+    --motion-ease: cubic-bezier(.2, .7, .25, 1);
+}
+
+.motion-empty {
+    display: grid;
+    justify-items: center;
+    gap: 7px;
+    padding: 20px 14px;
+    color: var(--theme-muted-ink);
+    text-align: center;
+}
+.motion-empty strong { color: var(--theme-text); }
+.motion-empty p { margin: 0; }
+.motion-empty .ui-action { margin-top: 3px; }
+
+.sidebar-tip {
+    position: fixed;
+    z-index: 1100;
+    translate: 0 -50%;
+    padding: 6px 10px;
+    border-radius: 7px;
+    background: var(--theme-text);
+    color: var(--theme-paper);
+    font-size: 12px;
+    box-shadow: 0 4px 12px #292d4527;
+    pointer-events: none;
+}
+.sidebar-tip[hidden] { display: none; }
+[data-kpi] > strong { font-variant-numeric: tabular-nums; }
+
+:is(.access-action, .ui-action, .bm-button, .sa-action, .rp-button):disabled {
+    cursor: not-allowed;
+}
+:is(.workspace-record-filters, .bm-filters, [data-sa-submit], #report-config)[aria-busy] button[type="submit"],
+:is(.rp-button[data-report-download], [data-preview-import])[aria-busy] { cursor: progress; }
+.workspace-drop[data-file-selected] { border-style: solid; }
+.workspace-drop.is-dragging { outline: 2px solid var(--theme-indigo); outline-offset: 2px; }
+.collection-preview-notice.is-valid { color: #176647; }
+.collection-preview-notice.is-error, .rp-status[data-tone="error"] { color: #992f65; }
+.rp-status[data-tone="success"] { color: #176647; }
+[data-upload-progress] { width: 100%; accent-color: var(--theme-indigo); }
+[data-sa-live]:not(.sr-only, :empty) { color: var(--theme-indigo); font-size: 13px; }
+.bm-scope li[data-business-selected] { border-color: var(--theme-indigo); background: var(--theme-selected); }
+.workspace-link[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    inset-block: 25%;
+    inset-inline-start: 1px;
+    width: 2px;
+    border-radius: 2px;
+    background: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes motion-enter {
+        from { opacity: .5; translate: 0 6px; }
+    }
+    @keyframes motion-tooltip { from { opacity: 0; } }
+    @keyframes motion-check { from { opacity: .45; scale: .78; } }
+    @keyframes motion-shape { from { translate: 0 8px; opacity: .55; } }
+    @keyframes motion-upload { 50% { translate: 0 -3px; } }
+    @keyframes motion-skeleton {
+        0% { opacity: 0; }
+        50% { opacity: .66; }
+        100% { opacity: .42; }
+    }
+
+    .dashboard-main {
+        animation: motion-enter var(--motion-page) var(--motion-ease) both;
+    }
+    :is(#settings-panel[data-section-enter], .rp-summary, .collection-import-preview:not([hidden]), .motion-empty) {
+        animation: motion-enter var(--motion-modal) var(--motion-ease) both;
+    }
+    .overview-kpis { animation: motion-enter 310ms var(--motion-ease) 40ms both; }
+    .overview-analysis-grid { animation: motion-enter 330ms var(--motion-ease) 75ms both; }
+
+    :is(.overview-kpi, .bm-kpi, .sa-kpi, .rp-type-card, .rp-summary, .workspace-platform-grid > label) {
+        transition: translate var(--motion-control) var(--motion-ease), border-color var(--motion-control),
+            box-shadow var(--motion-control), background-color var(--motion-quick);
+    }
+    :is(.ui-action, .bm-button, .sa-action, .rp-button, .workspace-icon-button) {
+        transition: translate var(--motion-quick) var(--motion-ease), background-color var(--motion-quick),
+            border-color var(--motion-quick), box-shadow var(--motion-quick), color var(--motion-quick);
+    }
+    @media (hover: hover) {
+        :is(.overview-kpi, .bm-kpi, .sa-kpi, .rp-type-card, .rp-summary, .workspace-platform-grid > label):hover {
+            translate: 0 -2px;
+            box-shadow: 0 5px 14px #292d4513;
+        }
+        :is(.ui-action, .bm-button, .sa-action, .rp-button, .workspace-icon-button):not(:disabled, [aria-disabled="true"]):hover {
+            translate: 0 -1px;
+        }
+        .overview-kpi:hover .overview-kpi-icon { translate: 0 -2px; }
+        .workspace-link:hover .workspace-link-icon { translate: 2px 0; }
+    }
+    :is(.ui-action, .bm-button, .sa-action, .rp-button, .workspace-icon-button):not(:disabled, [aria-disabled="true"]):active {
+        translate: 0 1px;
+    }
+    :is(.overview-kpi-icon, .workspace-link-icon, .workspace-collapse-button svg) {
+        transition: translate var(--motion-quick) var(--motion-ease), transform var(--motion-control) var(--motion-ease),
+            background-color var(--motion-quick), color var(--motion-quick);
+    }
+    .workspace-link[aria-current="page"]::before { animation: motion-check 240ms var(--motion-ease) both; }
+    @media (min-width: 901px) {
+        .workspace-shell[data-sidebar-motion] { transition: grid-template-columns var(--motion-modal) var(--motion-ease); }
+        .workspace-shell[data-sidebar-motion]:not([data-sidebar-compact]) .workspace-brand .brand-logo-image {
+            animation: motion-tooltip var(--motion-modal) ease-out both;
+        }
+    }
+    @media (max-width: 900px) {
+        .workspace-shell[data-navigation-open] .workspace-sidebar { animation: motion-enter var(--motion-control) var(--motion-ease) both; }
+    }
+    :is(.sidebar-tip, .sot-tooltip, .workspace-notify-dot) { animation: motion-tooltip var(--motion-quick) ease-out both; }
+
+    :is(.workspace-drop, .bm-field, .sa-field, .settings-navigation a, .sot-ranges a, .sot-ranges summary) {
+        transition: background-color var(--motion-quick), border-color var(--motion-quick), box-shadow var(--motion-quick);
+    }
+    #settings-panel { transition: opacity var(--motion-control); }
+    #settings-panel[aria-busy="true"] { opacity: .64; }
+    .settings-navigation a[aria-current="page"] i { animation: motion-check var(--motion-quick) ease-out both; }
+    input[type="checkbox"] { transition: accent-color var(--motion-quick); }
+    .settings-switch { transition: background-color var(--motion-quick), border-color var(--motion-quick); }
+    .settings-switch::before { transition: translate var(--motion-quick) var(--motion-ease); }
+    .settings-notice { animation: motion-enter var(--motion-control) var(--motion-ease) both; }
+    :is([data-notice-tone="success"], .rp-summary-status) > i,
+    .workspace-drop[data-file-selected] .csv-upload-art { animation: motion-check 360ms var(--motion-ease) both; }
+    .workspace-drop.is-dragging .csv-upload-art { animation: motion-upload 360ms var(--motion-ease); }
+    .motion-empty .empty-state-art { animation: motion-shape 420ms var(--motion-ease) both; }
+    .rp-status[data-tone="success"] { animation: motion-enter 320ms var(--motion-ease) both; }
+    :is(.bm-button, .sa-action, .rp-button)[aria-busy]::before {
+        content: "";
+        width: .85em;
+        height: .85em;
+        flex: none;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: control-spin .8s linear infinite;
+    }
+    :is(.sa-action, .rp-button)[aria-busy] > i { display: none; }
+
+    :is(.workspace-popover, .sot-custom, .sa-date-field, .sa-comment, .manual-optional, .rp-content-options, .bm-distribution, .profile-setting)[open] > :not(summary) {
+        animation: motion-enter var(--motion-control) var(--motion-ease) both;
+    }
+    @supports selector(details::details-content) {
+        :is(.workspace-popover, .sot-custom, .sa-date-field)::details-content {
+            opacity: 0;
+            transition: opacity var(--motion-control), content-visibility var(--motion-control) allow-discrete;
+        }
+        :is(.workspace-popover, .sot-custom, .sa-date-field)[open]::details-content { opacity: 1; }
+    }
+    @supports (interpolate-size: allow-keywords) {
+        :is(.sa-comment, .manual-optional, .rp-content-options, .bm-distribution, .profile-setting)::details-content {
+            interpolate-size: allow-keywords;
+            overflow: clip;
+            block-size: 0;
+            transition: block-size var(--motion-control) var(--motion-ease), content-visibility var(--motion-control) allow-discrete;
+        }
+        :is(.sa-comment, .manual-optional, .rp-content-options, .bm-distribution, .profile-setting)[open]::details-content {
+            block-size: auto;
+        }
+    }
+    dialog:is(.overview-calendar, .workspace-record-dialog, .profile-dialog, #deleteAccountDialog, #profileEditDialog) {
+        opacity: 0;
+        scale: .985;
+        transition: opacity var(--motion-modal), scale var(--motion-modal) var(--motion-ease),
+            display var(--motion-modal) allow-discrete, overlay var(--motion-modal) allow-discrete;
+    }
+    dialog:is(.overview-calendar, .workspace-record-dialog, .profile-dialog, #deleteAccountDialog, #profileEditDialog)[open] {
+        opacity: 1;
+        scale: 1;
+    }
+    @starting-style {
+        dialog:is(.overview-calendar, .workspace-record-dialog, .profile-dialog, #deleteAccountDialog, #profileEditDialog)[open] {
+            opacity: 0;
+            scale: .985;
+        }
+    }
+
+    .sb-plot-list[data-points-enter] .sb-dumbbell-point {
+        animation: motion-dumbbell 610ms var(--motion-ease) both;
+    }
+    .sb-plot-list[data-points-enter] .sb-dumbbell-line {
+        animation: motion-dumbbell-line 610ms var(--motion-ease) both;
+    }
+    @keyframes motion-dumbbell { from { left: 50%; opacity: .25; } }
+    @keyframes motion-dumbbell-line { from { left: 50%; right: 50%; opacity: .25; } }
+    :is(.bm-panel, .sa-surface, #saved-records) tr {
+        transition: background-color var(--motion-quick);
+    }
+    :is(.bm-panel, .sa-surface, #saved-records) tbody tr:is(:hover, :focus-within) {
+        background-color: var(--theme-surface);
+    }
+    .sa-surface tr:is(:hover, :focus-within) .sa-tag { box-shadow: 0 0 0 2px var(--theme-selected); }
+
+    :is(.overview-kpis, .overview-analysis-grid, .sa-primary-charts, [data-motion-chart],
+        .bm-chart-frame, .collection-table-wrap, .collection-import-preview) { position: relative; }
+    :is(body:has(#dashboardFilterForm[aria-busy]) :is(.overview-kpis, .overview-analysis-grid),
+        body:has(#sentiment-filters[aria-busy]) .sa-primary-charts,
+        body:has(.bm-filters[aria-busy]) .bm-chart-frame,
+        body:has(.workspace-record-filters[aria-busy]) .collection-table-wrap,
+        [data-motion-chart][data-chart-loading],
+        .collection-import-preview[data-preview-loading])::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border-radius: 10px;
+        pointer-events: none;
+        background: repeating-linear-gradient(180deg, #e8eaf8 0 12px, #f8f9fe 12px 26px);
+        animation: motion-skeleton 780ms var(--motion-ease) 180ms both;
+    }
+    [data-motion-chart][data-chart-loading]::after {
+        animation: motion-chart-skeleton 720ms var(--motion-ease) 180ms both;
+    }
+    @keyframes motion-chart-skeleton { 35% { opacity: .66; } 0%, 100% { opacity: 0; } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :is(.workspace-link-icon, .workspace-drop, .rp-type-card, .bm-button, .sa-action, .sot-tooltip) {
+        transition: none;
+    }
+}

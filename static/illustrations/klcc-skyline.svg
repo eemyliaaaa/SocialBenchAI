@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 108" fill="none">
+  <defs>
+    <linearGradient id="towers" x1="0" y1="12" x2="0" y2="91" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F6F4FF"/><stop offset=".56" stop-color="#CCD8FF"/><stop offset="1" stop-color="#A9B9F4"/>
+    </linearGradient>
+    <linearGradient id="city" x1="0" y1="39" x2="0" y2="94" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#9C75D1" stop-opacity=".44"/><stop offset="1" stop-color="#7B94EE" stop-opacity=".11"/>
+    </linearGradient>
+    <g id="twin-tower" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M75 92V50h3V39h3V30h3v-6l2-4v-5l4-5 4 5v5l2 4v6h3v9h3v11h3v42" fill="url(#towers)" stroke="#5368C5" stroke-width="1.45"/>
+      <path d="M90 11V3m-5 17h10m-11 7h12m-15 7h18m-21 9h24m-27 10h30M75 62h30m-30 9h30m-30 9h30m-30 7h30m-23 5V46m16 46V46m-8 46V26" stroke="#6578CC" stroke-opacity=".81" stroke-width="1"/>
+      <path d="M79 51h5m-5 9h5m-5 9h5m-5 9h5m12-27h5m-5 9h5m-5 9h5m-5 9h5" stroke="#FFF" stroke-opacity=".83" stroke-width=".8"/>
+    </g>
+  </defs>
+  <path d="M10 92V74h13V63h14v29h3V50h7v-7h13v49h4V67h14v25h70V65h12v27h6V52h19v40h4V66h9v-8h12v34h7V80h4v12Z" fill="url(#city)"/>
+  <path d="M45 91V47m-2-2-3-7h14l-3 7h-8Zm4-7V24m-1 10h3M175 56v-6m3 10h3m-3 7h3m-3 7h3M29 71v16m-9-8v8m184-20v18" stroke="#8A82CB" stroke-opacity=".62" stroke-width="1.15" stroke-linecap="round"/>
+  <path d="M12 61h16l13-10h11m117-20h14l17-11h14m-58 6 13-10h12m20 55h11l7-8" stroke="#7C94E9" stroke-opacity=".53" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="12" cy="61" r="2.2" fill="#8699EE"/><circle cx="181" cy="16" r="2.2" fill="#A285D7"/><circle cx="214" cy="20" r="2.2" fill="#8699EE"/>
+  <path d="M100 52h35v8h-35Z" fill="#A5B5F4" stroke="#5368C5" stroke-width="1.1"/>
+  <path d="M106 55h23m-21 5 8 10m14-10-8 10" stroke="#5368C5" stroke-width="1.05"/>
+  <use href="#twin-tower"/><use href="#twin-tower" x="54"/>
+  <path d="M8 92h208m-157 5h115m-99 5h81" stroke="#7186DB" stroke-opacity=".52" stroke-width="1.2" stroke-linecap="round"/>
+  <path d="m22 26 3 3-3 3-3-3Zm167 17 2.5 2.5-2.5 2.5-2.5-2.5Z" fill="#B5A4DF"/>
+  <path d="M179 80c-7-1-8-5-5-7 3-2 7 1 7 4 0-4 3-7 6-5 3 3-1 6-3 7 4-1 8 2 6 5-3 3-6 0-8-2 2 4 1 7-2 7-3-1-3-5-1-7-4 4-8 3-8 0 0-3 4-4 8-2Z" fill="#E9B1D8" stroke="#BE83BD" stroke-width=".65"/>
+  <path d="M181 80c3 0 4-2 6-4" stroke="#9950B5" stroke-width=".8" stroke-linecap="round"/><circle cx="187" cy="76" r=".95" fill="#D86BAF"/>
+</svg>

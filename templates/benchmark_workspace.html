@@ -1,3 +1,4 @@
+{% from 'empty_state.html' import empty_state %}
 {% set filters = competitor_filters %}
 {% set scope_args = collection_analytics_args %}
 {% set overview = competitor_overview %}
@@ -28,7 +29,7 @@
             {% endfor %}
         </select>
     </div>
-    <div class="bm-chart-frame{% if group == 'business' %} bm-business-chart{% endif %}">
+    <div class="bm-chart-frame{% if group == 'business' %} bm-business-chart{% endif %}" data-motion-chart>
         <canvas id="bm-chart-{{ group }}" role="img" aria-label="{{ title }}"></canvas>
     </div>
     {% if group == 'platform' %}
@@ -78,7 +79,9 @@
         <a class="bm-button bm-secondary" href="#competitor-data">{{ icon('fa-database') }} Manage competitor data</a>
     </header>
     <ul class="bm-scope" aria-label="Businesses in scope">
-        {% for row in scope %}<li{% if row.main %} class="bm-main"{% endif %}>{{ business(row) }}</li>{% endfor %}
+        {% for row in scope %}
+        <li{% if row.main %} class="bm-main"{% endif %}{% if filters.business == row.name %} data-business-selected{% endif %}>{{ business(row) }}</li>
+        {% endfor %}
     </ul>
 
     <form class="bm-filters" method="get" action="{{ url_for('competitor_benchmarking') }}" aria-label="Benchmarking filters">
@@ -173,6 +176,9 @@
             {% endfor %}
         </div>
         <p class="bm-note">Dots share a zero-based scale. Each business has at least five posts, with likes and shares recorded on every included post.</p>
+        {% elif not (scope|rejectattr('main')|selectattr('records')|list) %}
+        {{ empty_state('benchmark', 'No competitor records in this view.', 'Add competitor data to start comparing businesses.',
+                       '#competitor-data', 'Manage competitor data') }}
         {% else %}
         <p class="bm-note">The gap requires at least five measured posts per business, complete likes and shares, and the same platform coverage.</p>
         {% endif %}
@@ -231,7 +237,10 @@
         </div>
     </section>
     {% else %}
-    <p class="bm-empty">No benchmarking data yet for these filters.</p>
+    <div class="bm-panel">
+        {{ empty_state('benchmark', 'No benchmarking data yet for these filters.', 'Widen the filters or add records for the businesses you want to compare.',
+                       '#competitor-data', 'Manage competitor data') }}
+    </div>
     {% endif %}
     <script type="application/json" id="benchmark-chart-data">{{ {
         'businesses': scope, 'platforms': platforms|map(attribute='label')|list,

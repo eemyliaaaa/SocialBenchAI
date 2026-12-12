@@ -1,0 +1,5 @@
+{% macro illustration(name, width=124, height=84, css_class='') -%}
+<img class="app-illustration{% if css_class %} {{ css_class }}{% endif %}"
+     src="{{ url_for('static', filename='illustrations/' ~ name ~ '.svg') }}"
+     width="{{ width }}" height="{{ height }}" alt="" decoding="async" draggable="false">
+{%- endmacro %}

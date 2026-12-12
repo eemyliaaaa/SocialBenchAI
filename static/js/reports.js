@@ -51,6 +51,7 @@
             }
             submitting = true;
             submit.disabled = true;
+            submit.setAttribute("aria-busy", "true");
             form.setAttribute("aria-busy", "true");
             buttonLabel.textContent = "Generating…";
             status.textContent = "Generating report…";
@@ -58,11 +59,56 @@
         window.addEventListener("pageshow", () => {
             submitting = false;
             submit.disabled = false;
+            submit.removeAttribute("aria-busy");
             form.removeAttribute("aria-busy");
             buttonLabel.textContent = idleLabel;
             status.textContent = "";
             sync();
             refreshSummary();
+        });
+    }
+
+    const downloadStatus = document.querySelector("[data-report-download-status]");
+    const downloadIllustration = document.querySelector("[data-report-export-illustration]");
+    if (downloadStatus && "download" in HTMLAnchorElement.prototype && window.fetch) {
+        document.querySelectorAll("[data-report-download]").forEach(link => {
+            link.addEventListener("click", async event => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                if (link.hasAttribute("aria-busy")) return;
+                const format = link.dataset.reportDownload;
+                const controller = new AbortController();
+                const deadline = setTimeout(() => controller.abort(), 90000);
+                link.setAttribute("aria-busy", "true");
+                link.setAttribute("aria-disabled", "true");
+                delete downloadStatus.dataset.tone;
+                downloadStatus.textContent = `Preparing ${format}…`;
+                try {
+                    const response = await fetch(link.href, { signal: controller.signal });
+                    const disposition = response.headers.get("Content-Disposition");
+                    if (!response.ok || !disposition || !/^attachment\b/i.test(disposition)) throw new Error();
+                    const filename = /filename="?([^";]+)/i.exec(disposition)?.[1]?.trim() || `SocialBenchAI.${format.toLowerCase()}`;
+                    const URLToSave = URL.createObjectURL(await response.blob());
+                    const download = document.createElement("a");
+                    download.href = URLToSave;
+                    download.download = filename;
+                    document.body.append(download);
+                    download.click();
+                    download.remove();
+                    setTimeout(() => URL.revokeObjectURL(URLToSave), 15000);
+                    downloadStatus.dataset.tone = "success";
+                    const message = `${format} download started.`;
+                    if (downloadIllustration) downloadStatus.replaceChildren(downloadIllustration.content.cloneNode(true), message);
+                    else downloadStatus.textContent = message;
+                } catch (_) {
+                    downloadStatus.dataset.tone = "error";
+                    downloadStatus.textContent = `The ${format} could not be prepared. Select the download again to retry.`;
+                } finally {
+                    clearTimeout(deadline);
+                    link.removeAttribute("aria-busy");
+                    link.removeAttribute("aria-disabled");
+                }
+            });
         });
     }
 

@@ -11,11 +11,13 @@
             return;
         }
         form.setAttribute("aria-busy", "true");
+        submit.setAttribute("aria-busy", "true");
         submit.textContent = "Applying…";
         submit.disabled = true;
     });
     window.addEventListener("pageshow", () => {
         form.removeAttribute("aria-busy");
+        submit.removeAttribute("aria-busy");
         submit.textContent = idleLabel;
         submit.disabled = false;
     });
@@ -74,7 +76,8 @@
             type: "bar",
             data: { labels, datasets: series(select.value, platformChart) },
             options: {
-                animation: false, responsive: true, maintainAspectRatio: false,
+                animation: matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 630, easing: "easeOutCubic" },
+                responsive: true, maintainAspectRatio: false,
                 indexAxis: platformChart ? "x" : "y",
                 layout: { padding: { left: 5, right: 5 } },
                 scales: {

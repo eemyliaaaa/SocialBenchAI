@@ -20,7 +20,8 @@ document.addEventListener("submit", (event) => {
     label.textContent = pendingLabel;
 });
 
-window.addEventListener("pageshow", () => {
+window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
     for (const [form, { button, label, idleLabel }] of pendingSubmissions) {
         form.removeAttribute("aria-busy");
         button.removeAttribute("aria-busy");
@@ -28,39 +29,6 @@ window.addEventListener("pageshow", () => {
         label.textContent = idleLabel;
     }
     pendingSubmissions.clear();
-});
-
-document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll("[data-auth-password-toggle]").forEach((button) => {
-        const field = document.getElementById(button.dataset.authPasswordToggle);
-        if (!field) return;
-        const label = field.labels[0].textContent.toLowerCase();
-        button.hidden = false;
-        button.addEventListener("click", () => {
-            const show = field.type === "password";
-            field.type = show ? "text" : "password";
-            button.textContent = show ? "Hide" : "Show";
-            button.setAttribute("aria-label", (show ? "Hide " : "Show ") + label);
-        });
-    });
-
-    const resetPasswordForm = document.getElementById("resetPasswordForm");
-    if (resetPasswordForm) {
-        const newPass = resetPasswordForm.elements.password;
-        const confirmPass = resetPasswordForm.elements.confirm_password;
-        if (newPass && confirmPass) {
-            const syncValidity = () => {
-                confirmPass.setCustomValidity(
-                    confirmPass.value && confirmPass.value !== newPass.value
-                        ? "The passwords do not match."
-                        : ""
-                );
-            };
-            newPass.addEventListener("input", syncValidity);
-            confirmPass.addEventListener("input", syncValidity);
-        }
-    }
-
 });
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -189,6 +157,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         collapseButton.addEventListener("click", () => {
             const nextCompact = !shell.hasAttribute("data-sidebar-compact");
+            shell.setAttribute("data-sidebar-motion", "");
             shell.toggleAttribute("data-sidebar-compact", nextCompact);
             document.documentElement.toggleAttribute("data-sidebar-compact", nextCompact);
             collapseButton.setAttribute("aria-expanded", String(!nextCompact));
@@ -438,7 +407,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     // A saved relative default needs the viewer's timezone even on the first visit.
-    if (localZone && !form.dataset.timeZone && ["today", "7", "30", "month"].includes(range.value)) {
+    if (localZone && !form.dataset.timeZone && ["today", "7", "30", "90", "month"].includes(range.value)) {
         const url = new URL(location.href);
         url.searchParams.set("tz", localZone);
         location.replace(url);

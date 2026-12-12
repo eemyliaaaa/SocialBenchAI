@@ -1,3 +1,5 @@
+{% from 'empty_state.html' import empty_state %}
+{% from 'illustration.html' import illustration %}
 {% set options = report.filters %}
 <section class="reports-workspace" id="performance-reports" aria-labelledby="reports-title">
     <header class="rp-header">
@@ -90,7 +92,7 @@
     <section class="rp-surface rp-summary" id="report-summary" aria-labelledby="report-summary-heading">
         <header class="rp-summary-header">
             <h2 id="report-summary-heading">{{ report.title }}</h2>
-            <span class="rp-summary-status" role="status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Report generated</span>
+            <span class="rp-summary-status" role="status">{{ illustration('success', 38, 26, 'inline-illustration') }} Report generated</span>
         </header>
         <dl class="rp-summary-meta">
             <div><dt>Report type</dt><dd>{{ 'Benchmarking' if options.report_type == 'benchmark' else 'Main business' }}</dd></div>
@@ -114,9 +116,15 @@
             <a class="rp-button rp-secondary" href="{{ url_for('print_report', **action_options) }}" target="_blank" rel="noopener"><i class="fa-solid fa-eye" aria-hidden="true"></i> Preview Report</a>
             <a class="rp-button rp-secondary" href="{{ url_for('print_report', print=1, **action_options) }}" target="_blank" rel="noopener"><i class="fa-solid fa-print" aria-hidden="true"></i> Print Report</a>
             {% set prefer_csv = user_preferences.report_export_format == 'csv' %}
-            <a class="rp-button {{ 'rp-secondary' if prefer_csv else 'rp-primary' }}" href="{{ url_for('export_report_pdf', **action_options) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Save as PDF</a>
-            <a class="rp-button {{ 'rp-primary' if prefer_csv else 'rp-plain' }}" href="{{ url_for('export_report_csv', **action_options) }}">Export CSV</a>
+            <a class="rp-button {{ 'rp-secondary' if prefer_csv else 'rp-primary' }}" href="{{ url_for('export_report_pdf', **action_options) }}" data-report-download="PDF"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Save as PDF</a>
+            <a class="rp-button {{ 'rp-primary' if prefer_csv else 'rp-plain' }}" href="{{ url_for('export_report_csv', **action_options) }}" data-report-download="CSV">Export CSV</a>
         </nav>
+        <p role="status" class="rp-status" data-report-download-status></p>
+        <template data-report-export-illustration>{{ illustration('success', 38, 26, 'inline-illustration') }}</template>
+    </section>
+    {% elif not report_error %}
+    <section class="rp-surface">
+        {{ empty_state('reports', 'No report generated for this view.', 'Generate a report to enable preview, print and export.') }}
     </section>
     {% endif %}
 </section>

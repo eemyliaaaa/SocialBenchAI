@@ -15,6 +15,7 @@ from email.message import EmailMessage
 
 from datetime import date, datetime, timedelta, timezone
 from functools import wraps
+from http.client import HTTPException
 from pathlib import Path
 from statistics import median, quantiles
 from urllib.parse import parse_qsl, urlencode, urlsplit
@@ -55,6 +56,7 @@ from sentiment_models import (
     load_evaluation_metrics,
     normalize_sentiment_batch,
 )
+import benchbot
 
 
 # ==========================================
@@ -1912,10 +1914,67 @@ def render_login(status=200, mode=None, signin_email=""):
 
 @app.route("/")
 def home():
-    if session.get("user_id"):
-        return redirect(url_for("dashboard"))
+    contact_email = os.environ.get("SOCIALBENCH_CONTACT_EMAIL", "").strip()
+    return render_template(
+        "public_home.html",
+        contact_email=contact_email if valid_email(contact_email) else "",
+        copyright_year=date.today().year,
+        benchbot_questions=[question for _, question in benchbot.QUESTIONS],
+        benchbot_hosted=bool(os.environ.get("SOCIALBENCH_INSIGHTS_URL", "").strip().startswith("https://")),
+    )
 
-    return redirect(url_for("login"))
+
+@app.post("/benchbot/message")
+def benchbot_message():
+    if session.get("user_id"):
+        return jsonify(error="BenchBot is available on the public homepage."), 403
+    if request.headers.get("Sec-Fetch-Site") == "cross-site" or (
+        request.origin and request.origin != request.host_url.rstrip("/")
+    ):
+        return jsonify(error="Open BenchBot from the SocialBench AI homepage."), 403
+
+    request.max_content_length = 4096
+    try:
+        payload = request.get_json(silent=True)
+    except RequestEntityTooLarge:
+        return jsonify(error="Keep your question under 500 characters."), 413
+    question = payload.get("message") if isinstance(payload, dict) else None
+    if not isinstance(question, str) or not question.strip() or len(question) > 500:
+        return jsonify(error="Enter a question between 1 and 500 characters."), 400
+    if not benchbot.allow_request(request.remote_addr):
+        return jsonify(error="BenchBot is busy. Give it a minute and try again."), 429, {"Retry-After": "60"}
+
+    question = question.strip()
+    topic, exact = benchbot.find_topic(question)
+    reply, destination = benchbot.TOPICS.get(topic, (benchbot.UNKNOWN_REPLY, None))
+    endpoint = os.environ.get("SOCIALBENCH_INSIGHTS_URL", "").strip()
+    if not exact and endpoint.startswith("https://") and benchbot.provider_slots.acquire(blocking=False):
+        try:
+            evidence = {
+                "task": "homepage_assistant",
+                "instructions": benchbot.INSTRUCTIONS,
+                "knowledge": benchbot.KNOWLEDGE,
+                "question": question,
+            }
+            reply = _dashboard_insights_provider(endpoint, os.environ.get("SOCIALBENCH_INSIGHTS_KEY", ""), evidence)
+        except (HTTPException, OSError, ValueError):
+            app.logger.warning("BenchBot provider unavailable. A local reply was returned.")
+        finally:
+            benchbot.provider_slots.release()
+
+    links = {
+        "about": ("About SocialBench AI", url_for("home", _anchor="about")),
+        "features": ("Explore Features", url_for("home", _anchor="features")),
+        "contact": ("Contact", url_for("home", _anchor="contact")),
+        "register": ("Get Started", url_for("login", mode="signup")),
+        "signin": ("Sign In", url_for("login")),
+        "recovery": ("Password Recovery", url_for("forgot_password")),
+    }
+    link = None
+    if destination:
+        label, url = links[destination]
+        link = {"label": label, "url": url}
+    return jsonify(reply=reply, link=link), 200, {"Cache-Control": "no-store"}
 
 
 # ==========================================
@@ -2008,6 +2067,7 @@ def register():
     name = request.form.get("name", "").strip()
     email = request.form.get("email", "").strip().lower()
     password = request.form.get("password", "")
+    confirmation = request.form.get("confirm_password")
 
     if len(name) < 2 or len(name) > 100:
         session["_auth_signup_form"] = {"name": name, "email": email}
@@ -2028,6 +2088,11 @@ def register():
             "Your password must contain at least 8 characters.",
             "error",
         )
+        return redirect(url_for("login", mode="signup"))
+
+    if confirmation is not None and password != confirmation:
+        session["_auth_signup_form"] = {"name": name, "email": email}
+        flash("The passwords do not match.", "error")
         return redirect(url_for("login", mode="signup"))
 
     db = get_db()
@@ -2173,6 +2238,9 @@ def _dashboard_day(value):
 def _dashboard_scope(user_id, filters):
     conditions, params = _publication_scope(user_id, filters)
     _add_sentiment_filter(conditions, params, filters.get("sentiment"))
+    if filters.get("start") or filters.get("end"):
+        day = "SUBSTR(sm.published_at, 1, 10)"
+        conditions.append(f"DATE({day}, '+0 days') = {day}")
     return conditions, params
 
 
@@ -2197,15 +2265,17 @@ def _dashboard_period_changes(db, user_id, filters, current, sentiments, start, 
     conditions, params = _dashboard_scope(user_id, {
         **filters, "start": prior_start.isoformat(), "end": prior_end.isoformat(),
     })
-    rows = _performance_rows(db, conditions, params)
+    rows = _dashboard_records(db, conditions, params)
     if not rows:
         return {}, ""
 
+    previous_posts, _ = _dashboard_unique_posts(rows)
+    previous_comments = [row for row in rows if row["record_type"] == "comment"]
+    previous_sentiments = Counter(row["sentiment"] for row in previous_comments if row["sentiment"] in SENTIMENT_LABELS)
     previous = {
-        "posts": sum(row["total_posts"] for row in rows),
-        "comments": sum(row["total_comments"] for row in rows),
-        "competitors": len({row["business_name"].casefold() for row in rows
-                            if row["business_name"] and row["business_name"] != MAIN_BUSINESS}),
+        "posts": len(previous_posts),
+        "comments": len(previous_comments),
+        "analysed_comments": sum(previous_sentiments.values()),
     }
     changes = {}
     for key, value in previous.items():
@@ -2214,20 +2284,18 @@ def _dashboard_period_changes(db, user_id, filters, current, sentiments, start, 
         change = ((current[key] - value) / value * 100) if value else current[key]
         changes[key] = {
             "value": change,
-            "label": f"{change:+.1f}%" if value else f"{change:+,} records" if key != "competitors" else f"{change:+,} businesses",
+            "label": f"{change:+.1f}%" if value else f"{change:+,} records",
         }
-    previous_sentiments = {key: sum(row[key] for row in rows) for key in SENTIMENT_LABELS}
     previous_total = sum(previous_sentiments.values())
     current_total = sum(sentiments.values())
     if current_total and previous_total and not filters["sentiment"]:
-        for key, count in sentiments.items():
-            change = (count / current_total - previous_sentiments[key] / previous_total) * 100
-            changes[key] = {"value": change, "label": f"{change:+.1f} pp", "unit": "percentage points"}
+        change = (sentiments["positive"] / current_total - previous_sentiments["positive"] / previous_total) * 100
+        changes["positive_share"] = {"value": change, "label": f"{change:+.1f} pp", "unit": "percentage points"}
     return changes, f"{prior_start.isoformat()} to {prior_end.isoformat()}"
 
 
 DASHBOARD_TREND_RANGES = (
-    ("1d", "1D", 1), ("7d", "7D", 7), ("1m", "1M", 30), ("6m", "6M", 180), ("1y", "1Y", 365),
+    ("1d", "1D", 1), ("7d", "7D", 7), ("1m", "1M", 30), ("3m", "3M", 90), ("6m", "6M", 180), ("1y", "1Y", 365),
 )
 
 
@@ -2247,7 +2315,7 @@ def _dashboard_sentiment_trend(db, user_id, filters, today, filter_start, filter
             error = "Choose valid publication dates with the start on or before the end."
     elif selected not in days_by_range and filter_start and filter_end:
         start, end = filter_start, filter_end
-        selected = {"today": "1d", "7": "7d", "30": "1m"}.get(filters["range"], "custom")
+        selected = {"today": "1d", "7": "7d", "30": "1m", "90": "3m"}.get(filters["range"], "custom")
     else:
         selected = selected if selected in days_by_range else "1m"
         end = today
@@ -2255,6 +2323,13 @@ def _dashboard_sentiment_trend(db, user_id, filters, today, filter_start, filter
 
     if error:
         return {"range": selected, "start": start_text, "end": end_text, "error": error}
+
+    start = max(start, filter_start) if filter_start else start
+    end = min(end, filter_end) if filter_end else end
+    if start > end:
+        return {"range": selected, "start": filter_start.isoformat() if filter_start else "",
+                "end": filter_end.isoformat() if filter_end else "",
+                "error": "This chart range does not overlap the dashboard publication dates."}
 
     length = (end - start).days + 1
     prior_start = start - timedelta(days=length) if start.toordinal() > length else None
@@ -2347,6 +2422,209 @@ def _dashboard_insights_provider(endpoint, api_key, evidence):
     return insight.strip()
 
 
+def _dashboard_records(db, conditions, params):
+    # sentiment_analysis has a UNIQUE social_media_data_id, so this left join
+    # returns at most one row per social_media_data record.
+    return db.execute(
+        f"""
+        SELECT
+            sm.id,
+            LOWER(TRIM(sm.platform)) AS platform,
+            {SOCIAL_BUSINESS_SQL} AS business_name,
+            sm.account_name,
+            sm.post_caption,
+            sm.record_type,
+            sm.source_type,
+            {SENTIMENT_TEXT_SQL} AS comment_text,
+            sm.external_id,
+            sm.post_url,
+            sm.post_id,
+            sm.likes,
+            sm.shares,
+            sm.views,
+            sm.comment_count,
+            sm.published_at,
+            CASE WHEN COALESCE(JULIANDAY(sm.created_at), 0) > COALESCE(JULIANDAY(sm.collected_at), 0)
+                 THEN sm.created_at WHEN JULIANDAY(sm.collected_at) IS NOT NULL THEN sm.collected_at END AS recorded_at,
+            MAX(COALESCE(JULIANDAY(sm.collected_at), 0), COALESCE(JULIANDAY(sm.created_at), 0)) AS recorded_order,
+            CASE WHEN {SENTIMENT_CONTENT_MATCH_SQL} THEN LOWER(TRIM(sa.sentiment)) END AS sentiment
+        FROM social_media_data AS sm
+        LEFT JOIN sentiment_analysis AS sa
+            ON sa.social_media_data_id = sm.id
+        WHERE {' AND '.join(conditions)}
+        ORDER BY SUBSTR(sm.published_at, 1, 10), sm.id
+        """,
+        params,
+    ).fetchall()
+
+
+def _dashboard_post_aliases(row):
+    scope = (row["platform"], (row["business_name"] or "").casefold())
+    identifiers = (row["post_id"], row["external_id"]) if row["record_type"] == "post" else (row["post_id"],)
+    aliases = {(*scope, "id", value.strip()) for value in identifiers if value and value.strip()}
+    url = _social_post_key(row["post_url"])
+    if url:
+        aliases.add((*scope, "url", url))
+    return aliases
+
+
+def _dashboard_unique_posts(records):
+    """Collapse snapshots of the same post without adding their counters together."""
+    posts, aliases_by_group, groups_by_alias = {}, {}, {}
+    for row in records:
+        if row["record_type"] != "post":
+            continue
+        aliases = _dashboard_post_aliases(row)
+        matches = {groups_by_alias[key] for key in aliases if key in groups_by_alias}
+        group = min(matches, default=row["id"])
+        snapshots = [row]
+        for match in matches:
+            snapshots.append(posts.pop(match))
+            aliases.update(aliases_by_group.pop(match))
+        posts[group] = max(snapshots, key=lambda item: (
+            sum(item[field] is not None for field in ("likes", "shares", "comment_count", "views")),
+            item["recorded_order"], item["id"],
+        ))
+        aliases_by_group[group] = aliases
+        groups_by_alias.update(dict.fromkeys(aliases, group))
+    return posts, groups_by_alias
+
+
+def _dashboard_post_metrics(records, businesses):
+    posts, groups = _dashboard_unique_posts(records)
+    linked = Counter()
+    comments = [row for row in records if row["record_type"] == "comment"]
+    for row in comments:
+        matches = {groups[key] for key in _dashboard_post_aliases(row) if key in groups}
+        if len(matches) == 1:
+            linked[next(iter(matches))] += 1
+
+    extra_comments = len(comments)
+    comments_incomplete = False
+    metrics = ("likes", "shares", "comments")
+    engagement_days = {}
+    ranking = []
+    platform_totals = defaultdict(Counter)
+    platform_counts = defaultdict(Counter)
+    comparison = {}
+    for group, row in posts.items():
+        platform, business = row["platform"], row["business_name"] or ""
+        recorded_comments = row["comment_count"]
+        extra_comments -= linked[group]
+        comments_incomplete |= recorded_comments is None
+        values = {
+            "likes": row["likes"], "shares": row["shares"], "views": row["views"],
+            "comments": recorded_comments if recorded_comments is not None else linked[group] or None,
+        }
+        platform_totals[platform]["posts"] += 1
+        for key, value in values.items():
+            if value is not None:
+                platform_totals[platform][key] += value
+                platform_counts[platform][key] += 1
+
+        benchmark = comparison.setdefault((business, platform), {
+            "business_name": business, "platform": platform,
+            "total_posts": 0, "measured_posts": 0, "post_interactions": 0,
+        })
+        benchmark["total_posts"] += 1
+        has_pair = values["likes"] is not None and values["shares"] is not None
+        if has_pair:
+            benchmark["measured_posts"] += 1
+            benchmark["post_interactions"] += values["likes"] + values["shares"]
+
+        publication_day = _sentiment_publication_day(row["published_at"])
+        if not publication_day:
+            continue
+        day = publication_day.isoformat()
+        activity = engagement_days.setdefault(day, {"date": day, "posts": 0, "coverage": Counter(),
+                                                    **dict.fromkeys((*metrics, "interactions"))})
+        activity["posts"] += 1
+        known = [values[key] for key in metrics if values[key] is not None]
+        if known:
+            activity["interactions"] = (activity["interactions"] or 0) + sum(known)
+            activity["coverage"]["interactions"] += 1
+        for key in metrics:
+            if values[key] is not None:
+                activity[key] = (activity[key] or 0) + values[key]
+                activity["coverage"][key] += 1
+
+        if has_pair:
+            ranking.append({
+                "id": row["id"], "platform": PLATFORM_LABELS[platform], "business_name": business,
+                "post_info": (row["post_caption"] or "").strip(), "date": publication_day.isoformat(),
+                "recorded_comments": recorded_comments, **values,
+            })
+
+    # Use one ranking formula for the entire list.
+    complete = [item for item in ranking if item["recorded_comments"] is not None]
+    ranking_metrics = metrics if complete else metrics[:2]
+    ranking = complete or ranking
+    for item in ranking:
+        item["engagement"] = sum(item[key] for key in ranking_metrics)
+    totals = sum(sum(values[key] for key in metrics) for values in platform_totals.values())
+    measured = bool(extra_comments or any(platform_counts[key][metric] for key in platform_counts for metric in metrics))
+    partial = comments_incomplete or any(
+        platform_counts[key][metric] < values["posts"]
+        for key, values in platform_totals.items() for metric in ("likes", "shares")
+    )
+    return {
+        "posts": len(posts), "comments": len(comments), "interactions": totals + extra_comments if measured else None,
+        "partial": partial, "platform_totals": platform_totals, "platform_counts": platform_counts,
+        "engagement_days": [engagement_days[day] for day in sorted(engagement_days)],
+        "ranking_basis": "Likes, shares and recorded comments" if complete else "Recorded likes and shares",
+        "ranked_posts": len(ranking),
+        "top_content": sorted(ranking, key=lambda item: (item["engagement"], item["date"], item["id"]), reverse=True)[:5],
+        "comparison": _comparable_post_engagement(list(comparison.values()), businesses),
+    }
+
+
+def _dashboard_findings(performance, sentiment, platforms, sentiment_filter):
+    findings = []
+    if performance["comparison"]:
+        peer = max(performance["comparison"], key=lambda row: abs(row["other"] - row["main"]))
+        gap = peer["other"] - peer["main"]
+        direction = "higher" if gap > 0 else "lower"
+        findings.append({
+            "title": "Matched-platform averages" if not gap else "Largest comparable competitor gap",
+            "value": f"{abs(gap):.1f} {direction} per post" if gap else "Equal averages",
+            "detail": (f"{peer['label']} averaged {peer['other']:.1f} on {peer['other_sample']} posts. "
+                       f"{MAIN_BUSINESS} averaged {peer['main']:.1f} on {peer['main_sample']} posts. "
+                       f"Recorded likes and shares on {peer['platforms']}."),
+            "icon": "fa-code-compare",
+        })
+    if sentiment["total"] and not sentiment_filter:
+        dominant = max(SENTIMENT_ORDER, key=lambda label: sentiment["counts"][label])
+        count = sentiment["counts"][dominant]
+        leaders = [label for label in SENTIMENT_ORDER if sentiment["counts"][label] == count]
+        findings.append({
+            "title": "Leading comment sentiment" if len(leaders) == 1 else "Comment sentiment tie",
+            "value": " and ".join(label.title() for label in leaders),
+            "detail": f"{count:,} of {sentiment['total']:,} analysed comments ({count / sentiment['total']:.1%}) per category."
+                      if len(leaders) > 1 else f"{count:,} of {sentiment['total']:,} analysed comments ({count / sentiment['total']:.1%}).",
+            "icon": "fa-comment-dots",
+        })
+    if performance["top_content"]:
+        leader = performance["top_content"][0]
+        findings.append({
+            "title": "Top post on the selected metrics",
+            "value": f"{leader['engagement']:,} recorded interactions",
+            "detail": (f"{leader['platform']} · {leader['date']}. "
+                       f"Ranked among {performance['ranked_posts']:,} eligible posts by {performance['ranking_basis'].lower()}."),
+            "icon": "fa-arrow-trend-up",
+        })
+    fully_measured = [row for row in platforms if row["posts"] and row["coverage"].get("likes") == row["posts"]]
+    if len(findings) < 3 and len(fully_measured) > 1:
+        best = max(row["likes"] / row["posts"] for row in fully_measured)
+        leaders = [row for row in fully_measured if row["likes"] / row["posts"] == best]
+        findings.append({
+            "title": "Highest measured likes per post",
+            "value": ", ".join(row["platform"] for row in leaders),
+            "detail": f"{best:.1f} likes per post. " + " · ".join(f"{row['posts']:,} posts on {row['platform']}" for row in leaders),
+            "icon": "fa-thumbs-up",
+        })
+    return findings
+
+
 @app.route("/dashboard", methods=["GET", "POST"])
 @login_required
 def dashboard():
@@ -2354,7 +2632,7 @@ def dashboard():
     user_id = session["user_id"]
     preferences = get_user_preferences(user_id)
 
-    valid_ranges = {"today", "7", "30", "month", "all", "custom"}
+    valid_ranges = {"today", "7", "30", "90", "month", "all", "custom"}
     default_range = preferences["dashboard_date_range"]
     if default_range not in valid_ranges:
         default_range = "all"
@@ -2367,10 +2645,6 @@ def dashboard():
     if selected_range not in valid_ranges:
         selected_range = default_range
 
-    period = request.args.get("period", "day").strip().lower()
-    if period not in {"day", "week", "month"}:
-        period = "day"
-
     zone_name = request.args.get("tz", "").strip()[:80]
     try:
         today = datetime.now(ZoneInfo(zone_name)).date() if zone_name else datetime.now().date()
@@ -2379,7 +2653,7 @@ def dashboard():
         today = datetime.now().date()
     filter_start = filter_end = None
     date_error = ""
-    if selected_range in {"today", "7", "30", "month"}:
+    if selected_range in {"today", "7", "30", "90", "month"}:
         filter_end = today
         if selected_range == "month":
             filter_start = today.replace(day=1)
@@ -2418,283 +2692,62 @@ def dashboard():
     dashboard_filters = {
         "range": selected_range, "start": selected_start, "end": selected_end,
         "platform": selected_platform, "business": selected_business,
-        "sentiment": selected_sentiment, "period": period, "tz": zone_name,
+        "sentiment": selected_sentiment, "tz": zone_name,
     }
     sentiment_trend = _dashboard_sentiment_trend(
         db, user_id, dashboard_filters, today, filter_start, filter_end, request.args,
     )
     conditions, params = _dashboard_scope(user_id, dashboard_filters)
 
-    # sentiment_analysis has a UNIQUE social_media_data_id, so this left join
-    # returns at most one row per social_media_data record.
-    records = db.execute(
-        f"""
-        SELECT
-            sm.id,
-            LOWER(TRIM(sm.platform)) AS platform,
-            {SOCIAL_BUSINESS_SQL} AS business_name,
-            sm.account_name,
-            sm.post_caption,
-            sm.record_type,
-            sm.source_type,
-            {SENTIMENT_TEXT_SQL} AS comment_text,
-            sm.external_id,
-            sm.post_url,
-            sm.post_id,
-            sm.likes,
-            sm.shares,
-            sm.views,
-            sm.published_at,
-            CASE WHEN COALESCE(JULIANDAY(sm.created_at), 0) > COALESCE(JULIANDAY(sm.collected_at), 0)
-                 THEN sm.created_at WHEN JULIANDAY(sm.collected_at) IS NOT NULL THEN sm.collected_at END AS recorded_at,
-            MAX(COALESCE(JULIANDAY(sm.collected_at), 0), COALESCE(JULIANDAY(sm.created_at), 0)) AS recorded_order,
-            CASE WHEN {SENTIMENT_CONTENT_MATCH_SQL} THEN LOWER(TRIM(sa.sentiment)) END AS sentiment
-        FROM social_media_data AS sm
-        LEFT JOIN sentiment_analysis AS sa
-            ON sa.social_media_data_id = sm.id
-        WHERE {' AND '.join(conditions)}
-        ORDER BY SUBSTR(sm.published_at, 1, 10), sm.id
-        """,
-        params,
-    ).fetchall()
+    records = _dashboard_records(db, conditions, params)
 
-    sentiment_names = ("positive", "neutral", "negative")
     business_lookup = {name.casefold(): name for name in business_options}
-    comparison_by_business = {}
-    engagement_by_business = {}
-    engagement_by_period = {}
-    analyzed_comments = 0
-    source_counts = {}
-    source_labels = {
-        "manual": "Manual entry",
-        "csv_import": "CSV import",
-        "apify": "Automatic collection",
-        "official_api": "Automatic collection",
-    }
-
-    def metric_int(value):
-        try:
-            return max(0, int(value or 0))
-        except (TypeError, ValueError):
-            return 0
-
-    sentiment_counts = {name: 0 for name in sentiment_names}
-    platform_labels = PLATFORM_LABELS
+    sources = {"manual": "Manual entry", "csv_import": "CSV import", "apify": "Automatic collection",
+               "official_api": "Automatic collection"}
+    source_counts = Counter(sources.get((row["source_type"] or "").strip().lower(), "Other saved records") for row in records)
     newest_record = max((row for row in records if row["recorded_at"]),
                         key=lambda row: (row["recorded_order"], row["id"]), default=None)
-    platform_groups = {}
-    sentiment_platform = {
-        name: {sentiment: 0 for sentiment in sentiment_names}
-        for name in SOCIAL_PLATFORM_ORDER if any(row["platform"] == name for row in records)
-    }
-    total_posts = total_comments = 0
-    content_groups = []
+    saved_by_platform = Counter(row["platform"] for row in records if row["record_type"] == "comment")
+    classified_comments = [row for row in records if row["record_type"] == "comment" and row["sentiment"] in SENTIMENT_LABELS]
+    sentiment_counts = dict.fromkeys(SENTIMENT_ORDER, 0)
+    sentiment_by_platform = defaultdict(Counter)
+    sentiment_by_business = defaultdict(Counter)
+    for row in classified_comments:
+        sentiment_counts[row["sentiment"]] += 1
+        sentiment_by_platform[row["platform"]][row["sentiment"]] += 1
+        business = row["business_name"] or ""
+        sentiment_by_business[business_lookup.get(business.casefold(), business)][row["sentiment"]] += 1
+    summary = _sentiment_breakdown(sentiment_counts)
 
-    def group_metrics(group):
-        return group.setdefault("metrics", {
-            "comments": 0, "likes": 0, "shares": 0, "views": 0,
-        })
-
-    def group_metric_counts(group):
-        return group.setdefault("metric_counts", {
-            "likes": 0, "shares": 0, "views": 0,
-        })
-
-    for row in records:
-        platform = row["platform"] or ""
-        name = row["business_name"] or ""
-        business = business_lookup.get(name.casefold(), name)
-        business_sentiment = comparison_by_business.setdefault(business, dict.fromkeys(sentiment_names, 0))
-        source = source_labels.get((row["source_type"] or "").strip().lower(), "Other saved records")
-        source_counts[source] = source_counts.get(source, 0) + 1
-        is_post_record = row["record_type"] == "post"
-        likes_value = row["likes"]
-        shares_value = row["shares"]
-        views_value = row["views"]
-        likes = metric_int(likes_value)
-        shares = metric_int(shares_value)
-        views = metric_int(views_value)
-        metric_values = {
-            "likes": likes_value,
-            "shares": shares_value,
-            "views": views_value,
-        }
-        business_metrics = engagement_by_business.setdefault(business, {"likes": None, "shares": None})
-        for metric, value in (("likes", likes_value), ("shares", shares_value)):
-            if value is not None:
-                business_metrics[metric] = (business_metrics[metric] or 0) + metric_int(value)
-        publication_day = _sentiment_publication_day(row["published_at"])
-        if publication_day and (likes_value is not None or shares_value is not None):
-            bucket = _sentiment_period_start(publication_day, period).isoformat()
-            trend_group = engagement_by_period.setdefault(bucket, {"date": bucket, "interactions": 0, "records": 0, "complete": 0})
-            trend_group["interactions"] += likes + shares
-            trend_group["records"] += 1
-            trend_group["complete"] += int(likes_value is not None and shares_value is not None)
-        sentiment = row["sentiment"]
-        comment_count = int(not is_post_record)
-
-        total_comments += comment_count
-        total_posts += int(is_post_record)
-        if sentiment in sentiment_counts:
-            analyzed_comments += comment_count
-            sentiment_counts[sentiment] += 1
-            business_sentiment[sentiment] += 1
-            sentiment_platform[platform][sentiment] += 1
-
-        platform_group = platform_groups.setdefault(platform, {
-            "business_name": platform_labels.get(platform, platform.title()),
-            "metrics": {"comments": 0, "likes": 0, "shares": 0, "views": 0},
-            "metric_counts": {"likes": 0, "shares": 0, "views": 0},
-            "post_count": 0,
-        })
-        platform_group["post_count"] += int(is_post_record)
-        metrics = group_metrics(platform_group)
-        metrics["comments"] += comment_count
-        metrics["likes"] += likes
-        metrics["shares"] += shares
-        metrics["views"] += views
-        counts = group_metric_counts(platform_group)
-        for metric, value in metric_values.items():
-            counts[metric] += int(value is not None)
-
-        if is_post_record and (likes_value is not None or shares_value is not None):
-            content_groups.append({
-                "platform": platform_labels[platform],
-                "business_name": business,
-                "post_info": (row["post_caption"] or row["account_name"] or row["post_url"]
-                              or f"Post {row['id']}").strip(),
-                "engagement": likes + shares,
-                "likes": likes,
-                "likes_available": likes_value is not None,
-                "shares": shares,
-                "shares_available": shares_value is not None,
-            })
-
-    total_sentiment = sum(sentiment_counts.values())
-    sentiment_percentages = {
-        name: round(count / total_sentiment * 100, 1) if total_sentiment else 0
-        for name, count in sentiment_counts.items()
-    }
-
+    performance = _dashboard_post_metrics(records, business_options)
     platform_order = [selected_platform] if selected_platform else SOCIAL_PLATFORM_ORDER
-    platform_performance = []
+    platform_performance, coverage, platform_sentiment = [], [], []
     for platform in platform_order:
-        group = platform_groups.get(platform, {})
-        values = group_metrics(group)
-        counts = group_metric_counts(group)
-        interaction_metrics = counts["likes"] or counts["shares"]
+        values = performance["platform_totals"][platform]
+        available = performance["platform_counts"][platform]
+        metrics = ("likes", "shares", "views", "comments")
         platform_performance.append({
-            "platform": platform_labels[platform],
-            "posts": group.get("post_count", 0),
-            "has_records": platform in platform_groups,
-            "interactions": values["likes"] + values["shares"] if interaction_metrics else None,
-            "interactions_available": bool(interaction_metrics),
-            **values,
-            **{
-                f"{metric}_available": counts[metric] > 0
-                for metric in ("likes", "shares", "views")
-            },
+            "key": platform, "platform": PLATFORM_LABELS[platform], "posts": values["posts"],
+            "has_records": bool(values["posts"] or saved_by_platform[platform]),
+            "saved_comments": saved_by_platform[platform], "coverage": dict(available),
+            **{metric: values[metric] if available[metric] else None for metric in metrics},
+            **{f"{metric}_available": bool(available[metric]) for metric in metrics},
         })
-    top_content = sorted(content_groups, key=lambda item: item["engagement"], reverse=True)
+        coverage.append({"label": PLATFORM_LABELS[platform], "key": platform,
+                         "posts": values["posts"], "comments": saved_by_platform[platform]})
+        platform_sentiment.append({"label": PLATFORM_LABELS[platform], **_sentiment_breakdown(sentiment_by_platform[platform])})
 
-    competitor_count = sum(bool(business) and business != MAIN_BUSINESS for business in comparison_by_business)
-    competitor_comparison = []
-    for business in business_options:
-        counts = comparison_by_business.get(business, {})
-        analysed = sum(counts.values())
-        if analysed:
-            competitor_comparison.append({
-                "business": business,
-                "label": business_label(business),
-                "counts": counts,
-                "total": analysed,
-                "percentages": {key: count / analysed * 100 for key, count in counts.items()},
-            })
-
-    dashboard_insights = []
-    platform_engagement = {
-        item["platform"]: item["likes"] + item["shares"]
-        for item in platform_performance if item["likes_available"] or item["shares_available"]
-    }
-    best_engagement = max(platform_engagement.values(), default=0)
-    if platform_engagement:
-        leaders = [name for name, count in platform_engagement.items() if count == best_engagement]
-        dashboard_insights.append({
-            "title": "Leading platform" if len(leaders) == 1 else "Platforms tied for lead",
-            "value": ", ".join(leaders),
-            "detail": f"{best_engagement:,} recorded interactions per platform" if len(leaders) > 1
-                      else f"{best_engagement:,} recorded interactions",
-            "icon": "fa-arrow-trend-up",
-        })
-    dashboard_insights.append({
-        "title": "Analysed comments", "value": f"{analyzed_comments:,}",
-        "detail": "Customer comments with sentiment labels", "icon": "fa-comments",
-    })
-    if top_content:
-        dashboard_insights.append({
-            "title": "Highest recorded post engagement",
-            "value": f"{top_content[0]['engagement']:,}",
-            "detail": "Recorded likes and shares on one post", "icon": "fa-thumbs-up",
-        })
-    if not selected_sentiment and competitor_comparison:
-        high_share = max(item["percentages"]["positive"] for item in competitor_comparison)
-        if high_share:
-            leaders = [item for item in competitor_comparison if item["percentages"]["positive"] == high_share]
-            dashboard_insights.append({
-                "title": "Highest positive share",
-                "value": ", ".join(item["label"] for item in leaders),
-                "detail": f"{high_share:.1f}% of analysed items",
-                "icon": "fa-face-smile",
-            })
-
-    coverage = [
-        {"label": platform_labels[name], "key": name, "posts": platform_groups[name]["post_count"],
-         "comments": platform_groups[name]["metrics"]["comments"]}
-        if name in platform_groups else
-        {"label": platform_labels[name], "key": name, "posts": 0, "comments": 0}
-        for name in SOCIAL_PLATFORM_ORDER if not selected_platform or name == selected_platform
+    competitor_comparison = [
+        {"business": business, "label": business_label(business), **_sentiment_breakdown(sentiment_by_business[business])}
+        for business in business_options if sentiment_by_business[business]
     ]
-    platform_sentiment = []
-    for entry in coverage:
-        counts = sentiment_platform.get(entry["key"], dict.fromkeys(sentiment_names, 0))
-        total = sum(counts.values())
-        platform_sentiment.append({
-            "label": entry["label"], "counts": counts, "total": total,
-            "percentages": {key: count / total * 100 if total else None for key, count in counts.items()},
-        })
-    if not selected_sentiment:
-        for key, title, icon in (("positive", "Most positive platform", "fa-face-smile"),
-                                ("negative", "Highest negative platform share", "fa-face-frown")):
-            ranked = [item for item in platform_sentiment if item["total"] and item["counts"][key]]
-            if ranked:
-                best = max(item["percentages"][key] for item in ranked)
-                leaders = [item for item in ranked if item["percentages"][key] == best]
-                dashboard_insights.append({
-                    "title": title, "icon": icon,
-                    "value": ", ".join(item["label"] for item in leaders),
-                    "detail": " · ".join(f"{item['counts'][key]}/{item['total']} analysed ({best:.1f}%)"
-                                         for item in leaders),
-                })
-
-    main_metrics = engagement_by_business.get(MAIN_BUSINESS, {})
-    if all(main_metrics.get(metric) is not None for metric in ("likes", "shares")):
-        main_total = main_metrics["likes"] + main_metrics["shares"]
-        peers = [(name, metrics["likes"] + metrics["shares"]) for name, metrics in engagement_by_business.items()
-                 if name and name != MAIN_BUSINESS and metrics["likes"] is not None and metrics["shares"] is not None]
-        if peers:
-            peer, interactions = max(peers, key=lambda item: item[1])
-            dashboard_insights.append({
-                "title": "Recorded engagement difference", "icon": "fa-chart-simple",
-                "value": f"{interactions - main_total:+,}",
-                "detail": f"{business_label(peer)} ({interactions:,}) vs {MAIN_BUSINESS} ({main_total:,})",
-            })
-
+    competitor_count = len({name for row in records if (name := row["business_name"]) and name != MAIN_BUSINESS})
     changes, prior_period = _dashboard_period_changes(
-        db, user_id, dashboard_filters,
-        {"posts": total_posts, "comments": total_comments, "competitors": competitor_count},
+        db, user_id, dashboard_filters, {**performance, "analysed_comments": summary["total"]},
         sentiment_counts, filter_start, filter_end,
     )
     themes = _dashboard_comment_themes(records)
+    dashboard_insights = _dashboard_findings(performance, summary, platform_performance, selected_sentiment)
     provider_url = os.environ.get("SOCIALBENCH_INSIGHTS_URL", "").strip()
     provider_ready = provider_url.startswith("https://")
     insights_token = session.get("dashboard_insights_token")
@@ -2707,9 +2760,9 @@ def dashboard():
             if not secrets.compare_digest(submitted.encode(), insights_token.encode()):
                 abort(400)
             evidence = {
-                "filters": dashboard_filters, "posts": total_posts, "comments": total_comments,
+                "filters": dashboard_filters, "posts": performance["posts"], "comments": performance["comments"],
                 "sentiment": sentiment_counts, "platforms": platform_performance,
-                "businesses": competitor_comparison, "feedback_themes": themes,
+                "businesses": competitor_comparison, "post_comparison": performance["comparison"], "feedback_themes": themes,
             }
             # Cache one response per browser session using a digest of the current evidence.
             digest = hashlib.sha256(json.dumps([provider_url, evidence], sort_keys=True).encode()).hexdigest()
@@ -2731,20 +2784,24 @@ def dashboard():
         "dashboard.html",
         active_page="dashboard",
         page_title="Dashboard",
-        total_posts_collected=total_posts,
-        total_comments=total_comments,
+        total_posts_collected=performance["posts"],
+        total_comments=performance["comments"],
+        total_interactions=performance["interactions"],
+        interactions_partial=performance["partial"],
         total_records=len(records),
         total_competitors=competitor_count,
         dashboard_sources=sorted(source_counts.items(), key=lambda entry: (-entry[1], entry[0])),
         sentiment_counts=sentiment_counts,
-        sentiment_percentages=sentiment_percentages,
-        sentiment_total=total_sentiment,
-        sentiment_by_platform=sentiment_platform,
+        sentiment_percentages=summary["percentages"],
+        sentiment_total=summary["total"],
         sentiment_trend=sentiment_trend,
         sentiment_trend_ranges=DASHBOARD_TREND_RANGES,
-        engagement_timeline=sorted(engagement_by_period.values(), key=lambda row: row["date"]),
+        engagement_days=performance["engagement_days"],
         platform_performance=platform_performance,
-        top_content=top_content[:5],
+        top_content=performance["top_content"],
+        ranked_posts=performance["ranked_posts"],
+        ranking_basis=performance["ranking_basis"],
+        performance_comparison=performance["comparison"],
         competitor_comparison=competitor_comparison,
         has_competitor_sentiment=any(item["business"] != MAIN_BUSINESS for item in competitor_comparison),
         latest_update=newest_record["recorded_at"] if newest_record else None,
@@ -4829,7 +4886,7 @@ def forgot_password():
                 "If an account exists for that email, recovery instructions can be issued."
                 if DEBUG
                 else "If an account exists for that email, recovery instructions have been sent.",
-                "info",
+                "recovery-requested",
             )
             return redirect(url_for("forgot_password"))
 
@@ -4878,7 +4935,7 @@ def forgot_password():
 
             flash(
                 "If an account exists for that email, recovery instructions can be issued.",
-                "info",
+                "recovery-requested",
             )
             flash(
                 "Development recovery link: " + recovery_url,
@@ -4916,7 +4973,7 @@ def forgot_password():
             else:
                 flash(
                     "If an account exists for that email, recovery instructions have been sent.",
-                    "info",
+                    "recovery-requested",
                 )
 
         return redirect(url_for("forgot_password"))

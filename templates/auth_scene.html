@@ -1,0 +1,50 @@
+<div class="access-scene" data-access-scene>
+    <svg viewBox="0 0 340 96" fill="none" aria-hidden="true" focusable="false">
+        <defs>
+            <pattern id="access-scene-grid" width="16" height="16" patternUnits="userSpaceOnUse">
+                <circle cx="1" cy="1" r="1" fill="#6485f5" opacity=".19"/>
+            </pattern>
+        </defs>
+        <rect width="340" height="96" fill="url(#access-scene-grid)"/>
+        {% if access_mode == 'signin' %}
+        <path class="access-scene-track" d="M49 24h12c19 0 20 24 42 24h98M49 48h54M49 72h12c19 0 20-24 42-24"/>
+        <g stroke-width="1.5">
+            <rect x="27" y="15" width="22" height="18" rx="5" fill="#fff" stroke="#c9d5fb"/>
+            <rect x="27" y="39" width="22" height="18" rx="5" fill="#fff" stroke="#d8c4ef"/>
+            <rect x="27" y="63" width="22" height="18" rx="5" fill="#fff" stroke="#c9d5fb"/>
+            <path d="M33 24h10m-10 24h10m-10 24h10" stroke="#5368c5" stroke-linecap="round"/>
+        </g>
+        <circle class="access-scene-signal" cx="55" cy="48" r="3.5" fill="#6485f5"/>
+        <circle class="access-scene-ring" cx="126" cy="48" r="22" fill="#6485f5"/>
+        <rect x="110" y="32" width="32" height="32" rx="10" fill="#fff" stroke="#c9d5fb"/>
+        <path d="M117 51v-4l6-6h5m-3 14h5l5-6v-4" stroke="#5368c5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="126" cy="48" r="1.4" fill="#9950b5"/>
+        <rect x="199" y="16" width="113" height="64" rx="12" fill="#fff" stroke="#c9d5fb"/>
+        <path d="M212 64h87M212 52h87m-87-12h87m-87-12h87" stroke="#e5e7f0" stroke-dasharray="2 4"/>
+        <g class="access-scene-bars">
+            <rect x="219" y="51" width="10" height="13" rx="2" fill="#d9e3ff"/>
+            <rect x="239" y="45" width="10" height="19" rx="2" fill="#cbd8ff"/>
+            <rect x="259" y="39" width="10" height="25" rx="2" fill="#d9c5f1"/>
+            <rect x="279" y="32" width="10" height="32" rx="2" fill="#c9b2ed"/>
+        </g>
+        <path class="access-scene-chart-line" d="M216 47l18-11 18 4 18-11 22-6" pathLength="1" stroke="#5368c5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="292" cy="23" r="2.5" fill="#9950b5"/>
+        {% else %}
+        <path class="access-scene-track" d="M84 49c44 0 52-19 84-19s48 19 77 19"/>
+        <circle class="access-scene-ring" cx="269" cy="48" r="25" fill="#9950b5"/>
+        <rect x="37" y="25" width="48" height="46" rx="13" fill="#fff" stroke="#c9d5fb"/>
+        <rect x="49" y="40" width="24" height="16" rx="3" fill="#eef2ff" stroke="#5368c5" stroke-width="1.6"/>
+        <path d="m50 42 11 7 11-7" stroke="#5368c5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        <g class="access-scene-letter">
+            <rect x="153" y="22" width="29" height="16" rx="4" fill="#5368c5"/>
+            <path d="m158 27 9.5 6 9.5-6" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <rect x="245" y="25" width="48" height="46" rx="13" fill="#fff" stroke="#d8c4ef"/>
+        <path d="M269 36c3 3 8 4 10 4v7c0 5-4 9-10 13-6-4-10-8-10-13v-7c2 0 7-1 10-4Z" fill="#f3edfc" stroke="#9950b5" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="m265 48 3 3 5-6" stroke="#9950b5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        {% endif %}
+    </svg>
+    <button type="button" class="access-scene-toggle" data-motion-control aria-label="Pause animation" title="Pause animation" hidden>
+        <i class="fa-solid fa-pause" aria-hidden="true"></i>
+    </button>
+</div>

@@ -1,13 +1,13 @@
 .benchmark-workspace {
-    --bm-ink: #292d45;
+    --bm-ink: var(--theme-text);
     --bm-muted: #5f6580;
-    --bm-paper: #fff;
-    --bm-border: #e5e7f0;
-    --bm-blue: #6485f5;
-    --bm-indigo: #5368c5;
-    --bm-purple: #9950b5;
-    --bm-pink: #e956a0;
-    --bm-sky: #38a5e8;
+    --bm-paper: var(--theme-paper);
+    --bm-border: var(--theme-border);
+    --bm-blue: var(--theme-blue);
+    --bm-indigo: var(--theme-indigo);
+    --bm-purple: var(--theme-purple);
+    --bm-pink: var(--theme-pink);
+    --bm-sky: var(--theme-sky);
     --bm-positive: var(--sentiment-positive);
     --bm-negative: var(--sentiment-negative);
     --bm-neutral: var(--sentiment-neutral);
@@ -79,7 +79,7 @@
     padding: 0 9px;
     border: 1px solid var(--bm-border);
     border-radius: 9px;
-    background: #fafaff;
+    background: var(--surface-white);
     color: var(--bm-indigo);
 }
 .bm-field:focus-within { border-color: var(--bm-blue); }
@@ -115,8 +115,8 @@
     font-weight: var(--weight-control);
     white-space: nowrap;
 }
-#competitors .bm-primary { background: #4e63bd; color: #fff; }
-#competitors .bm-primary:hover { background: #4256ab; }
+#competitors .bm-primary { background: var(--bm-indigo); color: var(--surface-white); }
+#competitors .bm-primary:hover { background: var(--theme-indigo-hover); }
 #competitors .bm-secondary { border-color: var(--bm-border); background: var(--bm-paper); }
 #competitors :is(.bm-secondary, .bm-quiet):hover { background: #f0f2ff; }
 .bm-section-title { padding-bottom: 8px; font-size: 16px; font-weight: var(--weight-section); }
@@ -138,7 +138,6 @@
     align-content: start;
     gap: 5px;
     padding: 12px 14px;
-    border-top: 2px solid color-mix(in srgb, var(--bm-accent) 65%, white);
     background: var(--bm-paper);
 }
 .bm-kpi:nth-child(2) { --bm-accent: var(--bm-purple); }
@@ -155,7 +154,7 @@
 .bm-note { margin-top: 7px; }
 .bm-note a, .bm-table a { color: #4357ac; text-decoration: underline; text-underline-offset: 2px; }
 .bm-chart-tools { justify-content: flex-end; gap: 7px; color: var(--bm-muted); font-size: 11px; font-weight: var(--weight-label); }
-#competitors .bm-chart-tools select { width: auto; padding: 5px 6px; border: 1px solid var(--bm-border); border-radius: 7px; background: #f7f8ff; font-size: 12px; }
+#competitors .bm-chart-tools select { width: auto; padding: 5px 6px; border: 1px solid var(--bm-border); border-radius: 7px; background: var(--surface-white); font-size: 12px; }
 .bm-chart-frame { position: relative; height: 218px; min-width: 0; margin: 9px 0; }
 .bm-business-chart { height: max(218px, var(--bm-chart-height, 218px)); max-height: 450px; }
 .bm-legend { display: flex; flex-wrap: wrap; gap: 6px 13px; color: var(--bm-muted); font-size: 11px; }
@@ -173,15 +172,14 @@
 .bm-shares { font-variant-numeric: tabular-nums; }
 .bm-dot { width: 7px; height: 7px; }
 .bm-insights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.bm-insights > div, .bm-empty { padding: 10px 12px; border: 1px solid var(--bm-border); border-radius: 9px; background: #f8f8ff; }
+.bm-insights > div, .bm-empty { padding: 10px 12px; border: 1px solid var(--bm-border); border-radius: 9px; background: var(--surface-white); }
 .bm-insights dt { margin-bottom: 3px; font-size: 12px; font-weight: var(--weight-card); }
 .bm-insights dd, .bm-empty { color: var(--bm-muted); font-size: 12px; line-height: 1.5; }
 .bm-table-scroll { max-width: 100%; overflow-x: auto; }
 .bm-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .bm-table :is(th, td) { padding: 9px 7px; border-bottom: 1px solid var(--bm-border); text-align: right; font-variant-numeric: tabular-nums; }
-.bm-table thead th { background: #f3f5ff; color: #4d5571; font-size: 11px; font-weight: var(--weight-control); }
+.bm-table thead th { color: #4d5571; font-size: 11px; font-weight: var(--weight-control); }
 .bm-table th:first-child { min-width: 165px; text-align: left; }
-.bm-table tbody tr:nth-child(even) { background: #fafaff; }
 .bm-table :is(small, .bm-role) { display: block; margin-top: 2px; }
 .bm-table .bm-unavailable, .bm-unavailable { color: var(--bm-muted); }
 .bm-business-table { min-width: 700px; }

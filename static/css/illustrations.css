@@ -1,0 +1,56 @@
+.app-illustration {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.dashboard-welcome {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(100px, 24vw, 230px);
+    align-items: center;
+    min-height: 60px;
+    overflow: hidden;
+    margin-bottom: var(--workspace-gap, 14px);
+    padding-inline-start: var(--workspace-card-pad, 16px);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--panel-radius);
+    background: var(--surface-white);
+    box-shadow: var(--theme-shadow);
+}
+.dashboard-welcome p { margin: 0; padding-block: 9px; color: var(--theme-text); font-size: clamp(15px, 2vw, 19px); overflow-wrap: anywhere; }
+.dashboard-welcome strong { font-weight: var(--weight-card); }
+.dashboard-welcome[hidden] { display: none; }
+.dashboard-welcome-art {
+    position: relative;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    height: 60px;
+    padding-inline-end: clamp(6px, 4vw, 34px);
+    background: url("../illustrations/dashboard-signal.svg") right center / contain no-repeat,
+                linear-gradient(90deg, transparent 2%, var(--theme-blue-surface) 58%, var(--theme-surface));
+}
+.dashboard-welcome-art .app-illustration { position: relative; width: min(112px, 100%); height: 56px; rotate: -9deg; }
+
+.csv-upload-art { width: clamp(76px, 20vw, 104px); height: auto; }
+.inline-illustration { flex: none; width: 38px; height: auto; }
+#collection-feedback .ui-notice:has(.inline-illustration),
+.rp-summary-status:has(.inline-illustration) { align-items: center; gap: 6px; }
+#collection-feedback .ui-notice:has(.inline-illustration) { display: flex; }
+.rp-summary-status:has(.inline-illustration) { display: inline-flex; }
+.rp-status[data-tone="success"]:has(.inline-illustration) { display: flex; align-items: center; gap: 6px; }
+.dashboard-search-status .motion-empty { padding-block: 8px; }
+.settings-about-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.settings-about-heading > div { min-width: 0; }
+.settings-about-heading .app-illustration { flex: none; width: clamp(52px, 14vw, 84px); }
+
+@media (prefers-reduced-motion: no-preference) {
+    .dashboard-welcome-art .app-illustration { animation: welcome-kite-in 550ms ease-out both; transition: translate 200ms ease; }
+    .dashboard-welcome:hover .dashboard-welcome-art .app-illustration { translate: 0 -2px; }
+    .inline-illustration { animation: illustration-appear 300ms ease-out both; }
+    @keyframes welcome-kite-in { from { opacity: .5; transform: translate(7px, 5px) rotate(-5deg); } }
+    @keyframes illustration-appear { from { opacity: 0; scale: .85; } }
+}
