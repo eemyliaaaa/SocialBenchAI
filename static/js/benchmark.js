@@ -3,6 +3,8 @@
     if (!workspace) return;
 
     const form = workspace.querySelector(".bm-filters");
+    // First-use pages show data entry instead of comparison filters and charts.
+    if (!form) return;
     const submit = form.querySelector('button[type="submit"]');
     const idleLabel = submit.textContent;
     form.addEventListener("submit", (event) => {

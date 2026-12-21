@@ -1,0 +1,21 @@
+{% if import_result %}
+<section class="panel workspace-panel import-result" id="import-result" aria-labelledby="import-result-title">
+    <h2 id="import-result-title">{{ 'Import needs attention' if import_result.status == 'failed' else 'Import summary' }}</h2>
+    <p>{{ import_result.file_name }} Â· {{ import_result.status|title }}</p>
+    <dl class="import-result-counts">
+        {% for value,label in [(import_result.successful_records,'New records'),(import_result.duplicate_records,'Existing matches'),(import_result.failed_records,'Not saved'),(import_result.automatic,'Automatic labels'),(import_result.supplied,'CSV / saved labels'),(import_result.pending,'Text awaiting a label')] %}
+        <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+        {% endfor %}
+    </dl>
+    <p class="im-note">Upload counts describe this attempt. Existing matches may update available details. Label counts reflect affected text currently retained and included in analytics: {{ import_result.retained }} records retained, {{ import_result.reviewed }} human reviewed, {{ import_result.excluded }} excluded.</p>
+    {% if import_result.error_summary %}<p class="ui-notice" role="status">{{ import_result.error_summary }}</p>{% endif %}
+    {% if import_result.retained %}
+    <nav class="import-result-actions" aria-label="Next steps after import">
+        <a class="ui-action secondary-button" href="{{ url_for('data_review',tab='quality',state='all',import_run=import_result.id) }}">1. Review data</a>
+        <a class="ui-action secondary-button" href="{{ url_for('data_review',tab='sentiment',state='needs-review',import_run=import_result.id) }}">2. Review sentiment</a>
+        <a class="ui-action secondary-button" href="{{ url_for('dashboard') }}">3. Open dashboard</a>
+        <a href="{{ url_for('sentiment_analysis') }}">View sentiment results â†’</a>
+    </nav>
+    {% else %}<a href="#dataset-upload">Choose another CSV â†’</a>{% endif %}
+</section>
+{% endif %}

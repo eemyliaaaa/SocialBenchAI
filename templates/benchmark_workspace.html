@@ -1,3 +1,4 @@
+{% from 'workspace_empty.html' import workspace_empty %}
 {% from 'empty_state.html' import empty_state %}
 {% set filters = competitor_filters %}
 {% set scope_args = collection_analytics_args %}
@@ -83,6 +84,10 @@
         <li{% if row.main %} class="bm-main"{% endif %}{% if filters.business == row.name %} data-business-selected{% endif %}>{{ business(row) }}</li>
         {% endfor %}
     </ul>
+    {% if not workspace_has_records %}
+    {{ workspace_empty('Start your first business comparison', 'Add records for your business and a competitor to compare their saved performance and customer feedback.', [('Add your business data','Start in Data Collection with your own posts and comments.'),('Add competitor records','Use the upload or manual form below for competitor data.'),('Compare like with like','Use the same platforms and publication dates where possible.')],href='#competitor-data',action='Add competitor records') }}
+    {% else %}
+
 
     <form class="bm-filters" method="get" action="{{ url_for('competitor_benchmarking') }}" aria-label="Benchmarking filters">
         <label class="bm-field">{{ icon('fa-building') }}
@@ -248,6 +253,7 @@
     }|tojson }}</script>
     {% endif %}
 
+    {% endif %}
     <section class="competitor-management" id="competitor-data" aria-labelledby="competitor-data-title">
         <header class="section-heading compact-heading">
             <div><h2 id="competitor-data-title">Competitor Data Management</h2>
@@ -256,7 +262,7 @@
         {% include 'collection_workspace.html' %}
     </section>
 
-    {% if not competitor_filter_error %}
+    {% if workspace_has_records and not competitor_filter_error %}
     <section class="bm-panel" id="benchmark-coverage" aria-labelledby="bm-coverage-title">
         <header class="bm-panel-header">{{ panel_title('Competitor Data Coverage', 'bm-coverage-title', 'Saved records by business and platform for the selected publication dates.') }}
             <span class="bm-panel-icon">{{ icon('fa-table-cells') }}</span>

@@ -9,7 +9,8 @@
 .dashboard-welcome {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(100px, 24vw, 230px);
+    grid-template-columns: fit-content(62%) minmax(0, 1fr);
+    column-gap: 10px;
     align-items: center;
     min-height: 60px;
     overflow: hidden;
@@ -24,16 +25,37 @@
 .dashboard-welcome strong { font-weight: var(--weight-card); }
 .dashboard-welcome[hidden] { display: none; }
 .dashboard-welcome-art {
+    overflow: hidden;
+    pointer-events: none;
+    height: 60px;
+    background: url("../illustrations/dashboard-signal.svg") right center / auto 100% no-repeat,
+                linear-gradient(90deg, transparent, var(--theme-blue-surface) 70%, var(--theme-surface));
+    mask-image: linear-gradient(90deg, transparent, #000 14%);
+}
+.welcome-kite {
+    --kite-width: clamp(58px, 43%, 86px);
     position: relative;
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    height: 60px;
-    padding-inline-end: clamp(6px, 4vw, 34px);
-    background: url("../illustrations/dashboard-signal.svg") right center / contain no-repeat,
-                linear-gradient(90deg, transparent 2%, var(--theme-blue-surface) 58%, var(--theme-surface));
+    height: 100%;
 }
-.dashboard-welcome-art .app-illustration { position: relative; width: min(112px, 100%); height: 56px; rotate: -9deg; }
+.welcome-kite::before {
+    content: "";
+    position: absolute;
+    right: calc(3% + var(--kite-width) / 2);
+    width: clamp(110px, 58%, 460px);
+    height: 100%;
+    background: url("../illustrations/wau-ribbon.svg") right center / 100% 100% no-repeat;
+    transform-origin: right 84%;
+}
+.welcome-kite .app-illustration {
+    position: relative;
+    width: var(--kite-width);
+    margin-right: 3%;
+    transform-origin: 50% 90%;
+    transform: rotate(-8deg);
+}
 
 .csv-upload-art { width: clamp(76px, 20vw, 104px); height: auto; }
 .inline-illustration { flex: none; width: 38px; height: auto; }
@@ -48,9 +70,27 @@
 .settings-about-heading .app-illustration { flex: none; width: clamp(52px, 14vw, 84px); }
 
 @media (prefers-reduced-motion: no-preference) {
-    .dashboard-welcome-art .app-illustration { animation: welcome-kite-in 550ms ease-out both; transition: translate 200ms ease; }
-    .dashboard-welcome:hover .dashboard-welcome-art .app-illustration { translate: 0 -2px; }
+    .welcome-kite {
+        animation: wau-glide 12s ease-in-out infinite alternate, wau-lift 4.3s ease-in-out infinite;
+    }
+    .welcome-kite .app-illustration { animation: wau-bank 5.6s ease-in-out infinite alternate; }
+    .welcome-kite::before { animation: wau-ripple 3.2s ease-in-out infinite alternate; }
     .inline-illustration { animation: illustration-appear 300ms ease-out both; }
-    @keyframes welcome-kite-in { from { opacity: .5; transform: translate(7px, 5px) rotate(-5deg); } }
+    @keyframes wau-glide {
+        from { transform: translateX(0); }
+        to { transform: translateX(min(0px, var(--kite-width) - 76%)); }
+    }
+    @keyframes wau-lift {
+        0%, 100% { translate: 0 2px; }
+        50% { translate: 0 -3px; }
+    }
+    @keyframes wau-bank {
+        from { transform: rotate(-13deg); }
+        to { transform: rotate(9deg); }
+    }
+    @keyframes wau-ripple {
+        from { transform: scaleY(.78); }
+        to { transform: scaleY(1.1); }
+    }
     @keyframes illustration-appear { from { opacity: 0; scale: .85; } }
 }

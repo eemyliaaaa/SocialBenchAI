@@ -62,7 +62,7 @@ URL_PATTERN = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
 REPEATED_LETTER_PATTERN = re.compile(r"([^\W\d_])\1{2,}", re.IGNORECASE)
 SEDAK_VARIANT_PATTERN = re.compile(r"\bsedak\b(?!\s+sedap\b)", re.IGNORECASE)
 SHORT_NEGATION_PATTERN = re.compile(
-    r"\b(?:tok|tk|x)\b(?=\s+(?:puas(?:\s+hati)?|sedap|sedak|best|boleh|suka|bagus)\b)",
+    r"\b(?:tok|dok|tk|x)\b(?=\s+(?:(?:berapo|berapa|sangat|begitu)\s+)?(?:puas(?:\s+hati)?|sedap|sedak|best|boleh|suka|bagus|molek)\b)",
     re.IGNORECASE,
 )
 
@@ -92,6 +92,8 @@ def normalize_sentiment_text(value) -> str:
         lambda match: match.group(1) * (2 if match.group(1).lower() in "aeiou" else 1),
         text,
     )
+    from sentiment_languages import space_short_negation
+    text = space_short_negation(text)
     text = SEDAK_VARIANT_PATTERN.sub(lambda match: f"{match.group(0)} sedap", text)
     text = SHORT_NEGATION_PATTERN.sub(lambda match: f"{match.group(0)} tak", text)
     return " ".join(text.split())

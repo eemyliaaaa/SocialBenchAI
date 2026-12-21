@@ -22,6 +22,10 @@ document.addEventListener("submit", (event) => {
 
 window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
+    if (document.body.classList.contains("dashboard-body")) {
+        window.location.reload();
+        return;
+    }
     for (const [form, { button, label, idleLabel }] of pendingSubmissions) {
         form.removeAttribute("aria-busy");
         button.removeAttribute("aria-busy");

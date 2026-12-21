@@ -15,6 +15,8 @@
     const send = form.querySelector("button");
     const viewport = window.visualViewport;
     const footer = document.querySelector(".public-footer");
+    const preview = document.querySelector(".public-hero .benchmark-board");
+    const phone = matchMedia("(max-width: 600px)");
     let waiting = false;
     let activeLauncher;
     let positionFrame;
@@ -25,6 +27,10 @@
         positionFrame = requestAnimationFrame(() => {
             positionFrame = undefined;
             const lift = Math.max(0, Math.ceil(window.innerHeight - footer.getBoundingClientRect().top));
+            // Keep the preview's controls and comparison bars clear on phones.
+            const bounds = phone.matches && preview ? preview.getBoundingClientRect() : null;
+            const dock = bounds && bounds.top < innerHeight - 6 && bounds.bottom > innerHeight - 90;
+            widget.toggleAttribute("data-docked", Boolean(dock));
             if (lift !== footerLift) {
                 footerLift = lift;
                 widget.style.setProperty("--benchbot-footer-lift", `${lift}px`);

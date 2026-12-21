@@ -1,0 +1,20 @@
+/* Shared first-use states: one explanation, a short path, and one primary action. */
+#main-content .workspace-first-use{box-sizing:border-box;width:100%;padding:36px;margin:22px 0;background:var(--theme-paper);border:1px solid var(--theme-border);border-radius:14px;color:var(--theme-text)}
+#main-content .workspace-first-use-icon{display:grid;place-items:center;width:44px;height:44px;margin-bottom:18px;border-radius:12px;background:var(--theme-selected);color:var(--theme-indigo);font-size:19px}
+#main-content .workspace-first-use h2{margin:0 0 10px;font-size:22px;line-height:1.4;font-weight:600}
+#main-content .workspace-first-use>p{max-width:700px;margin:0;color:var(--theme-muted-ink);font-size:14px;line-height:1.75}
+#main-content .workspace-first-use-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:28px 0;padding:24px 0 0;border-top:1px solid var(--theme-border);list-style:none}
+#main-content .workspace-first-use-steps li{display:flex;gap:12px;min-width:0;align-items:flex-start}
+#main-content .workspace-first-use-steps li>span{flex-shrink:0;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--theme-selected);color:var(--theme-indigo);font-size:12px;font-weight:600}
+#main-content .workspace-first-use h3{margin:1px 0 6px;font-size:14px;line-height:1.5;font-weight:600}
+#main-content .workspace-first-use-steps p{margin:0;color:var(--theme-muted-ink);font-size:13px;line-height:1.7}
+#main-content .workspace-first-use-actions{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin-top:24px}
+#main-content .workspace-first-use-actions a{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:42px;color:var(--theme-indigo);font-size:13px;line-height:1.5;text-decoration:none}
+#main-content a.workspace-first-use-primary{padding:11px 17px;background:var(--theme-indigo);color:var(--theme-on-primary);border-radius:8px;font-weight:600}
+#main-content a.workspace-first-use-primary:hover{background:var(--theme-indigo-hover)}
+#main-content .workspace-first-use a:focus-visible,#main-content .workspace-first-use-options>summary:focus-visible{outline:3px solid var(--theme-indigo);outline-offset:4px}
+#main-content .workspace-first-use-options{margin:20px 0;border:1px solid var(--theme-border);background:var(--theme-paper);border-radius:12px;padding:18px}
+#main-content .workspace-first-use-options>summary{cursor:pointer;font-size:14px;color:var(--theme-indigo);font-weight:600}
+#main-content .workspace-first-use-options[open]>summary{margin-bottom:20px}
+@media(max-width:760px){#main-content .workspace-first-use{padding:24px}#main-content .workspace-first-use-steps{grid-template-columns:1fr;gap:20px}#main-content .workspace-first-use h2{font-size:20px}}
+@media(max-width:420px){#main-content .workspace-first-use{padding:20px}#main-content .workspace-first-use-actions{align-items:stretch;flex-direction:column;gap:8px}#main-content .workspace-first-use-actions a{width:100%;box-sizing:border-box}}

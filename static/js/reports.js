@@ -1,4 +1,9 @@
 (() => {
+    window.addEventListener("pageshow", (event) => {
+        if (event.persisted && document.body.classList.contains("report-print-page")) {
+            window.location.reload();
+        }
+    });
     const form = document.getElementById("report-config");
     if (form) {
         const range = form.elements.range;

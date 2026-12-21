@@ -1,47 +1,35 @@
-
+"""Summarise reviewed language coverage without claiming model accuracy."""
+import argparse
 from pathlib import Path
 import pandas as pd
+from sentiment_models import prepare_labeled_data
 
-BASE_DIR = Path(__file__).resolve().parent
-DATASET_PATH = BASE_DIR / "sentiment_dataset_expanded.csv"
 
-data = pd.read_csv(DATASET_PATH)
+def main(argv=None):
+    parser=argparse.ArgumentParser(description='Count reviewed sentiment examples by annotated language/dialect. This is coverage, not an accuracy evaluation.')
+    parser.add_argument('dataset',type=Path,help='Approved-label CSV exported from Data Review')
+    parser.add_argument('--confirm-human-reviewed',action='store_true',help='Required for datasets without review_status metadata')
+    args=parser.parse_args(argv)
+    try:
+        frame=pd.read_csv(args.dataset)
+        if 'review_status' not in frame and not args.confirm_human_reviewed:
+            raise ValueError('Use an approved-label export, or explicitly confirm the labels were human-reviewed.')
+        data,summary=prepare_labeled_data(frame)
+    except (OSError,ValueError,pd.errors.ParserError) as error:
+        parser.error(str(error))
+    print('Reviewed language coverage (not model accuracy)')
+    print('Retained rows:',len(data))
+    print('Excluded synthetic rows:',summary['excluded_synthetic_rows'])
+    print('Excluded unreviewed rows:',summary['excluded_unreviewed_rows'])
+    if data.empty:
+        print('No approved examples available. Review and approve real comments first.')
+        return 0
+    languages=data.get('language_or_dialect',pd.Series('',index=data.index)).fillna('').replace('','Not tagged')
+    counts=pd.crosstab(languages,data['sentiment']).reindex(columns=['positive','negative','neutral'],fill_value=0)
+    print(counts.to_string())
+    print('Use native-language review, varied sources, balanced labels, and a separate near-duplicate-group holdout before reporting per-language accuracy.')
+    return 0
 
-patterns = {
-    "Malay-English mixed": [
-        "and", "but", "tak", "sangat", "memang", "pun",
-        "je", "lah", "weh", "gila",
-    ],
-    "Positive experience": [
-        "tiptop", "friendly", "smooth", "coming back",
-        "repeat", "recommended", "puas hati",
-    ],
-    "Negative experience": [
-        "lambat", "teruk", "kecewa", "salah",
-        "tak puas hati", "poor quality", "refund",
-    ],
-    "Price and quality": [
-        "harga", "mahal", "murah", "quality",
-        "portion", "worth it", "premium",
-    ],
-    "Negation and contrast": [
-        "tak", "tidak", "belum", "bukan",
-        "tapi", "but", "although",
-    ],
-}
 
-print("DATASET LANGUAGE-COVERAGE CHECK")
-print("=" * 45)
-
-for category, keywords in patterns.items():
-    matches = data[
-        data["comment_text"].astype(str).str.lower().apply(
-            lambda text: any(word in text for word in keywords)
-        )
-    ]
-
-    print(f"\n{category}: {len(matches)} comments")
-    print(matches["sentiment"].value_counts().to_string())
-
-print("\nThis is a keyword-based screening, not a language-quality score.")
-print("Review actual comments before drawing conclusions.")
+if __name__=='__main__':
+    raise SystemExit(main())

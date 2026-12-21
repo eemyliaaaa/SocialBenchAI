@@ -1,3 +1,4 @@
+{% from 'workspace_empty.html' import workspace_empty %}
 {% from 'empty_state.html' import empty_state %}
 {% set filters = sentiment_filters %}
 {% set comments = filters.kind == 'comment' %}
@@ -34,12 +35,16 @@
         <div class="sa-heading">
             <div class="sa-heading-icon">{{ icon('fa-chart-pie') }}</div>
             <div>
-                <h1 id="sentiment-title">Sentiment Analysis</h1>
+                <h1 id="sentiment-title">Sentiment Analysis</h1><a href="{{ url_for('data_review',tab='sentiment') }}">Review & correct sentiment →</a>
                 <p>Analyse customer opinions, understand feedback patterns and monitor sentiment across social media platforms.</p>
             </div>
         </div>
     </header>
+    <details class="sa-language-guide"><summary>Language support and review guidance</summary><p>Malay and English use the local model with targeted negation checks. Common Kelantan/regional cues receive extra handling. Thai uses experimental phrase rules; unsupported wording stays pending for review. Language hints are cues, not verified language identification.</p><p>Mixed opinions, questions, dialect, sarcasm and low model scores need human review. Model scores are not measured accuracy. CSV labels are retained unless you edit or review them. Other languages are not guaranteed.</p></details>
 
+    {% if not workspace_has_records %}
+    {{ workspace_empty('Understand your customer feedback', 'Add customer comments to see sentiment, recurring themes and changes over time. Results appear after you analyse your saved text.', [('Save customer comments','Add feedback manually or import a CSV.'),('Analyse sentiment','Classify saved text as positive, neutral or negative.'),('Review the results','Check individual labels and explore feedback patterns.')]) }}
+    {% else %}
     <section class="sa-scope" aria-label="Analysis scope">
         <div class="sa-context">
             {{ icon('fa-building' if filters.business else 'fa-code-compare') }}
@@ -60,6 +65,10 @@
         </nav>
     </section>
 
+    {% if not sentiment_kind_available and not sentiment_filter_error %}
+    {{ workspace_empty('Add customer comments to explore sentiment' if comments else 'Add post captions to explore sentiment', 'Post captions are analysed separately from customer feedback. Switch to Post captions above to review saved captions, or add a customer comment.' if comments else 'Customer comments are analysed separately from post captions. Switch to Comments above to review feedback, or save a post with its caption.',href=url_for('data_collection',_anchor='manual-collection'),action='Add a customer comment' if comments else 'Add a post caption') }}
+    {% if workspace_coverage.excluded %}<p class="sa-footnote">Excluded records remain saved. <a href="{{ url_for('data_review',state='excluded') }}">Review excluded records</a> to include them again when appropriate.</p>{% endif %}
+    {% else %}
     <form id="sentiment-filters" class="sa-filterbar sa-surface" method="get" action="{{ url_for('sentiment_analysis') }}" aria-label="Sentiment filters" data-sa-submit data-busy-label="Applying…">
         {{ scope_fields({'kind': filters.kind, 'period': filters.period}) }}
         <label class="sa-field" title="Business">
@@ -129,8 +138,10 @@
                     <button class="sa-action sa-secondary" type="submit">{{ icon('fa-wand-magic-sparkles') }}<span>Analyse pending items</span></button>
                 </form>
                 {% endif %}
+                {% if refreshable_count %}<form method="post" action="{{ url_for('analyze_sentiment') }}" data-sa-submit data-busy-label="Refreshing…">{{ scope_fields(filters) }}<input type="hidden" name="csrf_token" value="{{ sentiment_action_token }}"><input type="hidden" name="refresh" value="1"><button class="sa-action sa-secondary" type="submit"><span>Refresh automatic labels</span></button></form>{% endif %}
             </div>
         </div>
+        {% if language_review_count %}<p class="sa-footnote">{{ language_review_count }} {{ 'item needs' if language_review_count == 1 else 'items need' }} a closer look because of language, wording, score or label source. Open “Review recommended” beside a result for details.</p>{% endif %}
         <div class="sa-kpis">
             {% for key, title, symbol, value in [
                 ('total', 'Total Analysed Items', 'fa-comments', summary.total),
@@ -180,9 +191,9 @@
             {% else %}{{ empty('No analysed items match these filters.', 'fa-chart-pie') }}{% endif %}
         </article>
 
-        <article class="sa-surface sa-panel" aria-labelledby="sa-trend-title">
+        <article class="sa-surface sa-panel sa-trend-panel" aria-labelledby="sa-trend-title">
             <header class="sa-panel-heading sa-trend-heading">
-                <div><h2 id="sa-trend-title">Sentiment Trends Over Time</h2><p>Analysed {{ item_plural }} by publication {{ {'day': 'date', 'week': 'week', 'month': 'month'}[filters.period] }}</p></div>
+                <div><h2 id="sa-trend-title">Sentiment Balance Over Time</h2><p>Analysed {{ item_plural }} by publication {{ {'day': 'date', 'week': 'week', 'month': 'month'}[filters.period] }}</p></div>
                 <nav class="sa-switch" aria-label="Trend grouping">
                     {% for period, label in [('day', 'Daily'), ('week', 'Weekly'), ('month', 'Monthly')] %}
                     <a href="{{ url_for('sentiment_analysis', _anchor='sa-trend-title', **dict(filters, period=period)) }}"{% if filters.period == period %} aria-current="true"{% endif %}>{{ label }}</a>
@@ -190,15 +201,54 @@
                 </nav>
             </header>
             {% if sentiment_timeline %}
-            <div class="sa-chart-frame" data-motion-chart><canvas id="sa-trend" role="img" aria-label="Stacked counts of positive, negative and neutral {{ item_plural }} by publication date" data-period="{{ filters.period }}" data-points='{{ sentiment_timeline|tojson }}'></canvas></div>
-            {{ legend() }}
+            <div class="sa-trend-tools" hidden>
+                <div class="sa-switch" role="group" aria-label="Sentiment measure">
+                    <button type="button" data-measure="percentage" aria-pressed="true">Percentage</button>
+                    <button type="button" data-measure="count" aria-pressed="false">Count</button>
+                </div>
+                <div class="sa-trend-pages">
+                    <button type="button" data-earlier aria-label="Earlier periods">{{ icon('fa-chevron-left') }}</button>
+                    <span data-trend-range aria-live="polite"></span>
+                    <button type="button" data-later aria-label="Later periods">{{ icon('fa-chevron-right') }}</button>
+                </div>
+            </div>
+            <div class="sa-balance" id="sa-trend" role="group" aria-labelledby="sa-trend-title"
+                 data-period="{{ filters.period }}" data-points='{{ sentiment_timeline|tojson }}' hidden>
+                <div class="sa-balance-grid sa-balance-head" aria-hidden="true">
+                    <span>{{ filters.period|title }}</span>
+                    <span class="sa-balance-axis"></span>
+                    {% for key in sentiment_labels %}
+                    <span class="sa-balance-{{ key }}"><i class="sa-dot sa-{{ key }}"></i>{{ key|title }}</span>
+                    {% endfor %}
+                </div>
+                <div class="sa-balance-rows"></div>
+                <template>
+                    <button type="button" class="sa-balance-grid sa-balance-row">
+                        <time></time>
+                        <span class="sb-plot-track" aria-hidden="true">
+                            <span class="sb-dumbbell-line"></span>
+                            <span class="sb-dumbbell-point sa-positive"></span>
+                            <span class="sb-dumbbell-point sa-negative"></span>
+                        </span>
+                        {% for key in sentiment_labels %}<span class="sa-balance-{{ key }}"></span>{% endfor %}
+                    </button>
+                </template>
+                <ul class="sa-legend sa-balance-key">
+                    <li><span class="sa-dot sa-positive"></span>Positive</li>
+                    <li><span class="sa-dot sa-negative"></span>Negative</li>
+                    <li><span class="sa-dot sa-balance-tie"></span>Equal</li>
+                </ul>
+                <div class="sa-balance-tip" role="tooltip" hidden></div>
+            </div>
             <details class="sa-chart-details">
                 <summary>View trend data</summary>
                 <div class="sa-chart-table-wrap" tabindex="0" role="region" aria-label="Trend data">
                     <table class="sa-chart-table">
-                        <thead><tr><th scope="col">Period starting</th>{% for key in sentiment_labels %}<th scope="col">{{ key|title }}</th>{% endfor %}</tr></thead>
+                        <thead><tr><th scope="col">Period starting</th>{% for key in sentiment_labels %}<th scope="col">{{ key|title }}</th>{% endfor %}<th scope="col">Total</th></tr></thead>
                         <tbody>{% for row in sentiment_timeline %}<tr><th scope="row"><time datetime="{{ row.date }}" data-user-date="{{ row.date }}">{{ row.date }}</time></th>
-                            {% for key in sentiment_labels %}<td>{{ '{:,}'.format(row[key]) }}</td>{% endfor %}</tr>{% endfor %}
+                            {% set total = row.positive + row.negative + row.neutral %}
+                            {% for key in sentiment_labels %}<td>{{ '{:,}'.format(row[key]) }} <small>({{ "%.1f"|format(100 * row[key] / total) }}%)</small></td>{% endfor %}
+                            <td>{{ '{:,}'.format(total) }}</td></tr>{% endfor %}
                         </tbody>
                     </table>
                 </div>
@@ -351,7 +401,7 @@
         {% endif %}
         {% if feedback_rows %}
         <table class="sa-feedback-table">
-            <thead><tr><th scope="col">{{ item|title }}</th><th scope="col">Business</th><th scope="col">Platform</th><th scope="col">Published date</th><th scope="col">Sentiment</th><th scope="col">Confidence score</th><th scope="col">Analysis status</th></tr></thead>
+            <thead><tr><th scope="col">{{ item|title }}</th><th scope="col">Business</th><th scope="col">Platform</th><th scope="col">Published date</th><th scope="col">Sentiment</th><th scope="col">Model score</th><th scope="col">Analysis status</th></tr></thead>
             <tbody>
                 {% for row in feedback_rows %}
                 <tr data-feedback-id="{{ row.id }}">
@@ -362,13 +412,14 @@
                             <p>{{ row.text }}</p>
                         </details>
                         {% else %}<p>{{ row.text }}</p>{% endif %}
+                        <small class="sa-language-hint">{{ row.language_hint }}{% if row.mixed_opinion %} · Mixed cues{% endif %}</small>
                     </td>
                     <td><span class="sa-mobile-label">Business</span>{{ (row.business_name|business_label) or 'Unassigned' }}</td>
                     <td><span class="sa-mobile-label">Platform</span><span class="sa-platform-name sa-platform-{{ row.platform }}">{{ icon({'facebook': 'fa-brands fa-facebook', 'instagram': 'fa-brands fa-instagram', 'tiktok': 'fa-brands fa-tiktok'}.get(row.platform, 'fa-globe')) }} {{ platform_labels[row.platform] }}</span></td>
                     <td><span class="sa-mobile-label">Published</span>{% if row.day %}<time datetime="{{ row.day }}" data-user-date="{{ row.day }}">{{ row.day }}</time>{% else %}<span class="sa-unavailable">Unavailable</span>{% endif %}</td>
                     <td><span class="sa-mobile-label">Sentiment</span><span class="sa-tag sa-{{ row.sentiment or 'pending' }}"><span class="sa-dot"></span>{{ (row.sentiment or 'pending')|title }}</span></td>
                     <td><span class="sa-mobile-label">Confidence</span>{% if row.confidence is not none %}{{ '%.1f%%'|format(row.confidence * 100) }}{% else %}<span class="sa-unavailable" aria-label="Unavailable">—</span>{% endif %}</td>
-                    <td><span class="sa-mobile-label">Status</span><span class="sa-row-status sa-{{ 'analysed' if row.sentiment else 'pending' }}">{{ icon('fa-circle-check' if row.sentiment else 'fa-clock') }} {{ 'Analysed' if row.sentiment else 'Pending' }}</span></td>
+                    <td><span class="sa-mobile-label">Status</span><span class="sa-row-status sa-{{ 'analysed' if row.sentiment else 'pending' }}">{{ icon('fa-circle-check' if row.sentiment else 'fa-clock') }} {{ 'Analysed' if row.sentiment else 'Pending' }}</span><small class="sa-language-hint">{{ {'local_ml':'Local model','language_rules':'Language rules · experimental','manual_review':'Human label needed','human_review':'Human reviewed','saved_label':'Imported / saved label','pending':'Awaiting analysis'}.get(row.analysis_method,'Saved label') }}</small>{% if row.needs_review %}<details class="sa-language-review"><summary>Review recommended</summary>{% for reason in row.review_reasons %}<p>{{ reason }}</p>{% endfor %}{% if comments %}<a href="{{ url_for('data_review',tab='sentiment',record_id=row.id) }}">Review this comment →</a>{% else %}<a href="{{ url_for('edit_collected_comment' if row.business_name==main_business else 'edit_competitor_record',record_id=row.id) }}">Check original caption →</a>{% endif %}</details>{% endif %}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -447,4 +498,6 @@
     {% endif %}
     {% endif %}
 
+{% endif %}
+{% endif %}
 </section>

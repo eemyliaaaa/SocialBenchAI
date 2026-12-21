@@ -62,6 +62,15 @@
     }
     @keyframes motion-tooltip { from { opacity: 0; } }
     @keyframes motion-check { from { opacity: .45; scale: .78; } }
+    @keyframes motion-trace {
+        from { clip-path: inset(-5% 100% -5% -5%); }
+        to { clip-path: inset(-5%); }
+    }
+    @keyframes motion-fill { from { background-size: 0% 100%; } }
+    @keyframes motion-ring { from { opacity: .35; rotate: -65deg; scale: .85; } }
+    @keyframes motion-card {
+        from { opacity: .65; transform: translateY(9px); }
+    }
     @keyframes motion-shape { from { translate: 0 8px; opacity: .55; } }
     @keyframes motion-upload { 50% { translate: 0 -3px; } }
     @keyframes motion-skeleton {
@@ -70,14 +79,24 @@
         100% { opacity: .42; }
     }
 
-    .dashboard-main {
-        animation: motion-enter var(--motion-page) var(--motion-ease) both;
-    }
+    .dashboard-main { animation: motion-enter var(--motion-page) var(--motion-ease); }
     :is(#settings-panel[data-section-enter], .rp-summary, .collection-import-preview:not([hidden]), .motion-empty) {
         animation: motion-enter var(--motion-modal) var(--motion-ease) both;
     }
-    .overview-kpis { animation: motion-enter 310ms var(--motion-ease) 40ms both; }
-    .overview-analysis-grid { animation: motion-enter 330ms var(--motion-ease) 75ms both; }
+    :is(.overview-kpi, .bm-kpi, .sa-kpi, .rp-type-card, :where(.overview-insight-grid[data-in-view]) > .overview-insight) {
+        animation: motion-card 360ms var(--motion-ease) backwards;
+    }
+    :is(.overview-kpis, .bm-kpis, .sa-kpis, .overview-insight-grid) > :nth-child(2),
+    .rp-type-card + .rp-type-card { animation-delay: 45ms; }
+    :is(.overview-kpis, .bm-kpis, .sa-kpis, .overview-insight-grid) > :nth-child(3) { animation-delay: 90ms; }
+    :is(.overview-kpis, .bm-kpis, .sa-kpis) > :nth-child(4) { animation-delay: 135ms; }
+    :is(.overview-kpis, .bm-kpis, .sa-kpis) > :nth-child(n+5) { animation-delay: 180ms; }
+    .overview-analysis-grid { animation: motion-enter 330ms var(--motion-ease) 75ms backwards; }
+    .workspace-panel-icon[data-in-view],
+    .workspace-platform-grid input:checked + i,
+    .rp-type-card input:checked + .rp-type-icon {
+        animation: motion-check 290ms var(--motion-ease);
+    }
 
     :is(.overview-kpi, .bm-kpi, .sa-kpi, .rp-type-card, .rp-summary, .workspace-platform-grid > label) {
         transition: translate var(--motion-control) var(--motion-ease), border-color var(--motion-control),
@@ -96,13 +115,15 @@
             translate: 0 -1px;
         }
         .overview-kpi:hover .overview-kpi-icon { translate: 0 -2px; }
-        .workspace-link:hover .workspace-link-icon { translate: 2px 0; }
+        .workspace-shell:not([data-sidebar-compact]) .workspace-link:hover .workspace-link-icon { translate: 2px 0; }
+        .workspace-shell[data-sidebar-compact] .workspace-link:hover .workspace-link-icon { scale: 1.1; }
     }
     :is(.ui-action, .bm-button, .sa-action, .rp-button, .workspace-icon-button):not(:disabled, [aria-disabled="true"]):active {
         translate: 0 1px;
     }
     :is(.overview-kpi-icon, .workspace-link-icon, .workspace-collapse-button svg) {
-        transition: translate var(--motion-quick) var(--motion-ease), transform var(--motion-control) var(--motion-ease),
+        transition: translate var(--motion-quick) var(--motion-ease), scale var(--motion-quick) var(--motion-ease),
+            transform var(--motion-control) var(--motion-ease),
             background-color var(--motion-quick), color var(--motion-quick);
     }
     .workspace-link[aria-current="page"]::before { animation: motion-check 240ms var(--motion-ease) both; }
@@ -124,8 +145,9 @@
     #settings-panel[aria-busy="true"] { opacity: .64; }
     .settings-navigation a[aria-current="page"] i { animation: motion-check var(--motion-quick) ease-out both; }
     input[type="checkbox"] { transition: accent-color var(--motion-quick); }
-    .settings-switch { transition: background-color var(--motion-quick), border-color var(--motion-quick); }
-    .settings-switch::before { transition: translate var(--motion-quick) var(--motion-ease); }
+    :is(.settings-switch, .profile-switch) { transition: background-color var(--motion-quick), border-color var(--motion-quick); }
+    :is(.settings-switch, .profile-switch)::before { transition: translate var(--motion-quick) var(--motion-ease); }
+    .profile-setting-action i { transition: transform var(--motion-control) var(--motion-ease); }
     .settings-notice { animation: motion-enter var(--motion-control) var(--motion-ease) both; }
     :is([data-notice-tone="success"], .rp-summary-status) > i,
     .workspace-drop[data-file-selected] .csv-upload-art { animation: motion-check 360ms var(--motion-ease) both; }
@@ -182,10 +204,10 @@
         }
     }
 
-    .sb-plot-list[data-points-enter] .sb-dumbbell-point {
+    .sb-plot-list[data-in-view] .sb-dumbbell-point {
         animation: motion-dumbbell 610ms var(--motion-ease) both;
     }
-    .sb-plot-list[data-points-enter] .sb-dumbbell-line {
+    .sb-plot-list[data-in-view] .sb-dumbbell-line {
         animation: motion-dumbbell-line 610ms var(--motion-ease) both;
     }
     @keyframes motion-dumbbell { from { left: 50%; opacity: .25; } }
@@ -224,5 +246,58 @@
 @media (prefers-reduced-motion: reduce) {
     :is(.workspace-link-icon, .workspace-drop, .rp-type-card, .bm-button, .sa-action, .sot-tooltip) {
         transition: none;
+    }
+}
+
+/* Strategy interactions use the same timing as the rest of the workspace. */
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes strategy-reveal {
+        from { opacity: .65; transform: translateY(4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes strategy-busy { to { transform: rotate(360deg); } }
+    .sl-weekly .sl-section:not([hidden]) {
+        animation: strategy-reveal 190ms var(--motion-ease) both;
+    }
+    .st-workbench > .sl-grid > .sl-card {
+        animation: strategy-reveal 230ms var(--motion-ease) backwards;
+    }
+    .st-workbench > .sl-grid > .sl-card:nth-child(2) { animation-delay: 30ms; }
+    .st-workbench > .sl-grid > .sl-card:nth-child(3) { animation-delay: 60ms; }
+    .st-workbench > .sl-grid > .sl-card:nth-child(n+4) { animation-delay: 90ms; }
+    :is(.sl-evidence, .st-evidence, .st-guidance, .st-coverage, .st-create, .sl-method)[open] > :not(summary) {
+        animation: strategy-reveal 180ms var(--motion-ease) both;
+    }
+    #main-content .strategy-lab :is(button, .sl-secondary, .sl-tabs a, .st-nav a, .sl-header-link,
+        .sl-overview a, input, select, textarea) {
+        transition: background-color var(--motion-quick), color var(--motion-quick),
+            border-color var(--motion-quick), box-shadow var(--motion-quick),
+            transform var(--motion-quick) var(--motion-ease);
+    }
+    @media (hover: hover) and (pointer: fine) {
+        #main-content .strategy-lab :is(button, .sl-secondary):not(:disabled):hover {
+            transform: translateY(-1px);
+        }
+    }
+    #main-content .strategy-lab button:not(:disabled):active { transform: translateY(1px); }
+    .strategy-lab form[aria-busy="true"] button[type="submit"]::after {
+        content: "";
+        display: inline-block;
+        flex: none;
+        width: 12px;
+        height: 12px;
+        border: 2px solid currentColor;
+        border-right-color: transparent;
+        border-radius: 50%;
+        animation: strategy-busy 700ms linear infinite;
+    }
+    .st-table-wrap tbody tr { transition: background-color var(--motion-quick); }
+    .st-table-wrap tbody tr:is(:hover, :focus-within) { background-color: var(--theme-subtle); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #main-content .strategy-lab *, #main-content .strategy-lab *::before, #main-content .strategy-lab *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
     }
 }

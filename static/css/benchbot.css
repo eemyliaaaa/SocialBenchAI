@@ -201,6 +201,21 @@ html:has(.benchbot-chat[open]) { overflow: hidden; }
         --benchbot-floor: max(14px, env(safe-area-inset-bottom));
     }
     .benchbot-widget .benchbot-launcher:not([hidden]) { border-radius: 20px; }
+    .benchbot-widget[data-docked] .benchbot-launcher:not([hidden], :focus-visible, [aria-expanded="true"]) {
+        right: 0;
+        width: 34px;
+        border-radius: 16px 0 0 16px;
+    }
+    .benchbot-widget[data-docked] .benchbot-launcher:not(:focus-visible, [aria-expanded="true"]) img {
+        width: 26px;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+        .benchbot-widget .benchbot-launcher {
+            transition: right 200ms ease, width 200ms ease, border-radius 200ms ease,
+                transform 180ms ease, border-color 180ms ease, box-shadow 220ms ease;
+        }
+        .benchbot-launcher img { transition: width 200ms ease; }
+    }
     .benchbot-chat {
         inset-block-end: var(--benchbot-viewport-gap, var(--benchbot-floor));
         width: min(300px, 100vw - 2 * var(--benchbot-edge));

@@ -53,6 +53,152 @@
         });
     }
 
+    const style = getComputedStyle(workspace);
+    const sentiment = ["positive", "negative", "neutral"];
+    const colours = sentiment.map((key) => style.getPropertyValue(`--sa-${key}`).trim());
+    const names = ["Positive", "Negative", "Neutral"];
+    const number = new Intl.NumberFormat();
+    const formatShare = new Intl.NumberFormat(undefined, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const pointLabel = (label, count, total) => `${label} · ${number.format(count)}${total ? ` (${formatShare.format(count / total)})` : ""}`;
+    const trend = document.getElementById("sa-trend");
+    if (trend) {
+        const panel = trend.closest(".sa-trend-panel");
+        const tools = panel.querySelector(".sa-trend-tools");
+        const earlier = tools.querySelector("[data-earlier]");
+        const later = tools.querySelector("[data-later]");
+        const range = tools.querySelector("[data-trend-range]");
+        const period = trend.dataset.period;
+        const month = period === "month";
+        const fullDate = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "UTC", year: "numeric", month: "short", ...(!month && { day: "numeric" })
+        });
+        const shortDate = new Intl.DateTimeFormat("en-GB", {
+            timeZone: "UTC", month: "short", day: "numeric"
+        });
+        const rows = JSON.parse(trend.dataset.points).map(row => {
+            const date = new Date(row.date);
+            const step = month ? date.getUTCFullYear() * 12 + date.getUTCMonth()
+                : Math.floor(date.getTime() / (86400000 * (period === "week" ? 7 : 1)));
+            return { ...row, date, step, total: sentiment.reduce((sum, key) => sum + row[key], 0) };
+        });
+        const pageSize = 6;
+        const peak = rows.reduce((max, row) => Math.max(max, row.positive, row.negative), 1);
+        const countMax = Math.ceil(peak / 4) * 4;
+        const body = trend.querySelector(".sa-balance-rows");
+        const template = trend.querySelector("template");
+        const tip = trend.querySelector(".sa-balance-tip");
+        let end = rows.length;
+        let percentage = new URLSearchParams(location.search).get("measure") !== "count";
+
+        function hideDetails() {
+            tip.hidden = true;
+        }
+
+        function addPeriod(row, maximum) {
+            const button = template.content.firstElementChild.cloneNode(true);
+            const date = (period === "week" ? "Week of " : "") + fullDate.format(row.date);
+            const time = button.querySelector("time");
+            time.dateTime = row.date.toISOString().slice(0, 10);
+            time.textContent = month ? fullDate.format(row.date) : shortDate.format(row.date);
+            const details = sentiment.map((key, i) => {
+                button.querySelector(`.sa-balance-${key}`).textContent = percentage
+                    ? formatShare.format(row[key] / row.total) : number.format(row[key]);
+                return pointLabel(names[i], row[key], row.total);
+            });
+            const gap = Math.abs(row.positive - row.negative);
+            const difference = percentage
+                ? (100 * gap / row.total).toFixed(1) + " percentage points"
+                : number.format(gap);
+            const summary = gap ? "Difference · " + difference : "Positive and negative are equal";
+            const heading = date + " · " + number.format(row.total) + " total";
+            button.setAttribute("aria-label", [heading, ...details, summary].join(". "));
+
+            const track = button.querySelector(".sb-plot-track");
+            const position = value => 100 * value / (percentage ? row.total : maximum);
+            const positive = position(row.positive);
+            const negative = position(row.negative);
+            track.style.setProperty("--positive", positive + "%");
+            track.style.setProperty("--negative", negative + "%");
+            track.style.setProperty("--left", Math.min(positive, negative) + "%");
+            track.style.setProperty("--right", Math.max(positive, negative) + "%");
+            track.classList.toggle("is-tied", gap === 0);
+
+            function showDetails() {
+                tip.replaceChildren();
+                [heading, ...details, summary].forEach((text, i) => {
+                    const line = document.createElement(i ? "span" : "strong");
+                    if (i > 0 && i <= sentiment.length) line.className = "sa-" + sentiment[i - 1];
+                    line.textContent = text;
+                    tip.append(line);
+                });
+                tip.hidden = false;
+                const above = button.offsetTop - tip.offsetHeight - 4;
+                tip.style.top = (button.getBoundingClientRect().top > tip.offsetHeight + 100
+                    ? above : button.offsetTop + button.offsetHeight + 4) + "px";
+            }
+            button.addEventListener("mouseenter", showDetails);
+            button.addEventListener("mouseleave", hideDetails);
+            button.addEventListener("focus", showDetails);
+            button.addEventListener("click", showDetails);
+            button.addEventListener("blur", hideDetails);
+            button.addEventListener("keydown", event => {
+                if (event.key === "Escape") hideDetails();
+            });
+            body.append(button);
+        }
+
+        function drawBreakdown() {
+            hideDetails();
+            body.replaceChildren();
+            const start = Math.max(0, end - pageSize);
+            const visible = rows.slice(start, end);
+            tools.hidden = trend.hidden = false;
+            earlier.hidden = later.hidden = rows.length <= pageSize;
+            earlier.disabled = start === 0;
+            later.disabled = end === rows.length;
+            range.textContent = fullDate.formatRange(visible[0].date, visible.at(-1).date);
+            const measure = percentage ? "percentage" : "count";
+            tools.querySelectorAll("[data-measure]").forEach(button => {
+                button.setAttribute("aria-pressed", String(button.dataset.measure === measure));
+            });
+            panel.querySelectorAll(".sa-trend-heading a").forEach(link => {
+                const url = new URL(link.href);
+                if (percentage) url.searchParams.delete("measure");
+                else url.searchParams.set("measure", "count");
+                link.href = url;
+            });
+
+            // The same scale applies to every page. Neutral values have a separate column.
+            const maximum = percentage ? 100 : countMax;
+            const ticks = [0, 1, 2, 3, 4].map(i => {
+                const tick = document.createElement("span");
+                tick.textContent = number.format(maximum * i / 4) + (percentage ? "%" : "");
+                return tick;
+            });
+            trend.querySelector(".sa-balance-axis").replaceChildren(...ticks);
+            visible.forEach((row, i) => {
+                const previous = rows[start + i - 1];
+                const missing = previous ? row.step - previous.step - 1 : 0;
+                if (missing > 0) {
+                    const marker = document.createElement("div");
+                    marker.className = "sa-balance-gap";
+                    marker.textContent = missing + " " + period + (missing === 1 ? "" : "s") + " without data";
+                    body.append(marker);
+                }
+                addPeriod(row, maximum);
+            });
+        }
+        earlier.addEventListener("click", () => { end -= pageSize; drawBreakdown(); });
+        later.addEventListener("click", () => { end += pageSize; drawBreakdown(); });
+        tools.querySelectorAll("[data-measure]").forEach(button => {
+            button.addEventListener("click", () => {
+                percentage = button.dataset.measure === "percentage";
+                drawBreakdown();
+            });
+        });
+        drawBreakdown();
+    }
+
     if (typeof Chart === "undefined") {
         if (workspace.querySelector("canvas")) {
             liveStatus.classList.remove("sr-only");
@@ -61,13 +207,6 @@
         return;
     }
 
-    const style = getComputedStyle(workspace);
-    const sentiment = ["positive", "negative", "neutral"];
-    const colours = sentiment.map((key) => style.getPropertyValue(`--sa-${key}`).trim());
-    const names = ["Positive", "Negative", "Neutral"];
-    const number = new Intl.NumberFormat();
-    const formatShare = new Intl.NumberFormat(undefined, { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    const pointLabel = (label, count, total) => `${label} · ${number.format(count)}${total ? ` (${formatShare.format(count / total)})` : ""}`;
     const frame = {
         responsive: true,
         maintainAspectRatio: false,
@@ -116,92 +255,6 @@
                     tooltip: {
                         callbacks: {
                             label: (point) => pointLabel(point.label, point.raw, summary.total)
-                        }
-                    }
-                }
-            }
-        });
-    }
-
-    const trend = document.getElementById("sa-trend");
-    if (trend) {
-        const period = trend.dataset.period;
-        const rows = JSON.parse(trend.dataset.points);
-        const dayMs = 86400000;
-        const month = period === "month";
-        const dayNumber = (date) => Date.parse(date) / dayMs;
-        const coordinates = rows.map((row) => dayNumber(row.date));
-        const dateFormatter = new Intl.DateTimeFormat(undefined, {
-            timeZone: "UTC",
-            month: "short",
-            ...(month ? { year: "numeric" } : { day: "numeric" })
-        });
-        const dateWithYear = new Intl.DateTimeFormat(undefined, {
-            timeZone: "UTC", month: "short", day: "numeric", year: "numeric"
-        });
-        const start = coordinates[0];
-        const end = coordinates.at(-1);
-        const longRangeLabels = new Intl.DateTimeFormat(undefined, {
-            timeZone: "UTC", month: "short", year: "2-digit"
-        });
-        const tickFormat = end - start >= 240 || month ? longRangeLabels : dateFormatter;
-        const tickCount = Math.min(5, end - start + 1);
-        const axisDates = tickCount === 1 ? [start] : Array.from(
-            { length: tickCount },
-            (_, index) => Math.round(start + index * (end - start) / (tickCount - 1))
-        );
-        const series = sentiment.map((key, index) => ({
-            label: names[index],
-            data: rows.map((row, point) => ({ x: coordinates[point], y: row[key] })),
-            borderColor: colours[index],
-            backgroundColor: colours[index] + "60",
-            pointBackgroundColor: colours[index],
-            fill: "stack",
-            pointStyle: ["circle", "rectRot", "rectRounded"][index],
-            borderDash: [[], [5, 3], [2, 2]][index],
-            pointRadius: rows.length > 80 ? 2 : 3,
-            pointHoverRadius: 5,
-            borderWidth: 2,
-            spanGaps: { day: 1, week: 7, month: 31 }[period]
-        }));
-        new Chart(trend, {
-            type: "line",
-            data: { datasets: series },
-            options: {
-                ...frame,
-                interaction: { intersect: false, mode: "index" },
-                scales: {
-                    x: {
-                        ...xAxis,
-                        type: "linear",
-                        min: start === end ? start - 1 : start,
-                        max: start === end ? end + 1 : end,
-                        afterBuildTicks: (scale) => {
-                            scale.ticks = axisDates.map((value) => ({ value }));
-                        },
-                        ticks: {
-                            ...xAxis.ticks,
-                            autoSkip: true,
-                            maxTicksLimit: 5,
-                            callback: (value) => tickFormat.format(value * dayMs)
-                        }
-                    },
-                    y: { ...yAxis, stacked: true }
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        callbacks: {
-                            title: (points) => {
-                                const date = points[0].parsed.x * dayMs;
-                                if (month) return dateFormatter.format(date);
-                                return `${period === "week" ? "Week of " : ""}${dateWithYear.format(date)}`;
-                            },
-                            label: (point) => {
-                                const row = rows[point.dataIndex];
-                                return pointLabel(point.dataset.label, point.parsed.y,
-                                    sentiment.reduce((total, key) => total + row[key], 0));
-                            }
                         }
                     }
                 }

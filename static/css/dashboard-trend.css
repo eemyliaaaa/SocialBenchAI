@@ -1,6 +1,6 @@
 #overview .overview-analysis-grid > .sentiment-time-card {
     --sot-ink: var(--theme-text);
-    --sot-muted: #626985;
+    --sot-muted: var(--theme-muted-ink);
     --sot-border: var(--theme-border);
     --sot-blue: var(--theme-blue);
     --sot-positive: var(--sentiment-positive);
@@ -95,7 +95,7 @@
     letter-spacing: -.03em;
     font-variant-numeric: tabular-nums;
 }
-.sot-change { padding: 3px 6px; border-radius: 6px; background: #eef1f8; color: #526080; font-size: 11px; font-weight: var(--weight-control); white-space: nowrap; }
+.sot-change { padding: 3px 6px; border-radius: 6px; background: var(--theme-surface); color: var(--theme-muted-ink); font-size: 11px; font-weight: var(--weight-control); white-space: nowrap; }
 .sot-up { background: #e8f7ef; color: #166c4f; }
 .sot-down { background: #fceef2; color: #a23854; }
 .sot-prior { color: var(--sot-muted); font-size: 10px; }

@@ -1,0 +1,5 @@
+{% macro insight_actions(theme, evidence, suggestion='') -%}
+<details class="insight-action-details"><summary>Turn this finding into an action</summary>
+<form method="post" action="{{ url_for('insight_action') }}"><input type="hidden" name="csrf_token" value="{{ workspace_review_token }}"><input type="hidden" name="theme" value="{{ theme }}">{% for row in evidence[:50] %}<input type="hidden" name="evidence_id" value="{{ row.id }}">{% endfor %}<label>Planned action<textarea name="action_text" maxlength="2000" required>{{ suggestion or ('Review ' ~ theme|lower ~ ' feedback and agree on one measurable improvement.') }}</textarea></label><button type="submit">Save to Action Board</button></form>
+<p><a href="{{ url_for('strategy_tools',tool='experiments',theme=theme,evidence_id=evidence[:50]|map(attribute='id')|list) }}">Plan an experiment with this evidence →</a></p><p class="sl-note">Saving updates the existing action for this theme and marks it Planned. Record references are saved as an evidence snapshot.</p></details>
+{%- endmacro %}

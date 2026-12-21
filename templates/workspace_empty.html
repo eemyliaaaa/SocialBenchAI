@@ -1,0 +1,9 @@
+{% macro workspace_empty(title, message, steps=[], href='', action='Add your first record', secondary=true) -%}
+<section class="workspace-first-use" aria-label="{{ title }}">
+    <span class="workspace-first-use-icon" aria-hidden="true"><i class="fa-solid fa-seedling"></i></span>
+    <h2>{{ title }}</h2>
+    <p>{{ message }}</p>
+    {% if steps %}<ol class="workspace-first-use-steps">{% for name,description in steps %}<li><span aria-hidden="true">{{ loop.index }}</span><div><h3>{{ name }}</h3><p>{{ description }}</p></div></li>{% endfor %}</ol>{% endif %}
+    <div class="workspace-first-use-actions"><a class="workspace-first-use-primary" href="{{ href or url_for('data_collection', _anchor='manual-collection') }}">{{ action }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>{% if secondary %}<a href="{{ url_for('getting_started') }}">View setup guide</a>{% endif %}</div>
+</section>
+{%- endmacro %}

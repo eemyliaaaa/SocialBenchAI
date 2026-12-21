@@ -1,0 +1,79 @@
+/* Shared usability standards. Specificity keeps embedded strategy styles aligned. */
+.dashboard-body {
+    --type-page: clamp(24px, 2.1vw, 28px);
+    --type-kpi: clamp(24px, 2.25vw, 30px);
+    --type-section: 17px;
+    --type-body: 14px;
+    --type-small: 13px;
+    --type-caption: 12px;
+    font-size: var(--type-body);
+}
+#main-content h1 { font-size: var(--type-page); line-height: 1.25; }
+#main-content :is(.section-description, .sl-header p, .bm-heading p, .rp-header p, .sa-heading p) {
+    font-size: var(--type-body);
+    line-height: 1.6;
+}
+.dashboard-body :is(a, button, input, select, textarea, summary):focus-visible {
+    outline: 3px solid var(--theme-indigo, #5368c5);
+    outline-offset: 3px;
+}
+.dashboard-body :is(input, select, textarea)::placeholder { color: var(--theme-muted-ink, #60667f); opacity: 1; }
+#main-content :is(td, th) { font-variant-numeric: tabular-nums; }
+#main-content :is(.workspace-record-table small, .sa-date-popover small) {
+    font-size: var(--type-caption, 12px);
+    line-height: 1.65;
+}
+#main-content :is(.sl-card, .sl-empty, .st-format-row) { overflow-wrap: anywhere; }
+#main-content .strategy-lab h1 { font-size: var(--type-page); font-weight: var(--weight-title); }
+#main-content .strategy-lab .sl-section-title h2 { font-size: var(--type-section); font-weight: var(--weight-section); }
+#main-content .strategy-lab :is(.sl-header p, .sl-section-title p, .sl-card p, .sl-empty p, .st-info, .st-aspects ul, .st-format-row p) {
+    font-size: var(--type-body, 14px); line-height: 1.65;
+}
+#main-content .strategy-lab :is(.sl-note, .sl-business span, label, .sl-beta, .sl-period p, .sl-period a,
+    .sl-overview a > div > span, .sl-overview small, .sl-tag, .sl-status, .sl-priority, .sl-count, .sl-tabs a span,
+    .sl-evidence summary, .sl-evidence footer, .sl-number small, .sl-metrics > div > span, .sl-metrics small,
+    .sl-drivers-heading > span, .sl-delta, .sl-method summary, .sl-method p, .st-topline, .st-topline span,
+    .st-compare small, .st-compare span, .st-evidence summary, .st-evidence small, .st-label,
+    .st-table-wrap thead th, .st-cell-note, .st-format-row strong, .st-format-row small) {
+    font-size: var(--type-caption, 12px); line-height: 1.65;
+}
+#main-content .strategy-lab :is(.sl-card .sl-number) { font-size: var(--type-kpi); line-height: 1.3; }
+#main-content .strategy-lab :is(.sl-overview strong, .sl-metrics strong, .st-compare strong) {
+    font-size: clamp(24px, 2vw, 28px);
+    line-height: 1.25;
+}
+#main-content .strategy-lab :is(.sl-caution, .sl-completed) { font-size: 12px !important; }
+#main-content .strategy-lab :is(input, select, textarea, button, .sl-secondary, .sl-tabs a, .st-nav a) { font-size: 13px; }
+#main-content .strategy-lab :is(input, select, button, .sl-secondary) { min-height: 42px; }
+#main-content .strategy-lab button {
+    color: var(--theme-on-primary);
+    background-color: var(--theme-primary);
+}
+#main-content .strategy-lab button:hover { background-color: var(--theme-indigo-hover); }
+#main-content .strategy-lab :is(.sl-task-form, .st-format-row) { flex-wrap: wrap; }
+#main-content .strategy-lab .sl-task-form label { min-width: 140px; }
+#main-content .strategy-lab .st-evidence > div { min-width: 0; }
+#main-content .strategy-lab .st-table-wrap table { min-width: 520px; }
+#main-content .strategy-lab .sl-overview > a { align-items: start; }
+#main-content .strategy-lab .sl-overview small { margin-top: 5px; }
+#main-content .strategy-lab .sl-tabs { overflow: auto; flex-wrap: nowrap; }
+#main-content .strategy-lab .sl-tabs a { flex: 1 0 auto; }
+#main-content .strategy-lab :is(.sl-evidence summary, .st-evidence summary, .sl-method summary) { min-height: 36px; }
+@media (max-width: 700px) {
+    #main-content .strategy-lab .sl-overview { grid-template-columns: 1fr; }
+    #main-content .strategy-lab .sl-overview > a { display: flex; align-items: center; gap: 14px; }
+    #main-content .strategy-lab .sl-overview-icon { margin: 0; }
+    #main-content .strategy-lab .sl-overview strong { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    #main-content .strategy-lab :is(input, select, textarea) { font-size: 16px; }
+    #main-content .strategy-lab :is(button, .sl-secondary, .sl-period a) { min-height: 44px; }
+}
+@media (max-width: 480px) {
+    #main-content .strategy-lab .sl-metrics { grid-template-columns: 1fr; gap: 16px; }
+    #main-content .strategy-lab .sl-metrics > div { border-right: 0; border-bottom: 1px solid var(--sl-line); padding: 0 0 16px; }
+    #main-content .strategy-lab .sl-metrics > div:last-child { border-bottom: 0; padding-bottom: 0; }
+    #main-content .strategy-lab .sl-scope > label { flex-basis: 100%; }
+    #main-content .strategy-lab .sl-section-title { align-items: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-body { scroll-behavior: auto; }
+}

@@ -1,3 +1,4 @@
+{% from 'workspace_empty.html' import workspace_empty %}
 {% from 'empty_state.html' import empty_state %}
 {% from 'illustration.html' import illustration %}
 {% set options = report.filters %}
@@ -7,6 +8,10 @@
         <p>Generate, preview and export business performance and competitor benchmarking reports.</p>
     </header>
 
+    {% if not workspace_has_records and not generated %}
+    {{ workspace_empty('Create reports from your saved data', 'Add posts and customer comments before generating your first report. Your reports will summarise the records and analysis available in your workspace.', [('Add business records','Save posts, comments and any available engagement metrics.'),('Review your feedback','Analyse sentiment for a richer report.'),('Choose and export','Select your report scope, then preview or export it.')]) }}
+    <details class="workspace-first-use-options"{% if report_error %} open{% endif %}><summary>Explore report settings</summary>
+    {% endif %}
     <form id="report-config" class="rp-surface rp-config" method="post" action="{{ url_for('reports') }}" aria-labelledby="report-config-title">
         <input type="hidden" name="csrf_token" value="{{ report_token }}">
         <input type="hidden" name="sections_mode" value="custom">
@@ -86,6 +91,7 @@
             <span role="status" class="rp-status" data-report-status></span>
         </div>
     </form>
+    {% if not workspace_has_records and not generated %}</details>{% endif %}
 
     {% if generated %}
     {% set action_options = dict(options, generated=report.generation_id) %}
@@ -122,7 +128,7 @@
         <p role="status" class="rp-status" data-report-download-status></p>
         <template data-report-export-illustration>{{ illustration('success', 38, 26, 'inline-illustration') }}</template>
     </section>
-    {% elif not report_error %}
+    {% elif not report_error and workspace_has_records %}
     <section class="rp-surface">
         {{ empty_state('reports', 'No report generated for this view.', 'Generate a report to enable preview, print and export.') }}
     </section>

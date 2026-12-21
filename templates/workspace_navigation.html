@@ -31,6 +31,12 @@
     'collection': 'fa-database',
     'competitors': 'fa-chart-column',
     'sentiment': 'fa-chart-pie',
+    'strategy': 'fa-lightbulb',
+    'strategy-tools': 'fa-flask',
+    'review': 'fa-clipboard-check',
+    'onboarding': 'fa-route',
+    'study-edit': 'fa-pen-to-square',
+    'setup': 'fa-building',
     'reports': 'fa-file-lines',
     'settings': 'fa-gear',
     'profile': 'fa-user'
@@ -139,8 +145,11 @@
         <div class="workspace-nav-group">
             {{ navigation_item('dashboard', 'dashboard', 'Dashboard', 'overview') }}
             {{ navigation_item('data_collection', 'collection', 'Data Collection', 'collection') }}
+            {{ navigation_item('data_review', 'review', 'Data Review', 'sentiment') }}
             {{ navigation_item('competitor_benchmarking', 'competitors', 'Competitor Benchmarking', 'comparison') }}
             {{ navigation_item('sentiment_analysis', 'sentiment', 'Sentiment Analysis', 'sentiment') }}
+            {{ navigation_item('strategy_lab', 'strategy', 'Strategy Lab', 'comparison') }}
+            {{ navigation_item('strategy_tools', 'strategy-tools', 'Strategy Workbench', 'comparison') }}
             {{ navigation_item('reports', 'reports', 'Reports', 'report') }}
         </div>
     </nav>
@@ -149,6 +158,8 @@
         <span class="workspace-nav-heading">Account</span>
         <div class="workspace-utility-group" id="workspaceAccountItems">
             {{ navigation_item('settings', 'settings', 'Settings', 'settings') }}
+            {{ navigation_item('getting_started', 'onboarding', 'Getting Started', 'overview') }}
+            {{ navigation_item('workspace_setup', 'setup', 'Workspace Setup', 'settings') }}
             <form method="post" class="workspace-logout" action="{{ url_for('logout') }}">
                 <button class="workspace-link workspace-logout-button" type="submit" aria-label="Logout" data-sidebar-tip="Logout" data-submit-label="Signing out…">
                     <span class="workspace-link-icon" aria-hidden="true">{{ sidebar_icon('logout') }}</span>

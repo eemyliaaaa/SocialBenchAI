@@ -10,6 +10,10 @@
     --weight-title: 600;
     --type-page: clamp(24px, 2.45vw, 32px);
     --type-section: 17px;
+    --type-kpi: clamp(25px, 2.6vw, 33px);
+    --type-label: 14px;
+    --type-small: 13px;
+    --type-caption: 12px;
     --leading-title: 1.2;
     --tracking-title: -.026em;
 }

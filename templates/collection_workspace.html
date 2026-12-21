@@ -22,7 +22,10 @@
         {% endfor %}
     </div>
 
+    {% include 'import_result.html' %}
+
     {% if manage_competitors %}
+    <p class="im-note">Only your saved competitors appear here. <a href="{{ url_for('workspace_setup') }}">Add or manage competitors →</a></p>
     <form class="panel workspace-competitor-picker" method="get" action="{{ url_for(collection_endpoint, _anchor='competitor-data') }}">
         {% for key, value in collection_analytics_args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
         {% for key, value in collection_record_args.items() if key != 'record_business' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
@@ -48,7 +51,7 @@
                 </div>
             </div>
             <a class="ui-action secondary-button" href="{{ url_for('download_csv_template') }}">
-                <i class="fa-solid fa-download" aria-hidden="true"></i> CSV template
+                <i class="fa-solid fa-download" aria-hidden="true"></i> Download CSV Import Template
             </a>
         </div>
 
@@ -76,7 +79,7 @@
                     <span>Browse files</span>
                 </label>
                 <div class="workspace-upload-controls">
-                    <p id="csv-file-hint">UTF-8 CSV · up to 5 MB. Keep the template headings and leave unavailable values blank.</p>
+                    <p id="csv-file-hint">UTF-8 CSV · up to 5 MB. Keep the template headings. Set <code>source_type</code> to <strong>post</strong> or <strong>comment</strong>; leave unknown dates and metrics blank.</p>
                     <div class="workspace-action-row">
                         <button class="ui-action secondary-button" type="button" data-preview-import disabled>Preview file</button>
                         <button class="ui-action primary-button" type="submit" data-import-submit data-submit-label="Importing…" disabled>
@@ -89,6 +92,16 @@
             <progress data-upload-progress hidden aria-label="CSV preview upload"></progress>
             <div class="collection-import-preview" data-import-preview aria-live="polite" hidden></div>
         </form>
+        <div class="collection-workbook">
+            <div>
+                <strong>Saved data export</strong>
+                <p id="workbook-scope">All saved records in two sheets · Main Business and Competitors</p>
+            </div>
+            <a class="ui-action secondary-button" href="{{ url_for('download_collection_workbook') }}"
+               aria-describedby="workbook-scope" download>
+                <i class="fa-solid fa-file-excel" aria-hidden="true"></i> Export Saved Data (.xlsx)
+            </a>
+        </div>
     </section>
 
     <section class="panel workspace-panel" id="manual-collection" aria-labelledby="manual-entry-title">
@@ -174,7 +187,7 @@
         </form>
     </section>
 
-    {% if not manage_competitors %}
+    {% if not manage_competitors and workspace_has_records %}
     <section class="panel workspace-panel" id="collection-overview" aria-labelledby="collection-overview-title">
         <div class="panel-heading workspace-panel-heading">
             <div><h2 id="collection-overview-title">Main Business Collection Overview</h2><p>{{ main_business }} · all saved records in this business scope</p></div>
@@ -204,7 +217,7 @@
                     {% set counts = collection_overview.by_platform[loop.index0] %}
                     <li{% if counts is none %} class="sb-no-data"{% endif %}>
                         <strong>{{ label }}</strong>
-                        <span>{% if counts %}{{ '{:,}'.format(counts.posts) }} posts · {{ '{:,}'.format(counts.comments) }} comments{% else %}No records{% endif %}</span>
+                        <span>{% if counts %}{{ '{:,}'.format(counts.posts) }} {{ 'post' if counts.posts == 1 else 'posts' }} · {{ '{:,}'.format(counts.comments) }} {{ 'comment' if counts.comments == 1 else 'comments' }}{% else %}No records{% endif %}</span>
                     </li>
                     {% endfor %}
                 </ul>
@@ -226,10 +239,10 @@
     <section class="panel workspace-panel" id="saved-records" aria-labelledby="saved-records-title">
         <div class="panel-heading workspace-panel-heading">
             <div><h2 id="saved-records-title">{{ records_title }}</h2>
-                <p>{{ '{:,}'.format(collection_record_total) }} matching {{ 'record' if collection_record_total == 1 else 'records' }} · {{ business_label }}</p></div>
+                <p>{{ '{:,}'.format(collection_record_total) }} matching {{ 'record' if collection_record_total == 1 else 'records' }}{% if business_label %} · {{ business_label }}{% endif %}</p></div>
         </div>
 
-        <form method="get" action="{{ records_url }}" class="workspace-record-filters">
+        {% if workspace_has_records %}<form method="get" action="{{ records_url }}" class="workspace-record-filters">
             {% for key, value in collection_analytics_args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
             {% if manage_competitors %}<input type="hidden" name="record_business" value="{{ collection_business }}">{% endif %}
             <div class="workspace-record-filter-grid">
@@ -263,7 +276,7 @@
                 <a class="ui-action secondary-button" href="{{ url_for(collection_endpoint, _anchor='saved-records', **reset_args) }}">Clear filters</a>
                 <button class="ui-action primary-button" type="submit">Apply filters</button>
             </div>
-        </form>
+        </form>{% endif %}
 
         {% if collection_records %}
         <div class="collection-table-wrap" tabindex="0" role="region" aria-label="Saved social media records">
@@ -324,7 +337,9 @@
         </dialog>
         {% else %}
         <div class="empty-collection workspace-record-empty">
-            {% if manage_competitors %}
+            {% if manage_competitors and not workspace_has_records %}
+            {{ empty_state('collection', 'No competitor records yet.', 'Upload a CSV above or enter your first competitor post or comment.', '#manual-collection', 'Add a competitor record') }}
+            {% elif manage_competitors %}
             {{ empty_state('collection', 'No competitor records match these filters.', 'Add a record, upload a CSV or change the filters.',
                            '#csvImportForm-' ~ group, 'Upload a CSV') }}
             {% elif collection_overview.records %}

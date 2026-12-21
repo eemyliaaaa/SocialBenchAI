@@ -1,4 +1,4 @@
-<figure class="benchmark-board" data-benchmark-preview aria-label="Interactive example of SocialBench AI benchmarking">
+<figure class="benchmark-board" data-benchmark-preview data-autoplay="{{ 'true' if autoplay|default(false) else 'false' }}" aria-label="Interactive example of SocialBench AI benchmarking">
     <figcaption class="benchmark-board-heading">
         <span class="benchmark-mark"><img src="{{ url_for('static', filename='brand/icon.svg') }}" width="23" height="23" alt=""></span>
         <div><strong>Competitor overview</strong><span>Cross-platform analytics</span></div>

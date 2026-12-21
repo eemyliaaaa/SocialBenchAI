@@ -68,7 +68,7 @@
     <title>{{ access_title }} | SocialBench AI</title>
     {% include 'ui_head.html' %}
     {% include 'public_assets.html' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css', v='shared-palette') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css', v='signup-layout') }}">
     <script src="{{ url_for('static', filename='js/auth.js', v='benchmark') }}" defer></script>
 </head>
 <body class="access-body">
@@ -76,12 +76,12 @@
 <div class="public-masthead access-masthead">
 {% include 'public_backdrop.html' %}
 {{ public_navigation(access_mode) }}
-<div class="access-page public-wrap">
+<div class="access-page public-wrap{% if access_mode == 'signup' %} access-page--signup{% endif %}">
     {% include 'auth_brand.html' %}
     <main class="access-form-side">
         {% set messages = get_flashed_messages(with_categories=true) %}
         {% set recovery_confirmation = messages | selectattr('0', 'equalto', 'recovery-requested') | map(attribute='1') | first if access_mode == 'recovery' else none %}
-        <section class="access-card" aria-labelledby="access-title">
+        <section class="access-card{% if access_mode in ('signin', 'signup', 'recovery') %} access-card--glass{% endif %}" aria-labelledby="access-title">
             <div class="access-card-content">
                 <header class="access-intro">
                     <img class="access-card-logo" src="{{ url_for('static', filename='brand/icon.svg') }}" width="44" height="44" alt="">

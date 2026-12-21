@@ -183,4 +183,16 @@
 }
 @media (prefers-reduced-motion: no-preference) {
     .benchmark-board .benchmark-platforms button { transition: background-color 160ms ease, border-color 160ms ease; }
+    .benchmark-board .benchmark-platforms button[aria-pressed="true"] i {
+        animation: motion-check 260ms var(--motion-ease);
+    }
+    .benchmark-plot :is(.benchmark-series, [data-benchmark-area]) {
+        animation: motion-trace 850ms ease-in-out 80ms backwards;
+    }
+    .benchmark-ring {
+        animation: motion-ring 600ms var(--motion-ease) 160ms backwards;
+    }
+    .benchmark-ranking [data-benchmark-bar] {
+        animation: motion-fill 620ms var(--motion-ease) 180ms backwards;
+    }
 }

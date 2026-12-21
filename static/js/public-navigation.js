@@ -28,20 +28,33 @@
         }
     });
 
-    if (header.hasAttribute("data-public-home")) {
-        const links = header.querySelectorAll("[data-public-section]");
-        function updateCurrentSection() {
-            const anchor = location.hash.slice(1) || "home";
-            const current = document.getElementById(anchor)?.dataset.publicNavParent || anchor;
-            for (const link of links) {
-                if (link.dataset.publicSection === current) {
-                    link.setAttribute("aria-current", current === "home" ? "page" : "location");
-                } else {
-                    link.removeAttribute("aria-current");
-                }
-            }
+    if (!header.hasAttribute("data-public-home")) return;
+    const sections = [...header.querySelectorAll("[data-public-section]")].map(link => ({
+        link,
+        section: document.getElementById(link.dataset.publicSection)
+    }));
+    let active;
+    let pending = false;
+    function updateCurrentSection() {
+        pending = false;
+        const marker = header.offsetHeight + Math.min(innerHeight * .17, 125);
+        const atEnd = scrollY > 0 && scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
+        let current = sections[0];
+        for (const item of sections) {
+            if (atEnd || item.section.getBoundingClientRect().top <= marker) current = item;
         }
-        updateCurrentSection();
-        addEventListener("hashchange", updateCurrentSection);
+        if (current === active) return;
+        for (const { link } of sections) link.removeAttribute("aria-current");
+        current.link.setAttribute("aria-current", current === sections[0] ? "page" : "location");
+        active = current;
     }
+    function scheduleUpdate() {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(updateCurrentSection);
+    }
+    updateCurrentSection();
+    addEventListener("scroll", scheduleUpdate, { passive: true });
+    addEventListener("resize", scheduleUpdate);
+    addEventListener("pageshow", scheduleUpdate);
 })();

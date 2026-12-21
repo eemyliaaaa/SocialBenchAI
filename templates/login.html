@@ -18,7 +18,7 @@
     {{ credential_field('signupPassword', 'Password', 'password', 'password', 'new-password',
                         'fa-lock', 'Create a password', minlength=8, length_indicator=true) }}
     {{ credential_field('signupConfirm', 'Confirm password', 'confirm_password', 'password', 'new-password',
-                        'fa-lock', 'Retype your password', minlength=8) }}
+                        'fa-lock', 'Repeat password', minlength=8) }}
 {% else %}
     {{ credential_field('signinEmail', 'Your email', 'email', 'email', 'username', 'fa-envelope',
                         'you@example.com', signin_email, maxlength=254) }}

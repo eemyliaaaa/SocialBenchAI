@@ -1,4 +1,4 @@
-<section class="public-section public-showcase" id="dashboard-showcase" data-public-nav-parent="features" tabindex="-1" aria-labelledby="public-showcase-title">
+<section class="public-section public-showcase" id="dashboard-showcase" tabindex="-1" aria-labelledby="public-showcase-title">
     <div class="public-wrap" data-home-reveal>
         <div class="public-showcase-intro">
             <h2 id="public-showcase-title">A look inside the dashboard</h2>
@@ -12,10 +12,19 @@
             </figcaption>
 
             <dl class="showcase-kpis">
-                <div><dt>Published posts</dt><dd>42</dd></div>
-                <div><dt>Total interactions</dt><dd>1,846</dd></div>
-                <div><dt>Analysed comments</dt><dd>342</dd></div>
-                <div><dt>Positive sentiment</dt><dd>58<span>%</span></dd></div>
+                {% for label, value, suffix in [
+                    ('Published posts', 42, ''),
+                    ('Total interactions', 1846, ''),
+                    ('Analysed comments', 342, ''),
+                    ('Positive sentiment', 58, '%')
+                ] %}
+                <div>
+                    <dt>{{ label }}</dt>
+                    <dd aria-label="{{ '{:,}'.format(value) }}{{ suffix }}">
+                        <span data-demo-total="{{ value }}" aria-hidden="true">{{ '{:,}'.format(value) }}</span>{% if suffix %}<small aria-hidden="true">{{ suffix }}</small>{% endif %}
+                    </dd>
+                </div>
+                {% endfor %}
             </dl>
 
             <div class="showcase-charts">

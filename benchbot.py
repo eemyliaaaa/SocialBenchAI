@@ -14,9 +14,11 @@ QUESTIONS = (
     ("difference", "What makes SocialBench AI different?"),
     ("audience", "Who can use SocialBench AI?"),
     ("start", "How can I get started?"),
+    ("strategy", "What can Strategy Lab and Workbench do?"),
 )
 
 TOPICS = {
+    "strategy": ("Strategy Lab finds recurring competitor complaints, explores weekly sentiment changes and tracks feedback actions. Workbench adds a Blind Spot Map, experimental mixed-opinion phrase detection, Issue Radar, Campaign Explorer, Content DNA and an Experiment Planner. Results use saved records and depend on the available sample.", "features"),
     "about": ("SocialBench AI helps businesses compare social media performance across Facebook, Instagram and TikTok, understand customer sentiment, and see how they compare with competitors.", "about"),
     "benchmark": ("Choose a business, platform and date range to compare available engagement and sentiment data. Benchmarks use saved records. If a metric is missing, SocialBench AI shows it as unavailable.", "features"),
     "platforms": ("SocialBench AI supports Facebook, Instagram and TikTok. You can enter records manually or import them with the CSV template in the workspace.", "features"),
@@ -35,6 +37,7 @@ TOPICS = {
 }
 
 MATCHERS = tuple((re.compile(pattern), topic) for pattern, topic in (
+    (r"strategy|workbench|blind spot|mixed.opinion|issue radar|campaign|content dna|experiment|action board", "strategy"),
     (r"forgot|reset|recover", "recovery"),
     (r"sign\s*in|log\s*in", "signin"),
     (r"register|sign\s*up|start(?:ed)?|creat\w* (?:an? )?account", "start"),

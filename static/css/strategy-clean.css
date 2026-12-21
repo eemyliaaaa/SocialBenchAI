@@ -1,0 +1,81 @@
+/* A quiet, shared composition for the two strategy pages. */
+#main-content .strategy-lab { max-width: 1120px; padding-top: 10px; }
+#main-content .strategy-lab .sl-header { gap: 12px; margin-bottom: 22px; align-items: center; }
+#main-content .strategy-lab .sl-header > div:nth-child(2) { flex: 1; min-width: 0; }
+#main-content .strategy-lab .sl-heading-icon { width: 40px; height: 40px; font-size: 17px; border-radius: 11px; box-shadow: none; }
+#main-content .strategy-lab .sl-header p { margin-top: 5px; max-width: 600px; }
+.sl-header-link { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: 13px; font-weight: 550; color: var(--sl-accent); text-decoration: none; padding: 9px 0; }
+.sl-header-link:hover { text-decoration: underline; }
+#main-content .strategy-lab .sl-scope { border-radius: 12px; padding: 16px 20px; box-shadow: none; gap: 16px; }
+#main-content .strategy-lab .sl-business > i { display: none; }
+#main-content .strategy-lab .sl-period { margin: 10px 0 18px; }
+#main-content .sl-weekly .sl-overview { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 0; background: var(--sl-paper); border: 1px solid var(--sl-line); border-radius: 12px; padding: 16px 0; }
+#main-content .sl-weekly .sl-overview a { background: transparent; border: 0; border-right: 1px solid var(--sl-line); border-radius: 0; padding: 0 20px; box-shadow: none; min-width: 0; display: block; }
+#main-content .sl-weekly .sl-overview a:last-child { border-right: 0; }
+#main-content .sl-weekly .sl-overview-icon, #main-content .sl-weekly .sl-overview a > i { display: none; }
+#main-content .sl-weekly .sl-overview strong { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; font-size: 24px; margin-top: 8px; }
+#main-content .sl-weekly .sl-overview small { margin: 0; font-size: 12px; }
+#main-content .sl-weekly .sl-tabs { border: 0; border-bottom: 1px solid var(--sl-line); border-radius: 0; padding: 0; margin-top: 22px; background: transparent; gap: 20px; }
+#main-content .sl-weekly .sl-tabs a { flex: 0 0 auto; border-radius: 0; padding: 12px 2px; border-bottom: 2px solid transparent; background: transparent; margin-bottom: -1px; }
+#main-content .sl-weekly .sl-tabs a.is-active { border-color: var(--sl-accent); }
+#main-content .sl-weekly .sl-tabs { overflow-x: auto; overflow-y: hidden; }
+#main-content .sl-weekly .sl-tabs a { margin-bottom: 0; }
+#main-content .sl-weekly .sl-tabs a > i { display: none; }
+#main-content .sl-weekly .sl-section { margin-top: 22px; }
+#main-content .strategy-lab .sl-section-title { margin-bottom: 16px; }
+#main-content .strategy-lab .sl-card, #main-content .strategy-lab .sl-empty { border-radius: 12px; box-shadow: none; }
+#main-content .strategy-lab .sl-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+#main-content .strategy-lab .sl-empty { padding: 28px 24px; min-height: 180px; justify-content: center; }
+#main-content .strategy-lab .sl-empty-icon { display: none; }
+#main-content .strategy-lab .sl-empty p { margin: 8px 0 16px; max-width: 480px; }
+#main-content .strategy-lab .sl-tag { background: var(--theme-surface); color: var(--sl-muted); }
+#main-content .strategy-lab .sl-recommend { background: var(--theme-subtle); border: 0; }
+#main-content .strategy-lab .sl-method { border: 0; background: transparent; padding: 12px 0; margin-top: 18px; }
+#main-content .st-workbench .st-nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; padding: 6px; border-radius: 12px; margin: 20px 0 26px; overflow: visible; }
+#main-content .st-workbench .sl-scope { display: grid; grid-template-columns: minmax(150px,1fr) minmax(130px,170px) minmax(150px,180px) auto; align-items: end; }
+#main-content .st-workbench .sl-scope > :is(label,.sl-business) { min-width: 0; }
+#main-content .st-workbench .st-nav a { padding: 11px 12px; font-size: 13px; text-align: left; border-radius: 7px; white-space: normal; display: flex; align-items: center; min-height: 42px; }
+#main-content .st-workbench .st-nav a:not([aria-current]):hover { font-weight: 400; background: var(--theme-subtle); }
+.st-coverage { margin: 12px 0 0; font-size: 12px; color: var(--sl-muted); }
+.st-coverage > summary { cursor: pointer; line-height: 1.7; }
+.st-coverage > summary > span { margin-left: 10px; color: var(--sl-accent); }
+.st-coverage p { line-height: 1.7; margin: 8px 0 0; max-width: 800px; }
+.st-guidance { margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--sl-line); border-radius: 9px; background: var(--theme-subtle); color: var(--sl-muted); }
+.st-guidance summary { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; list-style: none; }
+.st-guidance summary::-webkit-details-marker { display: none; }
+.st-guidance summary > i:last-child { margin-left: auto; font-size: 10px; }
+.st-guidance[open] summary > i:last-child { transform: rotate(180deg); }
+.st-guidance p { font-size: 13px; line-height: 1.75; max-width: 850px; margin: 12px 0 0; }
+.st-experimental { display: inline-block; vertical-align: middle; padding: 3px 7px; margin-left: 6px; border-radius: 5px; color: var(--theme-warning-ink); background: var(--theme-warning-soft); font-size: 11px; font-weight: 500; }
+#main-content .st-workbench .st-create { background: var(--sl-paper); padding: 16px 20px; }
+#main-content .st-workbench .st-create > summary { font-size: 13px; }
+#main-content .st-workbench .st-studies { margin-top: 18px; }
+#main-content .st-workbench .st-compare { background: var(--theme-subtle); border-radius: 8px; padding: 14px; gap: 16px; }
+#main-content .st-workbench .st-evidence { margin-top: 12px; }
+@media(min-width:1100px) {
+    #main-content .st-workbench .st-nav { grid-template-columns: repeat(6,minmax(0,1fr)); }
+    #main-content .st-workbench .st-nav a { justify-content: center; text-align: center; }
+}
+@media(max-width:700px) {
+    #main-content .strategy-lab .sl-header { display: grid; grid-template-columns: 40px minmax(0,1fr); align-items: start; }
+    #main-content .strategy-lab .sl-header-link { grid-column: 2; margin: 0; padding: 0; justify-self: start; }
+    #main-content .strategy-lab .sl-scope { padding: 16px; }
+    #main-content .strategy-lab .sl-grid { grid-template-columns: 1fr; }
+    #main-content .sl-weekly .sl-overview { grid-template-columns: repeat(3,minmax(0,1fr)); padding: 14px 0; }
+    #main-content .sl-weekly .sl-overview a { padding: 0 12px; }
+    #main-content .sl-weekly .sl-overview strong { display: block; font-size: 22px; }
+    #main-content .sl-weekly .sl-overview small { display: block; margin-top: 5px; }
+    #main-content .sl-weekly .sl-tabs { gap: 16px; }
+    #main-content .sl-weekly .sl-tabs a { font-size: 13px; }
+    #main-content .strategy-lab .sl-empty { padding: 24px 18px; }
+    #main-content .st-workbench .st-nav { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #main-content .st-workbench .sl-scope { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #main-content .st-workbench .sl-scope .sl-business { grid-column: 1/-1; }
+    #main-content .st-workbench .sl-scope > button { grid-column: 1/-1; justify-self: end; }
+    .st-coverage > summary > span { display: block; margin-left: 0; }
+}
+@media(max-width:380px) {
+    #main-content .sl-weekly .sl-overview { grid-template-columns: 1fr; padding: 0 16px; }
+    #main-content .sl-weekly .sl-overview a { border-right: 0; border-bottom: 1px solid var(--sl-line); padding: 12px 0; }
+    #main-content .sl-weekly .sl-overview a:last-child { border-bottom: 0; }
+}

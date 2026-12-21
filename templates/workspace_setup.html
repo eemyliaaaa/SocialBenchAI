@@ -1,0 +1,13 @@
+<section class="improvements" aria-labelledby="workspace-setup-title">
+<header><h1 id="workspace-setup-title">Set up your workspace</h1><p>Tell us which business you want to analyse. Your workspace starts with your own choices and no sample records.</p></header>
+<div class="im-card">
+{% if setup_error %}<p class="im-error" role="alert">{{ setup_error }}</p>{% endif %}
+<form method="post" action="{{ url_for('workspace_setup') }}" class="im-form">
+<input type="hidden" name="csrf_token" value="{{ setup_token }}">
+<label>Your business name<input name="main_business" value="{{ setup_name }}" minlength="2" maxlength="150" autocomplete="organization" placeholder="Enter your business name" required></label>
+<label>Competitors (optional)<textarea name="competitors" rows="4" maxlength="3020" placeholder="Enter one competitor name per line">{{ setup_competitors }}</textarea></label>
+<p class="im-note">You can add competitors later from Workspace Setup. Names with existing saved records stay available in your filters. Adding a name does not collect data or create results.</p>
+<button type="submit">Save and open workspace →</button>
+</form></div>
+<ol class="im-guide"><li class="im-card"><span class="im-step">1</span><div><h2>Add your first records</h2><p>Enter posts and customer comments manually, or upload a CSV using your business name.</p></div></li><li class="im-card"><span class="im-step">2</span><div><h2>Review and analyse</h2><p>Check dates and metrics, then review sentiment results.</p></div></li><li class="im-card"><span class="im-step">3</span><div><h2>Compare and plan</h2><p>Add competitor feedback, explore strategy tools and generate reports as your evidence grows.</p></div></li></ol>
+</section>

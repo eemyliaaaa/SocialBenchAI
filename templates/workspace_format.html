@@ -1,0 +1,3 @@
+{% macro date_value(value) -%}
+{% if value %}<time datetime="{{ (value|string)[:10] }}" data-user-date="{{ (value|string)[:10] }}">{{ (value|string)[:10] }}</time>{% else %}<span>Unavailable</span>{% endif %}
+{%- endmacro %}

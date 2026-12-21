@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 {% from 'workspace_navigation.html' import workspace_header, workspace_sidebar with context %}
 {% from 'empty_state.html' import empty_state %}
+{% from 'workspace_empty.html' import workspace_empty %}
 {% from 'illustration.html' import illustration %}
 <html lang="en" data-sidebar-density="{{ user_preferences.sidebar_density }}" data-sidebar-user="{{ session.user_id }}">
 <head>
@@ -29,35 +30,35 @@
     </script>
     <script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
     {% if active_page == 'dashboard' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard-trend.css', v='shared-palette') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard-trend.css', v='ui-scale-1') }}">
     <script src="{{ url_for('static', filename='js/dashboard-trend.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/engagement-calendar.js') }}" defer></script>
     {% endif %}
     {% if active_page == 'reports' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css', v='shared-palette') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css', v='ui-scale-1') }}">
     <script src="{{ url_for('static', filename='js/reports.js') }}" defer></script>
     {% endif %}
     {% if active_page == 'competitors' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/benchmark.css', v='shared-palette') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/benchmark.css', v='ui-scale-1') }}">
     <script src="{{ url_for('static', filename='js/benchmark.js') }}" defer></script>
     {% endif %}
     {% if active_page == 'sentiment' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/sentiment.css', v='shared-palette') }}">
-    <script src="{{ url_for('static', filename='js/sentiment.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/sentiment.css', v='sentiment-balance') }}">
+    <script src="{{ url_for('static', filename='js/sentiment.js', v='sentiment-balance') }}" defer></script>
     {% endif %}
     {% if active_page == 'settings' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">
-    <script src="{{ url_for('static', filename='js/settings.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css', v='settings-layout-2') }}">
+    <script src="{{ url_for('static', filename='js/settings.js', v='settings-layout-2') }}" defer></script>
     {% endif %}
     {% if active_page == 'profile' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css', v='switch-motion') }}">
     {% endif %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v='shared-palette') }}" media="screen">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace-sidebar.css', v='centered-icons') }}" media="screen">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css', v='import-review-1') }}" media="screen">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/workspace-sidebar.css', v='ui-scale-1') }}" media="screen">
     <script src="{{ url_for('static', filename='js/workspace-navigation.js') }}" defer></script>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/illustrations.css') }}" media="screen">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/illustrations.css', v='wau-flight') }}" media="screen">
     {% if active_page == 'dashboard' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='shared-palette') }}" media="screen">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css', v='sentiment-breakdown') }}" media="screen">
     {% endif %}
     <script>
     const chartTheme = (() => {
@@ -66,7 +67,7 @@
         const palette = Object.fromEntries(keys.map(key => [key, styles.getPropertyValue(`--theme-${key}`).trim()]));
         if (typeof Chart !== "undefined") {
             Chart.defaults.font.family = styles.getPropertyValue("--ui-font").trim();
-            Chart.defaults.font.size = 13;
+            Chart.defaults.font.size = parseFloat(styles.getPropertyValue("--type-small")) || 13;
             Chart.defaults.font.weight = styles.getPropertyValue("--weight-body").trim();
             const tooltipWeight = styles.getPropertyValue("--weight-control").trim();
             const tooltip = Chart.defaults.plugins.tooltip;
@@ -96,6 +97,7 @@
         return palette;
     })();
     </script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/quality.css', v='four-pillars-1') }}">
 </head>
 
 <body class="dashboard-body{% if active_page in ('profile', 'settings') %} account-page-body{% endif %}"
@@ -110,6 +112,9 @@
     <div class="workspace-content">
         {{ workspace_header() }}
     <main class="dashboard-main" id="main-content">
+        {% if active_page == 'dashboard' and workspace_has_records and not workspace_guide_dismissed %}
+        <aside class="workspace-start-hint"><span>New here? Follow the steps from adding records to planning an improvement.</span><a href="{{ url_for('getting_started') }}">Open setup guide →</a></aside>
+        {% endif %}
 
         <div class="dashboard-search-status" id="dashboardSearchStatus" hidden>
             {{ empty_state('kl-city-empty' if active_page == 'dashboard' else 'search', 'No matching sections found', 'Try another phrase or clear the search.') }}
@@ -139,7 +144,7 @@
                     <h1>Dashboard</h1>
                     <p class="section-description">Monitor business performance, customer sentiment and competitor activity.</p>
                 </div>
-                <div class="overview-heading-actions">
+                {% if workspace_has_records %}<div class="overview-heading-actions">
                     <div class="overview-record-count" title="Latest collection or saved timestamp in this filter scope">
                         <span>Latest saved data</span>
                         {% if latest_update %}<time datetime="{{ latest_update }}" data-user-datetime="{{ latest_update }}">{{ latest_update }}</time>
@@ -148,16 +153,22 @@
                     <div class="overview-record-count" title="Saved rows, including separate snapshots of the same post"><span>Total records</span><strong>{{ "{:,}".format(total_records) }}</strong></div>
                     <a class="ui-action primary-button overview-add-records" href="{{ url_for('data_collection', _anchor='manual-collection') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add records</a>
                 </div>
+                {% endif %}
             </div>
 
             {% set first_name = (session.get('user_name') or '').split()|first %}
             <div class="dashboard-welcome">
                 <p><strong>{{ 'Welcome, ' ~ first_name if first_name else 'Welcome to SocialBench AI' }}</strong></p>
                 <div class="dashboard-welcome-art" aria-hidden="true">
-                    {{ illustration('wau', 224, 142) }}
+                    <div class="welcome-kite">
+                        {{ illustration('wau', 224, 142) }}
+                    </div>
                 </div>
             </div>
 
+            {% if not workspace_has_records %}
+            {{ workspace_empty('Your workspace is ready', 'Start with one post or customer comment. Your dashboard will show real results as you add and analyse your data.', [('Add your records','Enter a post or comment manually, or import a CSV.'),('Review and analyse','Check your data, then analyse customer sentiment.'),('Explore your results','Compare performance and turn feedback into actions.')]) }}
+            {% else %}
             <form class="overview-filter-toolbar" id="dashboardFilterForm" method="get" action="{{ url_for('dashboard') }}" data-time-zone="{{ dashboard_filters.tz }}" aria-label="Dashboard filters">
                 <input type="hidden" name="tz" value="{{ dashboard_filters.tz }}">
                     <label class="overview-filter-control" for="dashboardRange" title="Date range">
@@ -310,24 +321,52 @@
                 <div class="overview-summary-column">
                     <article class="dashboard-panel overview-distribution-panel" aria-labelledby="overview-distribution-title">
                         <div class="dashboard-panel-heading">
-                            <div><h2 id="overview-distribution-title">Sentiment distribution</h2><p>Share of classified comments</p></div>
+                            <div>
+                                <h2 id="overview-distribution-title">Sentiment distribution</h2>
+                                {% set shares = sentiment_percentages|dictsort(by='value', reverse=true) %}
+                                {% if sentiment_total and shares[0][1] > shares[1][1] %}
+                                <p>{{ shares[0][0]|title }} leads at <strong>{{ "%.1f"|format(shares[0][1]) }}%</strong></p>
+                                {% else %}
+                                <p>Share of classified comments</p>
+                                {% endif %}
+                            </div>
                         </div>
                         {% if sentiment_total %}
-                        <div class="overview-donut" data-motion-chart>
-                            <canvas id="sentimentDistributionChart" role="img" aria-label="Sentiment distribution for analysed comments" aria-describedby="overview-distribution-legend"
-                                    data-values='{{ sentiment_counts|tojson }}'></canvas>
-                            <div class="overview-donut-total" aria-hidden="true"><strong id="sentiment-total-count">{{ '{:,}'.format(sentiment_total) }}</strong><span>Analysed comments</span></div>
+                        <div class="distribution-body">
+                            <div class="overview-donut" data-motion-chart>
+                                <canvas id="sentimentDistributionChart" role="img" aria-label="Sentiment distribution for {{ '{:,}'.format(sentiment_total) }} analysed {{ 'comment' if sentiment_total == 1 else 'comments' }}" aria-describedby="overview-distribution-legend"
+                                        data-values='{{ sentiment_counts|tojson }}'></canvas>
+                                <div class="overview-donut-total" aria-hidden="true">
+                                    <i class="fa-regular fa-comments"></i>
+                                    <strong id="sentiment-total-count">{{ '{:,}'.format(sentiment_total) }}</strong>
+                                    <span>Analysed {{ 'comment' if sentiment_total == 1 else 'comments' }}</span>
+                                </div>
+                                <div class="overview-donut-detail" aria-hidden="true" hidden>
+                                    <i></i><strong></strong><span></span>
+                                </div>
+                            </div>
+                            <ul id="overview-distribution-legend" class="overview-donut-legend">
+                                {% for key, face in [('positive', 'smile'), ('negative', 'frown'), ('neutral', 'meh')] %}
+                                <li data-tone="{{ key }}">
+                                    <a href="{{ url_for('sentiment_analysis', business=dashboard_filters.business, platform=dashboard_filters.platform, start=dashboard_filters.start, end=dashboard_filters.end, kind='comment', sentiment=key, _anchor='sentimentResultTable') }}">
+                                        <span class="distribution-face" aria-hidden="true"><i class="fa-regular fa-face-{{ face }}"></i></span>
+                                        <span class="distribution-label">{{ key|title }}</span>
+                                        <span id="sentiment-{{ key }}-count">{{ '{:,}'.format(sentiment_counts[key]) }}<span class="sr-only"> comments</span></span>
+                                        <strong id="sentiment-{{ key }}-percentage">{{ "%.1f"|format(sentiment_percentages[key]) }}%</strong>
+                                        <span class="distribution-track" style="--share: {{ sentiment_percentages[key] }}%" aria-hidden="true"></span>
+                                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                                    </a>
+                                </li>
+                                {% endfor %}
+                            </ul>
                         </div>
-                        <ul id="overview-distribution-legend" class="overview-donut-legend">
-                            {% for key in ('positive', 'negative', 'neutral') %}
-                            <li data-tone="{{ key }}">
-                                <span class="overview-legend-dot" aria-hidden="true"></span>
-                                <a href="{{ url_for('sentiment_analysis', business=dashboard_filters.business, platform=dashboard_filters.platform, start=dashboard_filters.start, end=dashboard_filters.end, kind='comment', sentiment=key, _anchor='sentimentResultTable') }}">{{ key|title }}</a>
-                                <strong><span id="sentiment-{{ key }}-count">{{ sentiment_counts[key] }}</span><small id="sentiment-{{ key }}-percentage">{{ "%.1f"|format(sentiment_percentages[key]) }}%</small></strong>
-                            </li>
-                            {% endfor %}
-                        </ul>
-                        {% else %}<p class="overview-chart-empty">No classified comments match this view. Analyse saved comments to see the breakdown.</p>{% endif %}
+                        {% else %}
+                        {{ empty_state('sentiment', 'No classified comments in this view',
+                            'Review your filters or analyse saved comments to see the breakdown.',
+                            url_for('sentiment_analysis', business=dashboard_filters.business, platform=dashboard_filters.platform,
+                                    start=dashboard_filters.start, end=dashboard_filters.end, kind='comment'),
+                            'Open Sentiment Analysis') }}
+                        {% endif %}
                     </article>
 
 
@@ -367,7 +406,7 @@
 
                 <article class="dashboard-panel overview-content-panel" aria-labelledby="overview-content-title">
                     <div class="dashboard-panel-heading">
-                        <div><h2 id="overview-content-title">Top Performing Posts</h2><p>{{ ranking_basis }} · {{ ranked_posts }} eligible posts</p></div>
+                        <div><h2 id="overview-content-title">Top Performing Posts</h2><p>{{ ranking_basis }} · {{ ranked_posts }} eligible {{ 'post' if ranked_posts == 1 else 'posts' }}</p></div>
                         {% set records_filters = dict(platform=dashboard_filters.platform, published_from=dashboard_filters.start,
                             published_to=dashboard_filters.end, sentiment=dashboard_filters.sentiment, _anchor='saved-records') %}
                         {% set main_posts_url = url_for('data_collection', kind='post', **records_filters) %}
@@ -422,13 +461,10 @@
                     <div class="overview-coverage-grid">
                         {% for row in coverage %}
                         <div class="overview-coverage-item"><a href="{{ url_for('dashboard', **dict(dashboard_filters, platform=row.key)) }}">{{ row.label }}</a><strong>{{ '{:,}'.format(row.posts + row.comments) }}</strong>
-                            <small>{{ '{:,}'.format(row.posts) }} posts · {{ '{:,}'.format(row.comments) }} comments</small></div>
+                            <small>{{ '{:,}'.format(row.posts) }} {{ 'post' if row.posts == 1 else 'posts' }} · {{ '{:,}'.format(row.comments) }} {{ 'comment' if row.comments == 1 else 'comments' }}</small></div>
                         {% endfor %}
                     </div>
                     <p class="overview-coverage-note"><span>Total competitors</span> <strong>{{ total_competitors }}</strong></p>
-                    {% if dashboard_sources %}
-                    <p class="overview-coverage-note">Sources {% for source, count in dashboard_sources %}· {{ source }} {{ '{:,}'.format(count) }} {% endfor %}</p>
-                    {% endif %}
                 </section>
                 {% if has_competitor_sentiment or platform_sentiment|selectattr('total')|list|length > 1 %}
                 <details class="dashboard-panel sb-splits">
@@ -575,6 +611,7 @@
                 </div>
             </section>
             {% endif %}
+        {% endif %}
         </section>
         {% endif %}
 
@@ -584,15 +621,25 @@
             <header class="section-heading compact-heading">
                 <div>
                     <h1>Data Collection</h1>
-                    <p class="section-description">Collect, upload and manage social media posts and customer feedback for Suwarin Jinda Cafe.</p>
+                    <p class="section-description">Collect, upload and manage social media posts and customer feedback for {{ main_business|business_label }}.</p>
                 </div>
-                <span class="workspace-business-tag"><i class="fa-solid fa-store" aria-hidden="true"></i> Suwarin Jinda Cafe</span>
+                <span class="workspace-business-tag"><i class="fa-solid fa-store" aria-hidden="true"></i> {{ main_business|business_label }}</span>
             </header>
             {% include 'collection_workspace.html' %}
         </section>
         {% endif %}
 
         <!-- ================= SENTIMENT ANALYSIS ================= -->
+        {% if active_page == 'setup' %}{% include 'workspace_setup.html' %}{% endif %}
+        {% if active_page in ('review', 'onboarding', 'study-edit') %}
+            {% include 'workspace_improvements.html' %}
+        {% endif %}
+        {% if active_page == "strategy-tools" %}
+            {% include "strategy_tools.html" %}
+        {% endif %}
+        {% if active_page == "strategy" %}
+            {% include "strategy_workspace.html" %}
+        {% endif %}
         {% if active_page == "sentiment" %}
             {% include "sentiment_workspace.html" %}
         {% endif %}
@@ -699,11 +746,13 @@ document.addEventListener("DOMContentLoaded", () => {
             ".dashboard-content-section, .dashboard-insight-item, .panel, " +
             ".account-card, .collection-summary-card, .platform-card, " +
             ".platform-item, .platform-row, .source-card, .insight-strip, .sa-surface, " +
-            ".report-placeholder, .report-kpi-item";
+            ".report-placeholder, .report-kpi-item, .sl-section, " +
+            ".st-workbench > .sl-card, .st-workbench > .sl-grid > .sl-card, " +
+            ".st-workbench > .sl-grid > .sl-empty, .rp-summary, .rp-document, .workspace-first-use";
 
         const searchableItems = [
             ...document.querySelectorAll(searchableSelector)
-        ];
+        ].filter(element => !element.parentElement?.closest(searchableSelector));
 
         search.addEventListener("input", () => {
             const query = search.value.trim().toLowerCase();
@@ -759,22 +808,49 @@ document.addEventListener("DOMContentLoaded", () => {
     const distributionCanvas = $("sentimentDistributionChart");
     if (chartLibraryAvailable && distributionCanvas) {
         const distribution = JSON.parse(distributionCanvas.dataset.values);
-        const total = Object.values(distribution).reduce((sum, value) => sum + value, 0);
-        const keys = ["positive", "negative", "neutral"];
-        new Chart(distributionCanvas, {
+        const rows = Array.from($("overview-distribution-legend").children);
+        const keys = rows.map(row => row.dataset.tone);
+        const detail = distributionCanvas.parentElement.querySelector(".overview-donut-detail");
+        let currentSlice = -1;
+        function showBreakdown(index) {
+            if (index === currentSlice) return;
+            currentSlice = index;
+            rows.forEach((row, i) => row.toggleAttribute("data-highlighted", i === index));
+            detail.hidden = index < 0;
+            if (detail.hidden) return;
+            const row = rows[index];
+            detail.querySelector("i").className = row.querySelector(".distribution-face i").className;
+            detail.querySelector("i").style.color = sentimentColors[keys[index]];
+            detail.querySelector("strong").textContent = row.querySelector("strong").textContent;
+            detail.querySelector("span").textContent = counts.format(distribution[keys[index]]) + " " + keys[index];
+        }
+        const donut = new Chart(distributionCanvas, {
             type: "doughnut",
             data: {
                 labels: keys.map(displayLabel),
                 datasets: [{ data: keys.map(key => distribution[key]),
-                    backgroundColor: keys.map(key => sentimentColors[key]), borderWidth: 2, borderRadius: 3 }]
+                    backgroundColor: keys.map(key => sentimentColors[key]),
+                    borderColor: chartTheme.paper, borderWidth: 2, borderRadius: 5, hoverOffset: 6 }]
             },
             options: {
-                responsive: true, maintainAspectRatio: false, cutout: "76%",
+                responsive: true, maintainAspectRatio: false, cutout: "70%",
                 animation: dashboardChartOptions.animation,
-                plugins: { legend: { display: false }, tooltip: { callbacks: {
-                    label: ({ label, raw }) => label + ": " + counts.format(raw) + " (" + (raw / total * 100).toFixed(1) + "%)"
-                } } }
+                onHover: (_, active) => showBreakdown(active[0]?.index ?? -1),
+                plugins: { legend: { display: false }, tooltip: { enabled: false } }
             }
+        });
+        distributionCanvas.addEventListener("mouseleave", () => showBreakdown(-1));
+        function highlightSlice(index) {
+            showBreakdown(index);
+            donut.setActiveElements(index < 0 ? [] : [{ datasetIndex: 0, index }]);
+            donut.update("none");
+        }
+        rows.forEach((row, index) => {
+            const link = row.querySelector("a");
+            link.addEventListener("mouseenter", () => highlightSlice(index));
+            link.addEventListener("mouseleave", () => highlightSlice(-1));
+            link.addEventListener("focus", () => highlightSlice(index));
+            link.addEventListener("blur", () => highlightSlice(-1));
         });
     }
 
@@ -1123,6 +1199,10 @@ document.addEventListener("socialbench:settings-panel", (event) => formatWorkspa
 
         if (!result.columns?.length || !result.preview_rows?.length) return;
         const wrap = document.createElement("div");
+        const scrollHint = document.createElement("p");
+        scrollHint.className = "collection-preview-notice";
+        scrollHint.textContent = "Scroll the preview table sideways to see all columns. Your records are saved only after you select Import CSV.";
+        previewBox.append(scrollHint);
         wrap.className = "collection-table-wrap collection-preview-table-wrap";
         wrap.tabIndex = 0;
         wrap.setAttribute("role", "region");

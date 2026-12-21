@@ -7,6 +7,16 @@
     let panel = workspace.querySelector("#settings-panel");
     let activeRequest;
 
+    // Keep the same section URLs and history on narrow screens.
+    const picker = document.createElement("select");
+    picker.className = "settings-picker";
+    picker.setAttribute("aria-label", "Settings section");
+    navigation.querySelectorAll("[data-settings-link]").forEach((link) => {
+        picker.add(new Option(link.title, link.href));
+    });
+    picker.addEventListener("change", () => openSection(picker.value, true));
+    navigation.append(picker);
+
     function showChanges(form) {
         const changedSelect = [...form.querySelectorAll("select")].some((select) =>
             [...select.options].some((option) => option.selected !== option.defaultSelected)
@@ -21,11 +31,7 @@
 
     function revealCurrentSection() {
         const current = navigation.querySelector("[aria-current]");
-        if (!current || navigation.scrollWidth <= navigation.clientWidth) return;
-        const { left, right } = navigation.getBoundingClientRect();
-        const visible = current.getBoundingClientRect();
-        if (visible.left < left) navigation.scrollLeft += visible.left - left - 8;
-        if (visible.right > right) navigation.scrollLeft += visible.right - right + 8;
+        if (current) picker.value = current.href;
     }
 
     async function openSection(url, updateHistory) {

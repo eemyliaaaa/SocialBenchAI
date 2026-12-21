@@ -7,6 +7,8 @@ import re
 import sqlite3
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -57,6 +59,8 @@ class AISentimentTests(unittest.TestCase):
                     ("Second User", "second@example.test", "test-hash", created_at),
                 ],
             )
+            db.executemany('INSERT INTO workspace_identity(user_id,main_business) VALUES (?,?)',[(1,socialbench.MAIN_BUSINESS),(2,socialbench.MAIN_BUSINESS)])
+            db.executemany('INSERT INTO workspace_competitors(user_id,name) VALUES (?,?)',[(1,'Lepark Thai'),(2,'Lepark Thai')])
             db.commit()
 
     def tearDown(self):
@@ -170,9 +174,12 @@ class AISentimentTests(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(registration.status_code, 200)
-        self.assertIn(b"Add your first social media record", registration.data)
+        self.assertIn(b"Set up your workspace", registration.data)
+        with client.session_transaction() as state: token=state['workspace_setup_csrf']
+        registration=client.post('/workspace-setup',data=dict(csrf_token=token,main_business=socialbench.MAIN_BUSINESS),follow_redirects=True)
+        self.assertIn(b"Your workspace is ready", registration.data)
         self.assertNotIn(b"AI Model Comparison", registration.data)
-        self.assertIn(b"import a cleaned CSV", registration.data)
+        self.assertIn(b"import a CSV", registration.data)
 
         with client.session_transaction() as session:
             registered_user_id = session["user_id"]
@@ -272,6 +279,7 @@ class AISentimentTests(unittest.TestCase):
         }, follow_redirects=True)
         self.assertIn(b"SocialBench AI uses the light lavender theme", saved.data)
         self.assertIn(b'data-sidebar-density="compact"', saved.data)
+        self.add_comment(1, "Saved feedback makes dashboard filters available")
         returning = self.logged_in_client()
         dashboard = returning.get("/dashboard").data
         self.assertIn(b'data-sidebar-density="compact"', dashboard)
@@ -509,7 +517,7 @@ class AISentimentTests(unittest.TestCase):
         self.assertEqual(empty_benchmark.status_code, 200)
         for business in ("Suwarin Jinda Cafe", "Lepark Thai Street Food"):
             self.assertIn(business.encode(), empty_benchmark.data)
-        self.assertIn(b"No benchmarking data yet", empty_benchmark.data)
+        self.assertIn(b"Start your first business comparison", empty_benchmark.data)
         self.assertEqual(empty_benchmark.data.count(b'class="competitor-data-row"'), 0)
 
         collection_page = client.get("/data-collection").get_data(as_text=True)
@@ -830,7 +838,7 @@ class AISentimentTests(unittest.TestCase):
             deleted = client.post(f"/data-collection/{main_id}/delete", data={"csrf_token": token}, follow_redirects=True)
         self.assertIn(b"Record deleted.", deleted.data)
         self.assertIn(b"No social media records yet.", deleted.data)
-        self.assertIn(b'data-sa-count="total">0<', client.get("/sentiment-analysis").data)
+        self.assertIn(b"Understand your customer feedback", client.get("/sentiment-analysis").data)
         with socialbench.app.app_context():
             db = socialbench.get_db()
             self.assertEqual(db.execute("SELECT count(*) FROM sentiment_analysis").fetchone()[0], 0)
@@ -893,7 +901,7 @@ class AISentimentTests(unittest.TestCase):
                 follow_redirects=True,
             )
             self.assertEqual(imported_main.status_code, 200)
-            self.assertIn("Imported 1 posts and 1 comments", imported_main.get_data(as_text=True))
+            self.assertIn("Imported 1 post and 1 comment", imported_main.get_data(as_text=True))
 
             duplicated_main = client.post(
                 "/data-collection",
@@ -1092,6 +1100,52 @@ class AISentimentTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM social_media_data"
             ).fetchone()[0], 0)
 
+    def test_combined_workbook_includes_both_upload_groups_only_for_signed_in_user(self):
+        url = "/data-collection/master.xlsx"
+        self.assertEqual(socialbench.app.test_client().get(url).status_code, 302)
+        client = self.logged_in_client()
+        self.add_comment(2, "Another account's comment")
+
+        def download():
+            response = client.get(url + "?platform=instagram&user_id=2")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("socialbench_master.xlsx", response.headers["Content-Disposition"])
+            self.assertTrue(response.cache_control.no_store)
+            with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+                workbook = ET.fromstring(archive.read("xl/workbook.xml"))
+                names = [node.get("name") for node in workbook.findall(".//{*}sheet")]
+                self.assertEqual(names, ["Main Business", "Competitors"])
+                return [ET.fromstring(archive.read(f"xl/worksheets/sheet{i}.xml")) for i in (1, 2)]
+
+        for sheet in download():
+            self.assertEqual(len(sheet.findall(".//{*}row")), 1)
+
+        post = ["facebook", socialbench.MAIN_BUSINESS, "Cafe", "", "", "=1+1",
+                "0", "", "", "", "post", "", "", "00012345678901234567", "", "2026-11-09"]
+        comment = ["tiktok", "Other Cafe", "Cafe", "", "", "Great service",
+                   "", "", "", "", "comment", "positive", "c1", "p2", "2026-11-10", ""]
+        master_path = Path(self.temp_root.name) / "workbook.csv"
+        with patch.object(socialbench, "MASTER_DATASET_PATH", master_path), patch.object(
+            socialbench, "has_prediction_model", return_value=False
+        ):
+            for endpoint, row in (("/data-collection", post), ("/competitor-benchmarking", comment),
+                                  ("/data-collection", post)):
+                result = client.post(endpoint, data={
+                    "action": "import_file", "data_file": (io.BytesIO(make_dataset_csv([row])), "upload.csv"),
+                }, follow_redirects=True)
+                self.assertIn(f'href="{url}"', result.get_data(as_text=True))
+
+        main, competitors = download()
+        for sheet in (main, competitors):
+            self.assertEqual(len(sheet.findall(".//{*}row")), 2)
+            self.assertIsNone(sheet.find(".//{*}f"))
+        main_values = list(main.itertext())
+        self.assertIn("=1+1", main_values)
+        self.assertIn("00012345678901234567", main_values)
+        self.assertIn("0", main_values)
+        self.assertIn("Great service", list(competitors.itertext()))
+        self.assertIn("Other Cafe", list(competitors.itertext()))
+
     def test_comment_metrics_and_publication_dates_survive_repeat_uploads(self):
         client = self.logged_in_client()
         rows = [
@@ -1153,7 +1207,7 @@ class AISentimentTests(unittest.TestCase):
             body = response.get_data(as_text=True)
 
         self.assertIn("No new records imported", body)
-        self.assertIn("skipped 1 duplicate records", body)
+        self.assertIn("Matched 1 existing record", body)
         self.assertNotIn("Imported 0 posts and 0 comments", body)
         self.assertNotIn("csv-feedback-success", body)
         with socialbench.app.app_context():
@@ -1361,7 +1415,7 @@ class AISentimentTests(unittest.TestCase):
                     "action": "import_file",
                     "data_file": (io.BytesIO(make_dataset_csv(records)), "business-scope.csv"),
                 }, follow_redirects=True)
-                self.assertIn(f"Imported {count} posts and {count} comments", imported.get_data(as_text=True))
+                self.assertIn(f"Imported {count} {'post' if count == 1 else 'posts'} and {count} {'comment' if count == 1 else 'comments'}", imported.get_data(as_text=True))
 
             dashboard = client.get("/dashboard?range=all&business=SIAM")
             self.assertEqual(dashboard.status_code, 200)
@@ -1475,9 +1529,11 @@ class AISentimentTests(unittest.TestCase):
         self.assertIn('"label": "Lepark Thai Street Food"', chart_data)
         self.assertIn('"negative": 50.0', chart_data)
         self.assertNotIn('"label": "SIAM"', chart_data)
-        self.assertIn("Automatic collection", response)
-        self.assertIn("CSV import", response)
-        self.assertIn("Manual entry", response)
+        coverage = response.split('id="overview-coverage-title"', 1)[1].split("</section>", 1)[0]
+        self.assertIn("0 posts · 3 comments", coverage)
+        self.assertIn("Total competitors", coverage)
+        for label in ("Sources", "Automatic collection", "CSV import", "Manual entry"):
+            self.assertNotIn(label, coverage)
 
         negative = client.get("/dashboard?" + date_scope + "&sentiment=negative").get_data(as_text=True)
         self.assertRegex(negative, r"Total comments</span>\s*<strong>1</strong>")
@@ -1747,8 +1803,8 @@ class AISentimentTests(unittest.TestCase):
                 "action": "import_file", "dataset_group": "competitors", "upload_business": "Other Cafe",
                 "data_file": (io.BytesIO(make_dataset_csv(rows[3:])), "competitor.csv"),
             }, follow_redirects=True)
-        self.assertIn(b"Imported 1 posts and 2 comments", collection.data)
-        self.assertIn(b"Imported 0 posts and 1 comments", rival.data)
+        self.assertIn(b"Imported 1 post and 2 comments", collection.data)
+        self.assertIn(b"Imported 0 posts and 1 comment", rival.data)
         ordered_sections = (b'id="dataset-upload"', b'id="manual-collection"',
                             b'id="collection-overview-title"', b'id="saved-records"')
         positions = [collection.data.index(section) for section in ordered_sections]
@@ -2008,7 +2064,7 @@ class AISentimentTests(unittest.TestCase):
         self.assertNotIn(b"Service lambat", selected_feedback.data)
         self.assertIn(b'data-sa-count="total">4<', selected_feedback.data)
         other_account = self.logged_in_client(2).get("/sentiment-analysis")
-        self.assertIn(b"No analysed items match", other_account.data)
+        self.assertIn(b"Understand your customer feedback", other_account.data)
         self.assertNotIn(b"Makanan sedap", other_account.data)
         with socialbench.app.app_context():
             db = socialbench.get_db()

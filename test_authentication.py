@@ -2,6 +2,7 @@
 
 import os
 import re
+from html.parser import HTMLParser
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -76,6 +77,73 @@ class AuthenticationTests(unittest.TestCase):
                 with self.client.session_transaction() as session:
                     self.assertIs(session.permanent, remember)
                 self.client.post("/logout")
+
+    def test_homepage_tools_return_to_selected_tool_after_signin(self):
+        self.register()
+        self.client.get('/workspace-setup')
+        with self.client.session_transaction() as state: setup_token=state['workspace_setup_csrf']
+        self.client.post('/workspace-setup',data={'csrf_token':setup_token,'main_business':'Test business'})
+        self.client.post('/logout')
+        for tool in ('blind-spots','mixed','radar','campaigns','content','experiments'):
+            with self.subTest(tool=tool):
+                target=f'/strategy-tools?tool={tool}'
+                self.client.get('/login',query_string={'next':target})
+                self.assertEqual(self.client.post('/login',data={'email':self.email,'password':self.password}).location,target)
+                self.assertEqual(self.client.get(target).status_code,200)
+                self.client.post('/logout')
+        for target in ('https://example.test','//example.test','/delete-account','/strategy-tools?tool=invalid'):
+            self.client.get('/login',query_string={'next':target})
+            self.assertEqual(self.client.post('/login',data={'email':self.email,'password':self.password}).location,'/dashboard')
+            self.client.post('/logout')
+
+    def test_homepage_local_links_assets_and_anchor_targets(self):
+        class PageLinks(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.ids=set()
+                self.links=[]
+                self.assets=[]
+            def handle_starttag(self,tag,attributes):
+                attrs=dict(attributes)
+                if attrs.get('id'):
+                    self.ids.add(attrs['id'])
+                if tag=='a' and attrs.get('href'):
+                    self.links.append(attrs['href'])
+                if tag in ('img','script') and attrs.get('src'):
+                    self.assets.append(attrs['src'])
+                if tag=='link' and attrs.get('rel')=='stylesheet':
+                    self.assets.append(attrs.get('href',''))
+        for signed_in in (False,True):
+            if signed_in:
+                self.register()
+            page=PageLinks()
+            page.feed(self.client.get('/').get_data(as_text=True))
+            for href in set(page.links+page.assets):
+                parsed=urlsplit(href)
+                if parsed.scheme or parsed.netloc:
+                    continue
+                if parsed.fragment and parsed.path in ('','/'):
+                    self.assertIn(parsed.fragment,page.ids,href)
+                if parsed.path:
+                    with self.client.get(href,follow_redirects=True) as response:
+                        self.assertEqual(response.status_code,200,href)
+            if signed_in:
+                self.assertTrue(any('/strategy-tools?tool=' in href for href in page.links))
+            else:
+                self.assertEqual(sum('/login?next=' in href for href in page.links),6)
+
+    def test_benchbot_suggested_questions_and_validation(self):
+        import benchbot
+        with patch.object(benchbot,'allow_request',return_value=True):
+            for _,question in benchbot.QUESTIONS:
+                response=self.client.post('/benchbot/message',json={'message':question})
+                self.assertEqual(response.status_code,200)
+                self.assertTrue(response.json['reply'])
+                if response.json['link']:
+                    self.assertEqual(self.client.get(response.json['link']['url']).status_code,200)
+            self.assertEqual(self.client.post('/benchbot/message',json={'message':''}).status_code,400)
+        with patch.object(benchbot,'allow_request',return_value=False):
+            self.assertEqual(self.client.post('/benchbot/message',json={'message':'Hello'}).status_code,429)
 
     def test_recovery_form_and_single_use_reset(self):
         self.register()

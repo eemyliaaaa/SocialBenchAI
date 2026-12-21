@@ -5,3 +5,4 @@ scikit-learn
 python-dotenv
 reportlab>=4.4,<5
 Pillow>=10
+XlsxWriter>=3.2,<4

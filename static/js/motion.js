@@ -82,17 +82,35 @@
         desktop.addEventListener("change", hideTip);
     }
 
-    const dumbbells = document.querySelector(".sb-plot-list:has(.sb-dumbbell-point)");
-    if (dumbbells && motion.matches && "IntersectionObserver" in window) {
-        const visibility = new IntersectionObserver(([entry]) => {
-            if (!entry.isIntersecting) return;
-            dumbbells.setAttribute("data-points-enter", "");
-            visibility.disconnect();
+    if (sidebar && motion.matches && "IntersectionObserver" in window) {
+        const visibility = new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                entry.target.setAttribute("data-in-view", "");
+                visibility.unobserve(entry.target);
+            }
         });
-        visibility.observe(dumbbells);
+        for (const element of document.querySelectorAll(".sb-plot-list, .overview-insight-grid, .workspace-panel-icon")) {
+            visibility.observe(element);
+        }
     }
 
     const recordFilters = document.querySelector(".workspace-record-filters");
+    // Native form submission stays intact; feedback only reflects a real submit.
+    const workbenchForms = [...document.querySelectorAll('.st-workbench form')];
+    workbenchForms.forEach(form => form.addEventListener('submit', () => {
+        form.setAttribute('aria-busy', 'true');
+        const button = form.querySelector('button[type="submit"]');
+        if (button) {
+            button.disabled = true;
+            button.dataset.motionSubmitting = '';
+        }
+    }));
+    window.addEventListener('pageshow', () => workbenchForms.forEach(form => {
+        form.removeAttribute('aria-busy');
+        const button = form.querySelector('[data-motion-submitting]');
+        if (button) { button.disabled = false; delete button.dataset.motionSubmitting; }
+    }));
     recordFilters?.addEventListener("submit", () => recordFilters.setAttribute("aria-busy", "true"));
     window.addEventListener("pageshow", () => recordFilters?.removeAttribute("aria-busy"));
     document.addEventListener("socialbench:settings-panel", event => {

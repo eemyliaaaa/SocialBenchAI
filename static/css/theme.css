@@ -1,15 +1,24 @@
 :root {
     --surface-white: #FFFFFF;
     --theme-paper: var(--surface-white);
-    --theme-background: #E8EAF8;
+    --theme-background: #F5F6FA;
     --theme-text: #292D45;
-    --theme-muted: #7B8098;
+    --theme-muted: #69718A;
     --theme-muted-ink: color-mix(in srgb, var(--theme-muted) 73%, var(--theme-text));
     --theme-border: #E0E3F0;
-    --theme-surface: #F3F2FC;
+    --theme-surface: #F3F4F8;
+    --theme-subtle: #F8F9FC;
+    --theme-text-secondary: #454B63;
+    --theme-disabled: #9298AA;
+    --theme-warning-ink: #7C5A19;
+    --theme-warning-soft: #FFF6E3;
+    --theme-warning-border: #EAD7A6;
+    --theme-danger-border: #EBC7D1;
     --theme-blue-surface: #F0F4FF;
     --theme-blue: #6485F5;
     --theme-indigo: #5368C5;
+    --theme-primary: var(--theme-indigo);
+    --theme-on-primary: var(--surface-white);
     --theme-indigo-hover: color-mix(in srgb, var(--theme-indigo) 82%, var(--theme-text));
     --theme-focus-ring: color-mix(in srgb, var(--theme-blue) 25%, transparent);
     --theme-pink: #E956A0;
@@ -30,4 +39,15 @@
     --sentiment-neutral-soft: var(--theme-selected);
     --theme-shadow: 0 2px 8px #292d4509, 0 1px 2px #292d4505;
     --panel-radius: 16px;
+    /* All wordmarks use their intrinsic aspect ratio. */
+    --brand-display: 42px;
+    --brand-standard: 36px;
+    --brand-compact: 32px;
+    --brand-navigation: clamp(var(--brand-standard), 8vw - 28px, var(--brand-display));
+}
+@media (max-width: 800px) {
+    :root { --brand-navigation: var(--brand-compact); }
+}
+@media (max-width: 350px) {
+    :root { --brand-navigation: 26px; }
 }

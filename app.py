@@ -22,6 +22,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import xlsxwriter
 from flask import (
     Flask,
     render_template,
@@ -91,6 +92,16 @@ app.config["SESSION_COOKIE_SECURE"] = (
     in {"1", "true", "yes", "on"}
 )
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+
+
+@app.after_request
+def keep_workspace_responses_current(response):
+    # Returning to an authenticated view must read the current saved records.
+    if session.get("user_id") and request.endpoint != "static":
+        response.cache_control.private = True
+        response.cache_control.no_store = True
+    return response
+
 
 DEFAULT_USER_PREFERENCES = {
     "language": "en",
@@ -563,6 +574,15 @@ def init_db():
         ON sentiment_predictions(user_id, model_name, analyzed_at DESC)
     """)
 
+    from workspace_improvements import init_schema as init_workspace_schema
+    init_workspace_schema(db)
+    # Existing accounts keep their main-business data; empty accounts start setup.
+    db.execute("""INSERT OR IGNORE INTO workspace_identity(user_id,main_business)
+        SELECT u.id,COALESCE((SELECT COALESCE(NULLIF(sm.business_name,''),sm.competitor_name)
+            FROM social_media_data sm WHERE sm.user_id=u.id
+            AND LOWER(COALESCE(sm.business_type,'')) IN ('main business','main') ORDER BY sm.id LIMIT 1),
+            (SELECT COALESCE(NULLIF(sm.business_name,''),sm.competitor_name)
+             FROM social_media_data sm WHERE sm.user_id=u.id ORDER BY sm.id LIMIT 1),'') FROM users u""")
     # Preserve the legacy baseline results and make them available to the
     # model comparison view. Confidence remains NULL for historical rows.
     db.execute("""
@@ -578,6 +598,9 @@ def init_db():
         WHERE sm.record_type = 'comment'
           AND sm.source_type <> 'csv_import'
           AND LOWER(TRIM(sa.sentiment)) IN ('positive', 'negative', 'neutral')
+          AND NOT EXISTS (SELECT 1 FROM sentiment_reviews sr
+              WHERE sr.record_id=sm.id AND sr.user_id=sm.user_id AND sr.active=1
+                AND sr.reviewed_text=sm.comment_text)
     """)
 
     db.commit()
@@ -602,6 +625,24 @@ SENTIMENT_CONTENT_MATCH_SQL = """
             TRIM(COALESCE(NULLIF(sm.post_caption, ''), sm.comment_text, '')) <> '')
     )
 """
+
+def _invalidate_saved_text_analysis(db, user_id, record_id):
+    """Invalidate labels and human approval in the same source-edit transaction."""
+    from workspace_improvements import invalidate_source_review
+    db.execute("DELETE FROM sentiment_analysis WHERE social_media_data_id = ?", (record_id,))
+    db.execute("DELETE FROM sentiment_predictions WHERE social_media_data_id = ?", (record_id,))
+    db.execute("DELETE FROM sentiment_language_notes WHERE record_id=? AND user_id=?", (record_id,user_id))
+    invalidate_source_review(db, user_id, record_id)
+
+
+def _current_source_review_label(db, user_id, record_id):
+    row = db.execute("""SELECT sr.label FROM sentiment_reviews sr
+        JOIN social_media_data sm ON sm.id=sr.record_id AND sm.user_id=sr.user_id
+        WHERE sr.user_id=? AND sr.record_id=? AND sr.active=1
+          AND sm.record_type='comment' AND sr.reviewed_text=sm.comment_text""",
+        (user_id,record_id)).fetchone()
+    return row[0] if row else None
+
 
 def _upsert_sentiment_prediction(
     db, *, social_media_data_id, user_id, model_name, sentiment,
@@ -694,7 +735,6 @@ PLATFORM_LABELS = {"facebook": "Facebook", "instagram": "Instagram", "tiktok": "
 MAIN_BUSINESS = "Suwarin Jinda Cafe"
 BENCHMARK_BUSINESSES = (MAIN_BUSINESS, "SIAM", "Lepark Thai")
 LEPARK_DISPLAY_NAME = "Lepark Thai Street Food"
-MANUAL_BUSINESSES = {MAIN_BUSINESS: "Main Business", "Lepark Thai": "Competitor"}
 BUSINESS_NAME_ALIASES = {
     **{name.casefold(): name for name in BENCHMARK_BUSINESSES},
     LEPARK_DISPLAY_NAME.casefold(): "Lepark Thai",
@@ -709,9 +749,37 @@ END"""
 SOCIAL_PLATFORM_SQL = "LOWER(TRIM(sm.platform)) IN ('facebook', 'instagram', 'tiktok')"
 
 
+def current_main_business():
+    """Resolve account setup without changing another account's business scope."""
+    from flask import has_request_context
+    if has_request_context() and session.get('user_id'):
+        configured=get_db().execute('SELECT main_business FROM workspace_identity WHERE user_id=?',(session['user_id'],)).fetchone()
+        if configured is not None:
+            return configured[0] or 'Your business'
+    # Compatibility for legacy databases until their identity is migrated.
+    return MAIN_BUSINESS
+
+
+@app.before_request
+def require_workspace_setup():
+    uid=session.get('user_id')
+    if not uid or request.endpoint in {'static','home','login','register','logout','workspace_setup','benchbot_message','forgot_password','reset_password'}:
+        return
+    row=get_db().execute('SELECT main_business FROM workspace_identity WHERE user_id=?',(uid,)).fetchone()
+    if row is not None and not row[0]:
+        if request.method=='GET' and request.endpoint in {'strategy_tools','strategy_lab'}:
+            session['workspace_setup_next']=request.full_path.rstrip('?')
+        return redirect(url_for('workspace_setup'))
+
+
 def _workspace_businesses(db, user_id, *, include_website=False):
     """Use existing businesses and the user's saved competitor names."""
-    names = {name.casefold(): name for name in MANUAL_BUSINESSES}
+    names = {}
+    configured = db.execute('SELECT main_business FROM workspace_identity WHERE user_id=?',(user_id,)).fetchone()
+    if configured and configured[0]: names[configured[0].casefold()] = configured[0]
+    elif configured is None: names[current_main_business().casefold()] = current_main_business()
+    for item in db.execute('SELECT name FROM workspace_competitors WHERE user_id=? ORDER BY name',(user_id,)):
+        names.setdefault(item[0].casefold(),item[0])
     platforms = f"({SOCIAL_PLATFORM_SQL} OR LOWER(TRIM(sm.platform)) = 'website')" if include_website else SOCIAL_PLATFORM_SQL
     for row in db.execute(
         f"""SELECT {SOCIAL_BUSINESS_SQL} FROM social_media_data AS sm
@@ -1176,13 +1244,13 @@ def _inspect_import_file(content, extension, dataset_group, expected_business=""
                 record = _normalise_import_record(
                     dict(zip(normalized, values)), row_label, "csv_import"
                 )
-                if dataset_group == "main" and record["business_name"] != MAIN_BUSINESS:
+                if dataset_group == "main" and record["business_name"] != current_main_business():
                     raise ValueError(
-                        f"{row_label}: business_name in the main business file must be {MAIN_BUSINESS}."
+                        f"{row_label}: business_name in the main business file must be {current_main_business()}."
                     )
-                if dataset_group == "competitors" and record["business_name"] == MAIN_BUSINESS:
+                if dataset_group == "competitors" and record["business_name"] == current_main_business():
                     raise ValueError(
-                        f"{row_label}: use Data Collection to import records for {MAIN_BUSINESS}."
+                        f"{row_label}: use Data Collection to import records for {current_main_business()}."
                     )
                 if expected_business and record["business_name"].casefold() != expected_business.casefold():
                     raise ValueError(f"{row_label}: business_name must match {business_label(expected_business)}.")
@@ -1280,15 +1348,9 @@ def _save_post_record(db, *, user_id, run_id, platform, business_name,
             ),
         )
         if text_changed:
-            db.execute(
-                "DELETE FROM sentiment_analysis WHERE social_media_data_id = ?",
-                (existing_id,),
-            )
-            db.execute(
-                "DELETE FROM sentiment_predictions WHERE social_media_data_id = ?",
-                (existing_id,),
-            )
+            _invalidate_saved_text_analysis(db, user_id, existing_id)
         if sentiment in SENTIMENT_LABELS:
+            sentiment = _current_source_review_label(db, user_id, existing_id) or sentiment
             db.execute(
                 """INSERT INTO sentiment_analysis (social_media_data_id, sentiment)
                    VALUES (?, ?) ON CONFLICT(social_media_data_id)
@@ -1419,16 +1481,10 @@ def _save_comment_record(db, *, user_id, run_id, platform, business_name,
             ),
         )
         if text_changed:
-            db.execute(
-                "DELETE FROM sentiment_analysis WHERE social_media_data_id = ?",
-                (existing_id,),
-            )
-            db.execute(
-                "DELETE FROM sentiment_predictions WHERE social_media_data_id = ?",
-                (existing_id,),
-            )
+            _invalidate_saved_text_analysis(db, user_id, existing_id)
         sentiment = comment.get("sentiment")
         if sentiment in {"positive", "negative", "neutral"}:
+            sentiment = _current_source_review_label(db, user_id, existing_id) or sentiment
             db.execute(
                 """INSERT INTO sentiment_analysis (social_media_data_id, sentiment)
                    VALUES (?, ?) ON CONFLICT(social_media_data_id)
@@ -1558,6 +1614,19 @@ def _save_social_record(db, *, user_id, run_id, record, source_type):
             comments_added += int(inserted)
             duplicates += int(not inserted)
 
+        if source_type=='csv_import' and record.get('sentiment') in SENTIMENT_LABELS:
+            from sentiment_languages import language_hint, VERSION
+            for saved_id in record_ids:
+                if _current_source_review_label(db,user_id,saved_id):continue
+                saved=db.execute(f'SELECT record_type,{SENTIMENT_TEXT_SQL} AS text FROM social_media_data sm WHERE id=? AND user_id=?',(saved_id,user_id)).fetchone()
+                db.execute('''INSERT INTO sentiment_language_notes
+                    (record_id,user_id,source_text,source_kind,method,language,mixed,needs_review,reasons_json,version,updated_at)
+                    VALUES (?,?,?,?,'saved_label',?,0,1,?,?,?) ON CONFLICT(record_id) DO UPDATE SET
+                    source_text=excluded.source_text,source_kind=excluded.source_kind,method=excluded.method,
+                    language=excluded.language,mixed=0,needs_review=1,reasons_json=excluded.reasons_json,
+                    version=excluded.version,updated_at=excluded.updated_at''',
+                    (saved_id,user_id,saved['text'] or '',saved['record_type'],language_hint(saved['text']),
+                     json.dumps(['CSV-provided label; not independently verified by the model.']),VERSION,datetime.now(timezone.utc).isoformat()))
         db.execute("RELEASE SAVEPOINT import_record")
     except sqlite3.Error:
         db.execute("ROLLBACK TO SAVEPOINT import_record")
@@ -1581,7 +1650,7 @@ def _analyse_comment_ids(db, user_id, record_ids=None):
         parameters.extend(record_ids)
     try:
         rows = db.execute(
-            f"""SELECT sm.id, {SENTIMENT_TEXT_SQL} AS comment_text
+            f"""SELECT sm.id, sm.record_type, {SENTIMENT_TEXT_SQL} AS comment_text
                FROM social_media_data AS sm
                LEFT JOIN sentiment_analysis AS sa
                  ON sa.social_media_data_id = sm.id
@@ -1609,6 +1678,8 @@ def _analyse_comment_ids(db, user_id, record_ids=None):
             if probabilities is not None and hasattr(model, "classes_") else []
         )
         analyzed = 0
+        deferred = 0
+        from sentiment_languages import assess
         for index, (row, prediction) in enumerate(zip(rows, predictions)):
             sentiment = str(prediction).strip().lower()
             if sentiment not in {"positive", "negative", "neutral"}:
@@ -1620,6 +1691,22 @@ def _analyse_comment_ids(db, user_id, record_ids=None):
                 )
                 if not math.isfinite(confidence) or not 0 <= confidence <= 1:
                     confidence = None
+            assessment=assess(row['comment_text'],sentiment,confidence)
+            db.execute('''INSERT INTO sentiment_language_notes
+                (record_id,user_id,source_text,source_kind,method,language,mixed,needs_review,reasons_json,version,updated_at)
+                SELECT sm.id,sm.user_id,?,?,?,?,?,?,?,?,? FROM social_media_data sm
+                WHERE sm.id=? AND sm.user_id=? AND sm.record_type=? AND '''+SENTIMENT_TEXT_SQL+'''=?
+                ON CONFLICT(record_id) DO UPDATE SET source_text=excluded.source_text,source_kind=excluded.source_kind,
+                method=excluded.method,language=excluded.language,mixed=excluded.mixed,needs_review=excluded.needs_review,
+                reasons_json=excluded.reasons_json,version=excluded.version,updated_at=excluded.updated_at''',
+                (row['comment_text'],row['record_type'],assessment['method'],assessment['language'],int(assessment['mixed']),
+                 int(assessment['needs_review']),json.dumps(assessment['reasons']),assessment['version'],datetime.now(timezone.utc).isoformat(),
+                 row['id'],user_id,row['record_type'],row['comment_text']))
+            if assessment['label'] is None:
+                deferred += 1
+                continue
+            sentiment=assessment['label']
+            confidence=assessment['confidence']
             inserted = db.execute(
                 f"""INSERT INTO sentiment_analysis (social_media_data_id, sentiment)
                     SELECT sm.id, ? FROM social_media_data AS sm
@@ -1639,10 +1726,11 @@ def _analyse_comment_ids(db, user_id, record_ids=None):
                 model_name="existing_ml",
                 sentiment=sentiment,
                 confidence=confidence,
+                explanation=json.dumps(assessment,ensure_ascii=False),
             )
             analyzed += 1
         db.commit()
-        return analyzed, None
+        return analyzed, (f'{deferred} text item(s) remain pending because the language or wording needs human review. Open Data Review to label supported comments.' if deferred else None)
     except Exception:
         db.rollback()
         app.logger.exception("Automatic sentiment analysis failed")
@@ -1716,6 +1804,8 @@ def _import_collection_file(db, user_id, uploaded_file, dataset_group, expected_
         source_type=source_type,
         file_name=uploaded_file.filename.replace("\\", "/").rsplit("/", 1)[-1][:255],
     )
+    db.execute('UPDATE collection_runs SET dataset_group=? WHERE id=? AND user_id=?',(dataset_group,run_id,user_id))
+    db.commit()
 
     validation = {}
     try:
@@ -1729,7 +1819,7 @@ def _import_collection_file(db, user_id, uploaded_file, dataset_group, expected_
             error_summary=str(error), records_returned=validation.get("valid_count", 0), duplicates=0,
         )
         flash(str(error), "error")
-        return
+        return run_id
 
     platforms = sorted({record["platform"] for record in records})
     businesses = sorted({record["business_name"] for record in records}, key=str.casefold)
@@ -1770,6 +1860,8 @@ def _import_collection_file(db, user_id, uploaded_file, dataset_group, expected_
         comments_added += comment_count
         duplicates += duplicate_count
         record_ids.extend(saved_ids)
+        db.executemany('INSERT OR IGNORE INTO import_record_links(run_id,record_id,user_id) VALUES (?,?,?)',
+                       [(run_id,rid,user_id) for rid in saved_ids])
 
     db.commit()
     _, analysis_warning = _analyse_comment_ids(db, user_id, record_ids)
@@ -1790,9 +1882,11 @@ def _import_collection_file(db, user_id, uploaded_file, dataset_group, expected_
         error_summary=summary, platform=run_platform, business_name=run_business,
         records_returned=len(records),
     )
-    message = (f"Imported {posts_added} posts and {comments_added} comments"
+    message = (f"Imported {posts_added} {'post' if posts_added == 1 else 'posts'} and "
+               f"{comments_added} {'comment' if comments_added == 1 else 'comments'}"
                if imported_count else "No new records imported")
-    message += f". The import skipped {duplicates} duplicate records and {skipped} invalid or unsaved rows."
+    message += (f". Matched {duplicates} existing {'record' if duplicates == 1 else 'records'}; "
+                f"{skipped} {'row was' if skipped == 1 else 'rows were'} not saved.")
     if errors:
         message += f" {len(errors)} row or processing issue(s): " + "; ".join(errors[:3])
         flash(message, "error" if not imported_count else "info")
@@ -1800,6 +1894,7 @@ def _import_collection_file(db, user_id, uploaded_file, dataset_group, expected_
         flash(message, "info" if duplicates else "error")
     else:
         flash(message, "success")
+    return run_id
 
 
 
@@ -1981,10 +2076,51 @@ def benchbot_message():
 # 5. SIGN IN
 # ==========================================
 
+@app.route('/workspace-setup',methods=['GET','POST'])
+@login_required
+def workspace_setup():
+    db=get_db();uid=session['user_id']
+    token=session.setdefault('workspace_setup_csrf',secrets.token_urlsafe(32))
+    row=db.execute('SELECT main_business FROM workspace_identity WHERE user_id=?',(uid,)).fetchone()
+    existing=row[0] if row else ''
+    peers=[r[0] for r in db.execute('SELECT name FROM workspace_competitors WHERE user_id=? ORDER BY name',(uid,))]
+    error=None
+    if request.method=='POST':
+        if not secrets.compare_digest(token.encode(),request.form.get('csrf_token','').encode()):abort(400)
+        name=_canonical_business_name(request.form.get('main_business'))
+        competitors=list(dict.fromkeys(_canonical_business_name(v.strip()) for v in request.form.get('competitors','').splitlines() if v.strip()))
+        if not 2<=len(name)<=150:error='Enter your business name using 2–150 characters.'
+        elif len(competitors)>20 or any(not 2<=len(v)<=150 for v in competitors):error='Add up to 20 competitors, with 2–150 characters per name.'
+        elif any(v.casefold()==name.casefold() for v in competitors):error='Your main business cannot also be a competitor.'
+        elif existing and name!=existing and db.execute('SELECT 1 FROM social_media_data WHERE user_id=? LIMIT 1',(uid,)).fetchone():error='Your business already has saved records. Keep its name unchanged when updating competitors.'
+        if not error:
+            db.execute('INSERT INTO workspace_identity(user_id,main_business) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET main_business=excluded.main_business',(uid,name))
+            db.execute('DELETE FROM workspace_competitors WHERE user_id=?',(uid,))
+            db.executemany('INSERT OR IGNORE INTO workspace_competitors(user_id,name) VALUES (?,?)',[(uid,v) for v in competitors])
+            db.commit()
+            flash('Workspace ready. Add your first post or customer comment.','success')
+            destination=session.pop('workspace_setup_next','')
+            if destination.split('?',1)[0] not in {'/strategy-tools','/strategy-lab'}:destination=url_for('dashboard')
+            return redirect(destination)
+    return render_template('dashboard.html',active_page='setup',page_title='Set Up Workspace',setup_token=token,setup_error=error,setup_name=request.form.get('main_business',existing),setup_competitors=request.form.get('competitors','\n'.join(peers)))
+
+
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    # Homepage feature links may return only to these known local destinations.
+    tool_destinations = {url_for('strategy_tools', tool=tool) for tool in (
+        'blind-spots', 'mixed', 'radar', 'campaigns', 'content', 'experiments'
+    )}
+    tool_destinations.update((url_for('strategy_lab'), url_for('strategy_tools'), url_for('dashboard')))
+    if 'next' in request.args:
+        destination = request.args.get('next', '')
+        session.pop('_login_destination', None)
+        if destination in tool_destinations:
+            session['_login_destination'] = destination
     if session.get("user_id"):
-        return redirect(url_for("dashboard"))
+        return redirect(session.pop('_login_destination', None) or url_for("dashboard"))
 
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
@@ -2019,6 +2155,9 @@ def login():
             flash("Incorrect email or password.", "error")
             return render_login(401, mode="signin", signin_email=email)
 
+        destination = session.get('_login_destination')
+        if destination not in tool_destinations:
+            destination = url_for('dashboard')
         # Start a new authenticated session.
         session.clear()
         session["user_id"] = user["id"]
@@ -2050,7 +2189,7 @@ def login():
 
         flash("Welcome back!", "success")
 
-        return redirect(url_for("dashboard"))
+        return redirect(destination)
 
     return render_login()
 
@@ -2128,6 +2267,8 @@ def register():
 
     # Sign in the user after successful registration.
     session.clear()
+    db.execute('INSERT INTO workspace_identity(user_id,main_business) VALUES (?,?)',(cursor.lastrowid,''))
+    db.commit()
     session["user_id"] = cursor.lastrowid
     session["user_name"] = name
     session["user_email"] = email
@@ -2147,6 +2288,8 @@ def _publication_scope(user_id, filters, *, include_website=False):
     """Build the shared scope for saved records and publication dates."""
     platform = filters["platform"]
     conditions = ["sm.user_id = ?", SOCIAL_PLATFORM_SQL]
+    from workspace_improvements import EXCLUDED_SQL
+    conditions.append(EXCLUDED_SQL)
     params = [user_id]
     if include_website and platform == "website":
         conditions[1] = "LOWER(TRIM(sm.platform)) = 'website'"
@@ -2383,7 +2526,9 @@ FEEDBACK_THEMES = {
 
 
 def _matching_feedback_themes(text, patterns):
-    return (name for name, pattern in patterns.items() if pattern.search(text))
+    from sentiment_languages import topic_text
+    normalized=topic_text(text)
+    return (name for name, pattern in patterns.items() if pattern.search(normalized))
 
 
 def _dashboard_comment_themes(records):
@@ -2397,7 +2542,7 @@ def _dashboard_comment_themes(records):
             theme["count"] += 1
             if row["sentiment"] in SENTIMENT_LABELS:
                 theme[row["sentiment"]] += 1
-            if row["business_name"] == MAIN_BUSINESS and row["sentiment"] == "negative":
+            if row["business_name"] == current_main_business() and row["sentiment"] == "negative":
                 theme["main_negative"] += 1
     return sorted((theme for theme in themes.values() if theme["count"] >= 2),
                   key=lambda item: (-item["count"], item["label"]))
@@ -2588,7 +2733,7 @@ def _dashboard_findings(performance, sentiment, platforms, sentiment_filter):
             "title": "Matched-platform averages" if not gap else "Largest comparable competitor gap",
             "value": f"{abs(gap):.1f} {direction} per post" if gap else "Equal averages",
             "detail": (f"{peer['label']} averaged {peer['other']:.1f} on {peer['other_sample']} posts. "
-                       f"{MAIN_BUSINESS} averaged {peer['main']:.1f} on {peer['main_sample']} posts. "
+                       f"{current_main_business()} averaged {peer['main']:.1f} on {peer['main_sample']} posts. "
                        f"Recorded likes and shares on {peer['platforms']}."),
             "icon": "fa-code-compare",
         })
@@ -2741,7 +2886,7 @@ def dashboard():
         {"business": business, "label": business_label(business), **_sentiment_breakdown(sentiment_by_business[business])}
         for business in business_options if sentiment_by_business[business]
     ]
-    competitor_count = len({name for row in records if (name := row["business_name"]) and name != MAIN_BUSINESS})
+    competitor_count = len({name for row in records if (name := row["business_name"]) and name != current_main_business()})
     changes, prior_period = _dashboard_period_changes(
         db, user_id, dashboard_filters, {**performance, "analysed_comments": summary["total"]},
         sentiment_counts, filter_start, filter_end,
@@ -2803,7 +2948,7 @@ def dashboard():
         ranking_basis=performance["ranking_basis"],
         performance_comparison=performance["comparison"],
         competitor_comparison=competitor_comparison,
-        has_competitor_sentiment=any(item["business"] != MAIN_BUSINESS for item in competitor_comparison),
+        has_competitor_sentiment=any(item["business"] != current_main_business() for item in competitor_comparison),
         latest_update=newest_record["recorded_at"] if newest_record else None,
         dashboard_date_error=date_error,
         coverage=coverage,
@@ -2817,7 +2962,7 @@ def dashboard():
         insights_token=insights_token,
         dashboard_insights=dashboard_insights,
         dashboard_filters=dashboard_filters,
-        main_business=MAIN_BUSINESS,
+        main_business=current_main_business(),
         sentiment_model_metrics=load_evaluation_metrics(BASE_DIR),
         business_options=business_options,
         dashboard_platforms=SOCIAL_PLATFORM_ORDER,
@@ -2876,7 +3021,7 @@ def _collection_scope(user_id, *, default_business="", competitors=False, fixed_
     params = [user_id]
     if competitors:
         conditions.append(f"NULLIF(LOWER({SOCIAL_BUSINESS_SQL}), '') <> LOWER(?)")
-        params.append(MAIN_BUSINESS)
+        params.append(current_main_business())
         if error:
             conditions.append("0")
     columns = {
@@ -2916,7 +3061,7 @@ def _owned_social_record(db, user_id, record_id, *, competitors=False):
     ).fetchone()
     if row is None or not row["normalized_business_name"]:
         return None
-    if (row["normalized_business_name"] != MAIN_BUSINESS) != competitors:
+    if (row["normalized_business_name"] != current_main_business()) != competitors:
         return None
     return dict(row) | {"business_name": row["normalized_business_name"]}
 
@@ -2945,14 +3090,14 @@ def _manual_form_values(record):
 
 def _save_manual_record(db, user_id, form, previous=None, *, competitors=False):
     requested_business = _canonical_business_name(form.get("business_name"))
-    business = MAIN_BUSINESS
+    business = current_main_business()
     if competitors:
         business = next((name for name in _workspace_businesses(db, user_id)
-                         if name != MAIN_BUSINESS and name.casefold() == requested_business.casefold()), None)
+                         if name != current_main_business() and name.casefold() == requested_business.casefold()), None)
         if not business:
             raise ValueError("Choose a registered competitor.")
-    elif requested_business and requested_business != MAIN_BUSINESS:
-        raise ValueError(f"Data Collection only accepts records for {MAIN_BUSINESS}.")
+    elif requested_business and requested_business != current_main_business():
+        raise ValueError(f"Data Collection only accepts records for {current_main_business()}.")
     previous_business = previous["business_name"] if previous else None
     if previous and business.casefold() != previous_business.casefold():
         raise ValueError("The business on an existing record cannot be changed.")
@@ -2972,7 +3117,7 @@ def _save_manual_record(db, user_id, form, previous=None, *, competitors=False):
         "business_name": business,
         "business_type": (
             previous["business_type"] if previous
-            else MANUAL_BUSINESSES.get(business)
+            else ("Competitor" if competitors else "Main Business")
         ),
         "comment_text": text,
         "collected_at": "",
@@ -3041,8 +3186,12 @@ def _save_manual_record(db, user_id, form, previous=None, *, competitors=False):
     if not updated.rowcount:
         raise ValueError("This record could not be found.")
     if record_type != previous["record_type"] or text != (prior_form.get("text") or ""):
-        db.execute("DELETE FROM sentiment_analysis WHERE social_media_data_id = ?", (record_id,))
-        db.execute("DELETE FROM sentiment_predictions WHERE social_media_data_id = ?", (record_id,))
+        _invalidate_saved_text_analysis(db, user_id, record_id)
+    if record_type != previous["record_type"]:
+        # Record IDs survive type changes; post-only metadata must not follow them.
+        db.execute("UPDATE social_media_data SET post_type=NULL,comment_count=NULL WHERE id=? AND user_id=?", (record_id,user_id))
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='strategy_post_formats'").fetchone():
+            db.execute("DELETE FROM strategy_post_formats WHERE record_id=? AND user_id=?", (record_id,user_id))
     return record_id, record_type
 
 
@@ -3058,13 +3207,13 @@ def _collection_context(db, user_id, *, competitors=False, record_id=None):
     if size not in {10, 25, 50}:
         size = 10
 
-    businesses = [name for name in _workspace_businesses(db, user_id) if name != MAIN_BUSINESS] if competitors else []
+    businesses = [name for name in _workspace_businesses(db, user_id) if name != current_main_business()] if competitors else []
     editable = _owned_social_record(db, user_id, record_id, competitors=competitors) if record_id is not None else None
     if record_id is not None and editable is None:
         flash("This record could not be found.", "error")
         return redirect(url_for(endpoint, **benchmark_args, _anchor="collection-feedback"))
 
-    selected = MAIN_BUSINESS
+    selected = current_main_business()
     if competitors:
         requested = _canonical_business_name(request.args.get("record_business", benchmark_args.get("business", "")))
         selected = next((name for name in businesses if name.casefold() == requested.casefold()), "")
@@ -3124,7 +3273,7 @@ def _collection_context(db, user_id, *, competitors=False, record_id=None):
                 return redirect(url_for(endpoint, **destination, _anchor="collection-feedback"))
         elif record_id is None and action in {"import_file", "import_csv"}:
             group = "competitors" if competitors else "main"
-            expected = _canonical_business_name(request.form.get("upload_business")) if competitors else MAIN_BUSINESS
+            expected = _canonical_business_name(request.form.get("upload_business")) if competitors else current_main_business()
             uploaded_file = request.files.get("data_file") or request.files.get("csv_file")
             if request.form.get("dataset_group", group) != group:
                 flash("Use the upload form for this business scope.", "error")
@@ -3133,7 +3282,8 @@ def _collection_context(db, user_id, *, competitors=False, record_id=None):
             elif Path(uploaded_file.filename).suffix.lower() != ".csv":
                 flash("Only CSV files are supported.", "error")
             else:
-                _import_collection_file(db, user_id, uploaded_file, group, expected)
+                run_id=_import_collection_file(db, user_id, uploaded_file, group, expected)
+                return redirect(url_for(endpoint,**mutation_args,import_run=run_id,_anchor='import-result'))
             return redirect(url_for(endpoint, **mutation_args, _anchor="collection-feedback"))
         else:
             flash("Choose a collection action.", "error")
@@ -3176,12 +3326,18 @@ def _collection_context(db, user_id, *, competitors=False, record_id=None):
     overview = {}
     if not competitors:
         overview = _main_collection_overview(db, user_id)
+    receipt=None
+    if request.args.get('import_run'):
+        run_id=request.args.get('import_run',type=int)
+        if run_id is None:abort(400)
+        from workspace_improvements import import_result
+        receipt=import_result(db,user_id,run_id,'competitors' if competitors else 'main')
 
     return {
         "manage_competitors": competitors, "collection_endpoint": endpoint, "record_prefix": prefix,
         "collection_analytics_args": benchmark_args, "collection_businesses": businesses,
         "collection_record_args": {key: value for key, value in mutation_args.items() if key.startswith("record_")},
-        "collection_business": selected, "main_business": MAIN_BUSINESS, "platform_labels": PLATFORM_LABELS,
+        "collection_business": selected, "main_business": current_main_business(), "platform_labels": PLATFORM_LABELS,
         "collection_filters": filters, "collection_filter_args": filter_args, "collection_mutation_args": mutation_args,
         "collection_form_action": url_for(
             ("edit_competitor_record" if competitors else "edit_collected_comment")
@@ -3193,12 +3349,13 @@ def _collection_context(db, user_id, *, competitors=False, record_id=None):
         "collection_page_size": size, "collection_total_pages": total_pages,
         "collection_csrf_token": csrf_token, "form_values": form_values, "editable": editable,
         "collection_overview": overview,
+        "import_result":receipt,
     }
 
 
 def _main_collection_overview(db, user_id):
     coverage_where = ["sm.user_id = ?", SOCIAL_PLATFORM_SQL, f"LOWER({SOCIAL_BUSINESS_SQL}) = LOWER(?)"]
-    coverage_params = [user_id, MAIN_BUSINESS]
+    coverage_params = [user_id, current_main_business()]
     overview = db.execute(
         f"""SELECT COUNT(*) AS records,
                    COUNT(CASE WHEN sm.record_type = 'post' THEN 1 END) AS posts,
@@ -3287,17 +3444,8 @@ def delete_collected_comment(comment_id, competitors=False):
     return redirect(destination)
 
 
-@app.route("/data-collection/export")
-@login_required
-def export_collected_comments():
-    db = get_db()
-    default_business = "" if request.args.get("scope") == "all" else MAIN_BUSINESS
-    _, conditions, params, error = _collection_scope(session["user_id"], default_business=default_business)
-    if error:
-        flash(error, "error")
-        return redirect(url_for("data_collection", _anchor="saved-records"))
-
-    rows = db.execute(
+def _collection_export_rows(db, conditions, params):
+    return db.execute(
         f"""
         SELECT LOWER(TRIM(sm.platform)) AS platform,
                {SOCIAL_BUSINESS_SQL} AS business_name,
@@ -3316,6 +3464,19 @@ def export_collected_comments():
         """,
         params,
     )
+
+
+@app.route("/data-collection/export")
+@login_required
+def export_collected_comments():
+    db = get_db()
+    default_business = "" if request.args.get("scope") == "all" else current_main_business()
+    _, conditions, params, error = _collection_scope(session["user_id"], default_business=default_business)
+    if error:
+        flash(error, "error")
+        return redirect(url_for("data_collection", _anchor="saved-records"))
+
+    rows = _collection_export_rows(db, conditions, params)
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(column[0] for column in rows.description)
@@ -3329,6 +3490,69 @@ def export_collected_comments():
     return response
 
 
+def _collection_workbook(rows):
+    """Split a single, account-scoped query across two worksheets."""
+    output = io.BytesIO()
+    columns = [column[0] for column in rows.description]
+    widths = {
+        "business_name": 30, "account_name": 24, "post_caption": 48, "comment_text": 48,
+        "account_url": 36, "post_url": 36, "external_id": 26, "post_id": 26, "comment_id": 26,
+    }
+    with xlsxwriter.Workbook(output, {"constant_memory": True}) as workbook:
+        main = workbook.add_worksheet("Main Business")
+        competitors = workbook.add_worksheet("Competitors")
+        counts = {main: 0, competitors: 0}
+        for sheet, color in ((main, "#5368C5"), (competitors, "#9950B5")):
+            sheet.set_tab_color(color)
+            sheet.freeze_panes(1, 2)
+            sheet.set_row(0, 24)
+            header = workbook.add_format({
+                "bold": True, "font_color": "#FFFFFF", "bg_color": color, "valign": "vcenter",
+            })
+            sheet.write_row(0, 0, columns, header)
+            for index, name in enumerate(columns):
+                width = 28 if name.endswith("_at") else widths.get(name, max(14, len(name) + 5))
+                sheet.set_column(index, index, width)
+
+        for record in rows:
+            sheet = main if record["business_name"] == current_main_business() else competitors
+            counts[sheet] += 1
+            if counts[sheet] >= sheet.xls_rowmax:
+                raise ValueError(f"{sheet.name} exceeds the Excel worksheet row limit.")
+            for index, value in enumerate(record):
+                if value is None:
+                    continue
+                # Keep IDs, URLs and user-entered text literal, including leading '='.
+                if isinstance(value, str):
+                    sheet.write_string(counts[sheet], index, value)
+                else:
+                    sheet.write_number(counts[sheet], index, value)
+
+        for sheet, count in counts.items():
+            sheet.autofilter(0, 0, count, len(columns) - 1)
+    output.seek(0)
+    return output
+
+
+@app.get("/data-collection/master.xlsx")
+@login_required
+def download_collection_workbook():
+    rows = _collection_export_rows(
+        get_db(), f"sm.user_id = ? AND {SOCIAL_PLATFORM_SQL}", [session["user_id"]]
+    )
+    try:
+        workbook = _collection_workbook(rows)
+    except ValueError as error:
+        flash(str(error), "error")
+        return redirect(url_for("data_collection", _anchor="collection-feedback"))
+    response = send_file(
+        workbook, as_attachment=True, download_name="socialbench_master.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
+
+
 @app.route("/data-collection/master.csv")
 @login_required
 def download_master_dataset():
@@ -3337,7 +3561,7 @@ def download_master_dataset():
     db = get_db()
     rows = [
         row for row in _master_csv_rows_from_db(db, user_id=session["user_id"])
-        if (row["business_name"] or "").strip().casefold() == MAIN_BUSINESS.casefold()
+        if (row["business_name"] or "").strip().casefold() == current_main_business().casefold()
         and (row["platform"] or "").strip().lower() in SOCIAL_PLATFORMS
     ]
     output = io.StringIO(newline="")
@@ -3368,7 +3592,7 @@ def preview_collection_import(competitors=False):
     if request.form.get("dataset_group", dataset_group) != dataset_group:
         return jsonify({"error": "Use the upload form for this business scope."}), 400
 
-    expected = _canonical_business_name(request.form.get("upload_business")) if competitors else MAIN_BUSINESS
+    expected = _canonical_business_name(request.form.get("upload_business")) if competitors else current_main_business()
     try:
         _, metadata = _inspect_import_file(
             uploaded_file.read(MAX_IMPORT_BYTES + 1), Path(filename).suffix.lower(), dataset_group, expected,
@@ -3504,11 +3728,23 @@ def _sentiment_scope_rows(db, user_id, filters):
                sm.published_at,
                CASE WHEN LOWER(TRIM(sa.sentiment)) IN ('positive', 'negative', 'neutral')
                     THEN LOWER(TRIM(sa.sentiment)) END AS sentiment,
-               CASE WHEN LOWER(TRIM(sa.sentiment)) = ml.sentiment THEN ml.confidence END AS confidence
+               CASE WHEN LOWER(TRIM(sa.sentiment)) = ml.sentiment AND COALESCE(ln.method,'')<>'saved_label' AND NOT EXISTS (
+                   SELECT 1 FROM sentiment_reviews sr WHERE sr.record_id=sm.id AND sr.user_id=sm.user_id
+                   AND sr.active=1 AND sr.reviewed_text=sm.comment_text
+               ) THEN ml.confidence END AS confidence,
+               ln.method AS analysis_method, ln.language AS language_hint,
+               (ml.id IS NOT NULL AND COALESCE(ln.method,'')<>'saved_label') AS has_model_prediction,
+               ln.mixed AS mixed_opinion, ln.needs_review AS needs_review,
+               ln.reasons_json AS review_reasons,
+               EXISTS(SELECT 1 FROM sentiment_reviews sr WHERE sr.record_id=sm.id
+                   AND sr.user_id=sm.user_id AND sr.active=1 AND sm.record_type='comment'
+                   AND sr.reviewed_text=sm.comment_text) AS human_reviewed
         FROM social_media_data AS sm
         LEFT JOIN sentiment_analysis AS sa ON sa.social_media_data_id = sm.id
         LEFT JOIN sentiment_predictions AS ml ON ml.social_media_data_id = sm.id
             AND ml.user_id = sm.user_id AND ml.model_name = 'existing_ml'
+        LEFT JOIN sentiment_language_notes ln ON ln.record_id=sm.id AND ln.user_id=sm.user_id
+            AND ln.source_kind=sm.record_type AND ln.source_text={SENTIMENT_TEXT_SQL}
         WHERE {' AND '.join(conditions)}
         ORDER BY SUBSTR(sm.published_at, 1, 10) DESC, sm.id DESC
         """,
@@ -3581,14 +3817,30 @@ def _sentiment_feedback(rows, filters):
         safe_text = row["text"]
         for pattern, replacement in FEEDBACK_PRIVATE_TEXT:
             safe_text = pattern.sub(replacement, safe_text)
-        feedback.append({**dict(row), "text": safe_text, "day": _sentiment_publication_day(row["published_at"])})
+        from sentiment_languages import language_hint, assess
+        item=dict(row)
+        item['language_hint']=item.get('language_hint') or language_hint(row['text'])
+        if item.get('human_reviewed'):
+            item.update(analysis_method='human_review',needs_review=False,review_reasons=[])
+        elif item.get('review_reasons'):
+            item['review_reasons']=json.loads(item['review_reasons'])
+        else:
+            assessment=assess(row['text'],row['sentiment'],item.get('confidence'))
+            item['review_reasons']=assessment['reasons']
+            item['needs_review']=assessment['needs_review']
+        if not item.get('analysis_method'):
+            item['analysis_method']='local_ml' if item.get('has_model_prediction') else 'saved_label' if row['sentiment'] else 'pending'
+        if item['analysis_method']=='saved_label':
+            item['needs_review']=True
+            item['review_reasons'].append('Imported or saved label; not independently verified by this analysis.')
+        feedback.append({**item, "text": safe_text, "day": _sentiment_publication_day(row["published_at"])})
         if filters["kind"] != "comment" or row["sentiment"] is None:
             continue
         for label in _matching_feedback_themes(safe_text, SENTIMENT_THEME_PATTERNS):
             theme = themes[label]
             theme["ids"].add(row["id"])
             theme[row["sentiment"]] += 1
-            if row["business_name"] == MAIN_BUSINESS and row["sentiment"] == "negative":
+            if row["business_name"] == current_main_business() and row["sentiment"] == "negative":
                 theme["main_negative"] += 1
     recurring = [{**theme, "count": len(theme["ids"])} for theme in themes.values() if len(theme["ids"]) >= 2]
     return feedback, sorted(recurring, key=lambda theme: (-theme["count"], theme["label"]))
@@ -3635,7 +3887,7 @@ def _sentiment_insights(summary, platforms, businesses, timeline, themes, filter
         {"title": "Business comparison",
          "text": comparison(
              [row for row in businesses if row["is_named"]],
-             f"Compare all businesses with at least {SENTIMENT_MIN_COMPARISON} analysed {item} each for {MAIN_BUSINESS} and a competitor.",
+             f"Compare all businesses with at least {SENTIMENT_MIN_COMPARISON} analysed {item} each for {current_main_business()} and a competitor.",
              main_business=True,
          )},
     ))
@@ -3655,11 +3907,11 @@ def _sentiment_insights(summary, platforms, businesses, timeline, themes, filter
 
     main = next((row for row in businesses if row["is_main"]), None)
     focus = max(themes, key=lambda theme: theme["main_negative"], default=None)
-    recommendation = "There is insufficient evidence in this view for a recommendation for Suwarin Jinda Cafe."
+    recommendation = "There is insufficient evidence in this view for a business recommendation."
     if main and main["total"] >= 10 and focus and focus["main_negative"] >= 3 and not filters["sentiment"]:
         recommendation = (f"Review the {focus['main_negative']:,} negative comments that mention "
                           f"{focus['label'].lower()} out of {main['total']:,} analysed comments for "
-                          f"{MAIN_BUSINESS}. Check the supporting comments for repeated details before acting.")
+                          f"{current_main_business()}. Check the supporting comments for repeated details before acting.")
     findings.append({"title": "Recommended follow-up", "text": recommendation})
     return findings
 
@@ -3700,6 +3952,12 @@ def sentiment_analysis():
     if filter_error and request.method == "POST":
         abort(400)
     rows = [] if filter_error else _sentiment_scope_rows(db, user_id, filters)
+    from workspace_improvements import EXCLUDED_SQL
+    kind_available = db.execute(
+        f"""SELECT 1 FROM social_media_data sm WHERE sm.user_id=?
+            AND sm.record_type=? AND {SENTIMENT_CONTENT_MATCH_SQL}
+            AND {EXCLUDED_SQL} LIMIT 1""", (user_id, filters["kind"]),
+    ).fetchone() is not None
     summary = _sentiment_breakdown(Counter(row["sentiment"] for row in rows))
     pending = len(rows) - summary["total"]
     platform_keys = [filters["platform"]] if filters["platform"] else list(SOCIAL_PLATFORM_ORDER)
@@ -3715,7 +3973,7 @@ def sentiment_analysis():
                  for key in platform_keys]
     business_rows = [filters["business"]] if filters["business"] else businesses
     comparison = [
-        {"label": business_label(name), "is_main": name == MAIN_BUSINESS, "is_named": True,
+        {"label": business_label(name), "is_main": name == current_main_business(), "is_named": True,
          **_sentiment_breakdown(business_counts[name.casefold()])} for name in business_rows
     ]
     if business_counts[""]:
@@ -3760,7 +4018,8 @@ def sentiment_analysis():
     return render_template(
         "dashboard.html", active_page="sentiment", page_title="Sentiment Analysis",
         sentiment_filters=filters, sentiment_filter_error=filter_error, sentiment_businesses=businesses,
-        main_business=MAIN_BUSINESS, platform_labels=labels, platform_options=SOCIAL_PLATFORM_ORDER,
+        sentiment_kind_available=kind_available,
+        main_business=current_main_business(), platform_labels=labels, platform_options=SOCIAL_PLATFORM_ORDER,
         sentiment_labels=SENTIMENT_ORDER, summary=summary, pending=pending,
         sentiment_timeline=timeline, undated=summary["total"] - dated, sentiment_comparison=comparison,
         comment_patterns=comment_patterns,
@@ -3771,6 +4030,8 @@ def sentiment_analysis():
         feedback_rows=matching_feedback[offset:offset + page_size], feedback_count=len(matching_feedback),
         feedback_drill=drill, feedback_query=query, feedback_page=page, feedback_size=page_size, feedback_pages=pages,
         feedback_offset=offset,
+        language_review_count=sum(bool(row['needs_review']) for row in feedback),
+        refreshable_count=sum(row['has_model_prediction'] and not row['human_reviewed'] for row in rows),
     )
 
 
@@ -3786,11 +4047,21 @@ def analyze_sentiment():
     filters, filter_error = _sentiment_filters(request.form, businesses)
     if filter_error:
         return redirect(url_for("sentiment_analysis", **filters))
-    ids = [row["id"] for row in _sentiment_scope_rows(db, user_id, filters) if row["sentiment"] is None]
+    refreshing=request.form.get('refresh')=='1'
+    if refreshing:
+        # Lock before selecting eligible rows so a concurrent human review
+        # cannot be overwritten between the selection and recalculation.
+        db.execute('BEGIN IMMEDIATE')
+    scope=_sentiment_scope_rows(db,user_id,filters)
+    ids = [row["id"] for row in scope if not row['human_reviewed'] and
+           (row["sentiment"] is None or refreshing and row['has_model_prediction'])]
+    if refreshing and ids:
+        db.executemany('DELETE FROM sentiment_analysis WHERE social_media_data_id=?',[(rid,) for rid in ids])
     analyzed, error = _analyse_comment_ids(db, user_id, ids) if ids else (0, None)
-    synced, _ = append_master_records(db, ids) if analyzed else (True, None)
+    if refreshing and db.in_transaction:db.rollback()
+    synced, _ = refresh_master_dataset(db) if ids else (True, None)
     if error:
-        flash(error, "error")
+        flash((f'Updated {analyzed} text item(s). ' if analyzed else '')+error, "info" if analyzed else "error")
     elif analyzed:
         message = f"Sentiment analysis completed for {analyzed:,} text item(s)."
         if not synced:
@@ -3845,21 +4116,21 @@ def _comparable_post_engagement(rows, businesses):
                 "platforms": {row["platform"] for row in posts},
             }
 
-    main = profiles.get(MAIN_BUSINESS)
+    main = profiles.get(current_main_business())
     if not main:
         return []
     return [
         {"main": main["average"], "main_sample": main["sample"], "other": profile["average"],
          "other_sample": profile["sample"], "label": profile["label"], "name": name,
          "platforms": ", ".join(PLATFORM_LABELS.get(key, key.title()) for key in sorted(main["platforms"]))}
-        for name, profile in profiles.items() if name != MAIN_BUSINESS and profile["platforms"] == main["platforms"]
+        for name, profile in profiles.items() if name != current_main_business() and profile["platforms"] == main["platforms"]
     ]
 
 
 def _post_engagement_distribution(db, conditions, params, comparison, business_options):
     if not comparison:
         return []
-    names = {name.casefold(): name for name in (MAIN_BUSINESS, *(row["name"] for row in comparison))}
+    names = {name.casefold(): name for name in (current_main_business(), *(row["name"] for row in comparison))}
     samples = defaultdict(list)
     for row in db.execute(
         f"""SELECT {SOCIAL_BUSINESS_SQL} AS business, sm.likes + sm.shares AS interactions
@@ -3878,7 +4149,7 @@ def _post_engagement_distribution(db, conditions, params, comparison, business_o
                 "label": business_label(name), "color": business_options.index(name), "sample": len(values),
                 "min": min(values), "lower": lower, "median": median(values), "upper": upper, "max": max(values),
             })
-    return distributions if len(distributions) >= 2 and len(samples[MAIN_BUSINESS]) >= 10 else []
+    return distributions if len(distributions) >= 2 and len(samples[current_main_business()]) >= 10 else []
 
 
 def _benchmark_insights(businesses, platforms):
@@ -3938,7 +4209,7 @@ def competitor_benchmarking(record_id=None):
     filters, filter_error = _view_publication_filters(keep_invalid=True)
     requested = _canonical_business_name(request.args.get("business", ""))
     filters["business"] = next((name for name in business_options if name.casefold() == requested.casefold()), "")
-    names = list(dict.fromkeys((MAIN_BUSINESS, filters["business"]))) if filters["business"] else business_options
+    names = list(dict.fromkeys((current_main_business(), filters["business"]))) if filters["business"] else business_options
     platforms = [filters["platform"]] if filters["platform"] else SOCIAL_PLATFORM_ORDER
     conditions, params = _publication_scope(user_id, {**filters, "business": ""})
     if filters["start"] or filters["end"]:
@@ -3957,7 +4228,7 @@ def competitor_benchmarking(record_id=None):
     for name in names:
         parts = [row for row in selected if row["business_name"].casefold() == name.casefold()]
         summaries.append({
-            "name": name, "label": business_label(name), "main": name == MAIN_BUSINESS,
+            "name": name, "label": business_label(name), "main": name == current_main_business(),
             "color": business_options.index(name), "observed": sorted({row["platform"] for row in parts}),
             **_benchmark_summary(parts),
             "platforms": {
@@ -4023,13 +4294,13 @@ def get_report_data(user_id, values=None, *, metadata_only=False):
     selected_type = "benchmark" if values.get("report_type") == "benchmark" else "main"
     title = "Competitor Benchmarking Report" if selected_type == "benchmark" else "Main Business Performance Report"
     business_options = _workspace_businesses(db, user_id)
-    competitors = [name for name in business_options if name != MAIN_BUSINESS]
+    competitors = [name for name in business_options if name != current_main_business()]
     known = {name.casefold(): name for name in competitors}
     requested = [_canonical_business_name(name) for name in values.getlist("competitor") if name.strip()]
     selected = list(dict.fromkeys(known[name.casefold()] for name in requested if name.casefold() in known))
     selection = values.get("competitor_mode") or ("selected" if requested else "all")
     selection = "selected" if selection == "selected" else "all"
-    scope = [MAIN_BUSINESS]
+    scope = [current_main_business()]
     error = None
     if selected_type == "benchmark":
         if selection == "selected" and (not selected or any(name.casefold() not in known for name in requested)):
@@ -4094,7 +4365,7 @@ def get_report_data(user_id, values=None, *, metadata_only=False):
 
     metadata = {
         "title": title, "period": period, "generated": today.isoformat(),
-        "generation_id": generation.get("id"), "main_business": MAIN_BUSINESS,
+        "generation_id": generation.get("id"), "main_business": current_main_business(),
         "scope": [business_label(name) for name in scope], "error": error,
         "filters": report_filters, "report_platforms": report_platforms, "platform_labels": PLATFORM_LABELS,
         "competitors": competitors, "sections": REPORT_SECTIONS, "show_sections": show_sections,
@@ -4160,7 +4431,7 @@ def get_report_data(user_id, values=None, *, metadata_only=False):
     platforms = [{"label": PLATFORM_LABELS.get(key, key.title()),
                   **aggregate([row for row in report_rows if row["platform"] == key])}
                  for key in platform_keys]
-    businesses = [{"label": business_label(name), "is_main": name == MAIN_BUSINESS,
+    businesses = [{"label": business_label(name), "is_main": name == current_main_business(),
                    "feedback": _sentiment_breakdown(comment_counts[name.casefold()]),
                    **aggregate([row for row in report_rows if row["business_name"].casefold() == name.casefold()])}
                   for name in scope]
@@ -4393,7 +4664,7 @@ def _settings_data_snapshot(db, user_id):
         business = row["business"] or ""
         group = groups.setdefault(business.casefold(), {
             "business": business_label(business) if business else "Unassigned business",
-            "role": "Main business" if business == MAIN_BUSINESS else "Competitor" if business else "Unassigned",
+            "role": "Main business" if business == current_main_business() else "Competitor" if business else "Unassigned",
             "platforms": set(),
             **dict.fromkeys(metrics, 0),
         })
@@ -4736,7 +5007,7 @@ def profile():
         profile_settings=preferences,
         profile_businesses=businesses,
         profile_settings_token=_settings_form_token(),
-        profile_main_business=MAIN_BUSINESS,
+        profile_main_business=current_main_business(),
         profile_notice=request.args.get("notice", ""),
     )
 
@@ -5075,6 +5346,14 @@ def reset_password(token):
 
     return render_template("reset_password.html", token_invalid=False)
 
+
+import sys as _sys
+from strategy_lab import register_strategy
+register_strategy(app, _sys.modules[__name__])
+from strategy_tools import register_tools
+register_tools(app, _sys.modules[__name__])
+from workspace_improvements import register_improvements
+register_improvements(app, _sys.modules[__name__])
 
 if __name__ == "__main__":
     app.run(debug=DEBUG)

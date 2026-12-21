@@ -6,12 +6,12 @@
     <title>{{ report.title }} | SocialBench AI</title>
     {% include 'ui_typography.html' %}
     {% include 'brand_head.html' %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='shared-palette') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css', v='shared-palette') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css', v='ui-scale-1') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reports.css', v='ui-scale-1') }}">
     <style>
         @page {
-            @top-right { content: {{ report.title|tojson }}; font: 8pt Arial, sans-serif; color: #5e6580; }
-            @bottom-left { content: {{ report.period|tojson }}; font: 8pt Arial, sans-serif; color: #5e6580; }
+            @top-right { content: {{ report.title|tojson }}; font: 8pt var(--ui-font); color: var(--theme-muted-ink); }
+            @bottom-left { content: {{ report.period|tojson }}; font: 8pt var(--ui-font); color: var(--theme-muted-ink); }
         }
     </style>
     <script defer src="{{ url_for('static', filename='js/reports.js') }}"></script>

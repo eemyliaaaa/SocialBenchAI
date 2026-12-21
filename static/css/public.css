@@ -8,7 +8,7 @@
     --public-accent: var(--theme-indigo);
     color: var(--public-ink);
     font-family: var(--ui-font);
-    background: #f6f7fd;
+    background: var(--theme-background);
 }
 
 .public-masthead {
@@ -72,14 +72,12 @@
     padding: 6px var(--public-gutter);
 }
 .public-logo { display: inline-flex; flex: none; border-radius: 7px; }
-.public-logo img { display: block; width: auto; height: 36px; }
+.public-logo img { display: block; width: auto; height: var(--brand-navigation); }
 @media (min-width: 801px) {
-    .public-home .public-logo {
-        --home-logo-height: clamp(36px, calc(8vw - 28px), 42px);
+    .public-logo {
         /* Keep the original width in the header layout as the SVG grows. */
-        margin-inline-end: calc((36px - var(--home-logo-height)) * 218 / 48);
+        margin-inline-end: calc((var(--brand-standard) - var(--brand-navigation)) * 218 / 48);
     }
-    .public-home .public-logo img { height: var(--home-logo-height); }
 }
 .public-menu {
     display: grid;
@@ -113,7 +111,7 @@
     padding: 7px 13px;
     border: 1px solid transparent;
     border-radius: 9px;
-    font-size: 14px;
+    font-size: var(--type-label);
     font-weight: 500;
     line-height: 1.3;
     text-align: center;
@@ -125,18 +123,18 @@
     padding-inline: 10px;
     border-radius: 7px;
     color: #ede8ff;
-    font-size: 13px;
+    font-size: var(--type-small);
 }
 .public-links a i { color: #cec0f8; font-size: 11px; }
-.public-links a:hover { background: #e9dfff26; color: #fff; }
-.public-links a[aria-current] { border-color: #d8caff60; background: #d7c4ff38; color: #fff; }
+.public-links a:hover { background: #e9dfff26; color: var(--surface-white); }
+.public-links a[aria-current] { border-color: #d8caff60; background: #d7c4ff38; color: var(--surface-white); }
 .public-links a[aria-current] i { color: #f1e7ff; }
 body a.public-button.public-button--quiet {
-    border-color: #dedff2;
-    background: #fff;
-    color: #383d6c;
+    border-color: var(--theme-border);
+    background: var(--surface-white);
+    color: var(--theme-text);
 }
-body a.public-button.public-button--quiet:is(:hover, [aria-current]) { background: #eeedfc; color: #4247a2; }
+body a.public-button.public-button--quiet:is(:hover, [aria-current]) { background: var(--theme-selected); color: var(--theme-indigo-hover); }
 .public-header a.public-button.public-button--quiet {
     border-color: #d6cbff56;
     background: #ece3ff18;
@@ -144,7 +142,7 @@ body a.public-button.public-button--quiet:is(:hover, [aria-current]) { backgroun
 }
 .public-header a.public-button.public-button--quiet:is(:hover, [aria-current]) {
     background: #e7d5ff37;
-    color: #fff;
+    color: var(--surface-white);
 }
 body a.public-button.public-button--primary {
     border-color: var(--public-accent);
@@ -170,7 +168,7 @@ body a.public-button.public-button--primary:hover { background: var(--theme-indi
 }
 .public-hero, .access-masthead {
     background: var(--masthead-background);
-    color: #fff;
+    color: var(--surface-white);
 }
 .public-hero {
     min-height: auto;
@@ -203,7 +201,7 @@ body a.public-button.public-button--primary:hover { background: var(--theme-indi
 .public-hero-copy h1 {
     max-width: 11em;
     margin: 13px 0;
-    color: #fff;
+    color: var(--surface-white);
     font-size: clamp(36px, 4.1vw, 60px);
     font-weight: 680;
     line-height: 1.025;
@@ -223,9 +221,9 @@ body a.public-button.public-button--primary:hover { background: var(--theme-indi
 .public-hero a.public-button.public-button--quiet {
     border-color: #dce0ff91;
     background: #26294ba8;
-    color: #fff;
+    color: var(--surface-white);
 }
-.public-hero a.public-button.public-button--quiet:hover { background: #444776; color: #fff; }
+.public-hero a.public-button.public-button--quiet:hover { background: #444776; color: var(--surface-white); }
 
 .public-section {
     scroll-margin-block-start: calc(var(--public-nav-height) + 8px);
@@ -256,7 +254,7 @@ body a.public-button.public-button--primary:hover { background: var(--theme-indi
     gap: 8px;
     min-height: 40px;
     margin-top: 6px;
-    font-size: 14px;
+    font-size: var(--type-label);
     font-weight: 650;
     text-decoration-thickness: 1px;
     text-underline-offset: 4px;
@@ -330,7 +328,7 @@ body a.public-button.public-button--primary:hover { background: var(--theme-indi
     padding: 9px;
     border: 1px solid #e4d8f4;
     border-radius: 8px;
-    background: #fff;
+    background: var(--surface-white);
     font-size: 12px;
 }
 .feature-comment i { color: #7556af; }
@@ -347,7 +345,7 @@ body a.public-button.public-button--primary:hover { background: var(--theme-indi
 .feature-comparison i { height: 6px; border-radius: 5px; background: linear-gradient(90deg, #666bd0 80%, #d8def4 80%); }
 .feature-comparison i:last-child { background: linear-gradient(90deg, #9670bf 56%, #d8def4 56%); }
 .public-feature-card h3 { margin-top: 3px; margin-bottom: 0; color: var(--theme-text); font-size: 17px; line-height: 1.3; }
-.public-feature-card p { font-size: 14px; }
+.public-feature-card p { font-size: var(--type-label); }
 .public-feature-example {
     display: flex;
     flex-wrap: wrap;
@@ -373,8 +371,6 @@ body a.public-button.public-button--primary:hover { background: var(--theme-indi
     .access-body { --public-nav-height: 56px; }
     .public-header-inner { flex-wrap: wrap; gap: 8px; }
     .public-logo { margin-inline-end: auto; }
-    .public-logo img { height: 30px; }
-    .public-home .public-logo img { height: clamp(30px, calc(8vw + 4px), 34px); }
     .public-header[data-nav-ready] .public-menu-toggle {
         display: grid;
         place-items: center;
@@ -387,7 +383,7 @@ body a.public-button.public-button--primary:hover { background: var(--theme-indi
         color: #f6f0ff;
         cursor: pointer;
     }
-    .public-header[data-nav-ready] .public-mobile-action { display: inline-flex; min-height: 36px; font-size: 13px; }
+    .public-header[data-nav-ready] .public-mobile-action { display: inline-flex; min-height: 36px; font-size: var(--type-small); }
     .public-menu {
         flex: 0 0 100%;
         grid-template-columns: 1fr;
